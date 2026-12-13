@@ -1,0 +1,325 @@
+/* Shared UI state, DOM helpers, markdown renderer, scroll, chrome, and API client. */
+
+export const $ = (sel) => document.querySelector(sel);
+
+export const state = {
+  sessionId: null,
+  busy: false,
+  tools: [],
+  pendingBubble: null,
+};
+
+// Cross-module callbacks registered during init() to keep module imports acyclic.
+export const actions = {
+  loadSessions: async () => {},
+  loadApprovals: async () => {},
+  openSession: async () => false,
+  buildWelcome: () => document.createElement("div"),
+  renderHistory: () => {},
+};
+
+const PREFS_KEY = "par_ui_prefs";
+export const LAST_SESSION_KEY = "par_last_session";
+
+export function readPrefs() {
+  try {
+    const raw = localStorage.getItem(PREFS_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function savePref(key, value) {
+  const prefs = readPrefs();
+  prefs[key] = value;
+  localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+}
+
+export function rememberSession(sessionId) {
+  if (sessionId) localStorage.setItem(LAST_SESSION_KEY, sessionId);
+  else localStorage.removeItem(LAST_SESSION_KEY);
+}
+
+export function applyPrefs() {
+  const prefs = readPrefs();
+  if (prefs.maxSteps) {
+    $("#max-steps").value = Math.min(20, Math.max(1, Number(prefs.maxSteps) || 5));
+  }
+  if (typeof prefs.mesh === "boolean") $("#enable-mesh").checked = prefs.mesh;
+  if (window.innerWidth >= 900 && prefs.sidebarOpen === false) {
+    document.body.classList.remove("sidebar-open");
+  }
+}
+
+// ---------------------------------------------------------------- helpers
+
+export function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+export function shortId(id, len = 14) {
+  if (!id) return "-";
+  return id.length > len ? `${id.slice(0, len)}…` : id;
+}
+
+export function formatTime(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString("th-TH", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+export function preview(value, limit = 90) {
+  const text = typeof value === "string" ? value : JSON.stringify(value);
+  const flat = (text || "").replace(/\s+/g, " ").trim();
+  return flat.length > limit ? `${flat.slice(0, limit)}…` : flat;
+}
+
+export function pretty(value) {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "string") {
+    try {
+      return JSON.stringify(JSON.parse(value), null, 2);
+    } catch {
+      return value;
+    }
+  }
+  return JSON.stringify(value, null, 2);
+}
+
+// Tiny markdown renderer: enough for model output, no CDN, no innerHTML risk
+// (everything is escaped before tags are re-inserted).
+function escapeHtml(text) {
+  return String(text)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function renderInline(text) {
+  let html = escapeHtml(text);
+  html = html.replace(/`([^`\n]+)`/g, "<code>$1</code>");
+  html = html.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+  html = html.replace(/(^|[\s(])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+  html = html.replace(/^\s{0,3}#{1,6}\s+(.*)$/gm, "<strong>$1</strong>");
+  return html;
+}
+
+const BULLET_RE = /^\s{0,3}[-*+]\s+(.*)$/;
+const NUMBER_RE = /^\s{0,3}\d+[.)]\s+(.*)$/;
+
+// Groups consecutive list lines (blank lines between them allowed) into
+// real <ul>/<ol> so the transcript stays compact instead of showing every
+// item separated by an empty line.
+function renderBlocks(text) {
+  const lines = text.split("\n");
+  const out = [];
+  let orderedCount = 0;
+  let i = 0;
+
+  while (i < lines.length) {
+    const ordered = NUMBER_RE.test(lines[i]) && !BULLET_RE.test(lines[i]);
+    const matcher = ordered ? NUMBER_RE : BULLET_RE;
+
+    if (matcher.test(lines[i])) {
+      const items = [];
+      while (i < lines.length) {
+        const match = lines[i].match(matcher);
+        if (match) {
+          items.push(`<li>${renderInline(match[1].replace(/\s+$/, ""))}</li>`);
+          i += 1;
+          continue;
+        }
+        if (lines[i].trim() === "" && i + 1 < lines.length && matcher.test(lines[i + 1])) {
+          i += 1;
+          continue;
+        }
+        break;
+      }
+      if (ordered) {
+        // Models often restart numbering at 1 on every item; number the list
+        // sequentially instead and keep counting across paragraphs.
+        out.push(`<ol start="${orderedCount + 1}">${items.join("")}</ol>`);
+        orderedCount += items.length;
+      } else {
+        out.push(`<ul>${items.join("")}</ul>`);
+      }
+      continue;
+    }
+
+    out.push(renderInline(lines[i]));
+    i += 1;
+  }
+
+  return out.join("\n");
+}
+
+export function renderMarkdown(raw) {
+  if (!raw) return "";
+  const segments = String(raw).split("```");
+  let html = "";
+  for (let i = 0; i < segments.length; i += 1) {
+    const segment = segments[i];
+    if (i % 2 === 1) {
+      // Odd segments are fenced code; an unclosed fence while streaming is
+      // still shown as code so the text never jumps around.
+      const body = segment.replace(/^[\w+#-]*\n?/, "").replace(/\n$/, "");
+      html += `<pre><code>${escapeHtml(body)}</code></pre>`;
+    } else {
+      html += renderBlocks(segment);
+    }
+  }
+  return html;
+}
+
+export function setStatus(text, kind = "idle") {
+  const status = $("#status");
+  status.textContent = text;
+  status.className = `status ${kind}`;
+}
+
+export function setBusy(value) {
+  state.busy = value;
+  $("#send").disabled = value;
+  $("#prompt").disabled = value;
+  setStatus(value ? "กำลังทำงาน..." : "พร้อม", value ? "busy" : "idle");
+}
+
+// ------------------------------------------------------------ chat scroll
+// Auto-follow stays on until the reader scrolls up; after that incoming
+// tokens never yank the view back to the bottom.
+
+let autoFollow = true;
+let ignoreScrollUntil = 0;
+
+export function getAutoFollow() {
+  return autoFollow;
+}
+
+export function setAutoFollow(value) {
+  autoFollow = value;
+}
+
+export function getIgnoreScrollUntil() {
+  return ignoreScrollUntil;
+}
+
+export function distanceFromBottom() {
+  const chat = $("#chat");
+  return chat.scrollHeight - chat.scrollTop - chat.clientHeight;
+}
+
+export function updateScrollHint() {
+  const button = $("#scroll-bottom");
+  if (button) button.classList.toggle("hidden", distanceFromBottom() < 80);
+}
+
+export function scrollChat(force = false) {
+  const chat = $("#chat");
+  if (force) autoFollow = true;
+  if (!autoFollow) {
+    updateScrollHint();
+    return;
+  }
+  ignoreScrollUntil = performance.now() + 200;
+  chat.scrollTop = chat.scrollHeight;
+  updateScrollHint();
+}
+
+export async function api(path, options = {}, _retried = false) {
+  const token = localStorage.getItem("par_api_token") || "";
+  const headers = {
+    "Content-Type": "application/json",
+    ...(options.headers || {}),
+  };
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const response = await fetch(path, {
+    ...options,
+    headers,
+  });
+  if (response.status === 401 && !_retried) {
+    const entered = window.prompt("Enter Personal Agent API Token:");
+    if (entered && entered.trim()) {
+      localStorage.setItem("par_api_token", entered.trim());
+      return api(path, options, true);
+    }
+  }
+  if (!response.ok) {
+    let detail = `${response.status} ${response.statusText}`;
+    try {
+      const body = await response.json();
+      if (body && body.detail) {
+        detail =
+          typeof body.detail === "string"
+            ? body.detail
+            : JSON.stringify(body.detail);
+      }
+    } catch {
+      /* keep the status text */
+    }
+    throw new Error(detail);
+  }
+  return response;
+}
+
+// ---------------------------------------------------------------- chrome
+
+export function closeMenus() {
+  for (const [button, menu] of [
+    ["#tools-btn", "#tools-menu"],
+    ["#settings-btn", "#settings-menu"],
+  ]) {
+    $(menu).hidden = true;
+    $(button).setAttribute("aria-expanded", "false");
+  }
+}
+
+export function toggleMenu(buttonSel, menuSel) {
+  const menu = $(menuSel);
+  const willOpen = menu.hidden;
+  closeMenus();
+  menu.hidden = !willOpen;
+  $(buttonSel).setAttribute("aria-expanded", String(willOpen));
+}
+
+export function openSidebar() {
+  document.body.classList.add("sidebar-open");
+  if (window.innerWidth >= 900) savePref("sidebarOpen", true);
+  syncBackdrop();
+}
+
+export function closeSidebar() {
+  document.body.classList.remove("sidebar-open");
+  if (window.innerWidth >= 900) savePref("sidebarOpen", false);
+  syncBackdrop();
+}
+
+export function openApprovals() {
+  document.body.classList.add("approvals-open");
+  syncBackdrop();
+}
+
+export function closeApprovals() {
+  document.body.classList.remove("approvals-open");
+  syncBackdrop();
+}
+
+export function syncBackdrop() {
+  const shelfOpen =
+    document.body.classList.contains("sidebar-open") &&
+    window.innerWidth < 900;
+  const drawerOpen =
+    document.body.classList.contains("approvals-open") ||
+    document.body.classList.contains("traces-open");
+  $("#backdrop").hidden = !(shelfOpen || drawerOpen);
+}

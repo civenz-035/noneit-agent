@@ -1,0 +1,169 @@
+/* Tools menu, model loading, and System prompt (SOUL.md / AGENTS.md) modal. */
+import { $, api, closeMenus, el, state } from "./core.js";
+
+const RISK_LABEL = {
+  read_only: "อ่านอย่างเดียว",
+  write: "เขียนไฟล์",
+  dangerous: "อันตราย",
+};
+
+// ---------------------------------------------------------------- tools
+
+export function renderTools(payload) {
+  const info =
+    payload.tool_info ||
+    (payload.tools || []).map((name) => ({
+      name,
+      description: "",
+      risk_level: "read_only",
+    }));
+
+  state.tools = info;
+  const list = $("#tool-list");
+  list.replaceChildren();
+  $("#tool-count").textContent = String(info.length);
+
+  for (const tool of info) {
+    const item = el("label", "tool-item");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.value = tool.name;
+    // Dangerous shell access stays opt-in; everything else is on by default.
+    input.checked = tool.risk_level !== "dangerous";
+    item.appendChild(input);
+
+    const meta = el("span");
+    meta.appendChild(el("span", "tool-name", tool.name));
+    if (tool.description) {
+      meta.appendChild(el("span", "tool-desc", tool.description));
+    }
+    meta.appendChild(
+      el(
+        "span",
+        `risk ${tool.risk_level}`,
+        RISK_LABEL[tool.risk_level] || tool.risk_level
+      )
+    );
+    item.appendChild(meta);
+    list.appendChild(item);
+  }
+}
+
+export async function loadTools() {
+  try {
+    const response = await api("/api/agent/tools");
+    renderTools(await response.json());
+  } catch (error) {
+    $("#tool-list").replaceChildren(
+      el("p", "empty", `โหลดเครื่องมือไม่ได้: ${error.message}`)
+    );
+  }
+}
+
+export async function loadModels() {
+  try {
+    const response = await api("/api/agent/models");
+    window.PARComposer.setModels(await response.json());
+  } catch {
+    window.PARComposer.setModels({ default_model: "", models: [] });
+  }
+}
+
+export function checkedToolNames() {
+  return Array.from(
+    document.querySelectorAll("#tool-list input[type=checkbox]:checked")
+  ).map((input) => input.value);
+}
+
+// ------------------------------------------------------------ prompt files
+
+const promptState = {
+  file: null,
+  content: {},
+  maxChars: 8000,
+  dirty: {},
+};
+
+export function promptMeta() {
+  const text = $("#prompt-editor") ? $("#prompt-editor").value : "";
+  const limit = promptState.maxChars || 8000;
+  const mark = promptState.dirty[promptState.file] ? " · ยังไม่บันทึก" : "";
+  $("#prompt-meta").textContent = `${text.length} / ${limit} ตัวอักษร${mark}`;
+}
+
+export function selectPromptFile(name) {
+  const editor = $("#prompt-editor");
+  if (!editor) return;
+  if (name === promptState.file) return;
+  const previous = promptState.file;
+  if (previous && editor.value !== promptState.content[previous]) {
+    promptState.content[previous] = editor.value;
+    promptState.dirty[previous] = true;
+  }
+  promptState.file = name;
+  editor.value = promptState.content[name] || "";
+  for (const tab of document.querySelectorAll(".prompt-tab")) {
+    const active = tab.dataset.file === name;
+    tab.classList.toggle("is-active", active);
+    tab.setAttribute("aria-selected", String(active));
+  }
+  promptMeta();
+}
+
+export function closePromptModal() {
+  const modal = $("#prompt-modal");
+  if (!modal || modal.hidden) return;
+  modal.hidden = true;
+  document.body.classList.remove("modal-open");
+}
+
+export async function loadPromptFiles() {
+  $("#prompt-meta").textContent = "กำลังโหลด...";
+  const response = await api("/api/agent/prompt");
+  const data = await response.json();
+  const keep = promptState.file || "SOUL.md";
+  promptState.maxChars = data.max_chars || 8000;
+  promptState.content = data.content || {};
+  promptState.dirty = {};
+  promptState.file = null;
+  selectPromptFile(keep);
+}
+
+export async function openPromptModal() {
+  closeMenus();
+  const modal = $("#prompt-modal");
+  if (!modal) return;
+  modal.hidden = false;
+  document.body.classList.add("modal-open");
+  try {
+    await loadPromptFiles();
+  } catch (error) {
+    $("#prompt-meta").textContent = `โหลดไม่ได้: ${error.message}`;
+  }
+}
+
+export async function savePromptFile() {
+  const editor = $("#prompt-editor");
+  const button = $("#prompt-save");
+  const file = promptState.file;
+  const content = editor.value;
+  button.disabled = true;
+  $("#prompt-meta").textContent = "กำลังบันทึก...";
+  try {
+    const response = await api("/api/agent/prompt", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ file, content }),
+    });
+    const data = await response.json();
+    promptState.content[file] = content;
+    promptState.dirty[file] = false;
+    promptState.maxChars = data.max_chars || promptState.maxChars;
+    promptMeta();
+    $("#prompt-meta").textContent = `บันทึก ${file} แล้ว · มีผลกับ run ถัดไป`;
+  } catch (error) {
+    $("#prompt-meta").textContent = `บันทึกไม่ได้: ${error.message}`;
+  } finally {
+    button.disabled = false;
+  }
+}

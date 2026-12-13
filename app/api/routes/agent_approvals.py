@@ -1,0 +1,304 @@
+"""HITL approvals and active run control routes."""
+import asyncio
+from typing import Any, Dict
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import StreamingResponse
+
+from app.api.routes.agent_shared import (
+    AgentRunResponse,
+    ApprovalDecisionRequest,
+    _build_risk_lookup,
+    _extract_memories,
+    facade,
+)
+from app.core import AgentLoop, get_run_manager
+from app.core.types import AgentEvent
+from app.memory import ContextManager, SQLiteMemoryStore
+from app.mesh import DelegateTaskTool, create_default_mesh
+from app.observability import RetryPolicy
+from app.security import PendingApproval, Role, SecurityPolicy, require_auth
+from app.tools import create_default_registry
+
+router = APIRouter()
+
+
+@router.get("/agent/approvals", dependencies=[Depends(require_auth(Role.READER))])
+async def list_pending_approvals() -> Dict[str, Any]:
+    """List all paused agent runs awaiting human approval."""
+    approval_store = facade().SQLiteApprovalStore()
+    return {"approvals": approval_store.list_pending()}
+
+
+@router.get("/agent/runs", dependencies=[Depends(require_auth(Role.READER))])
+async def list_active_runs() -> Dict[str, Any]:
+    """List currently active (in-flight) agent runs."""
+    return {"runs": get_run_manager().list_active()}
+
+
+@router.post(
+    "/agent/runs/{run_id}/cancel",
+    dependencies=[Depends(require_auth(Role.ADMIN))],
+)
+async def cancel_active_run(run_id: str) -> Dict[str, Any]:
+    """Cancel an in-flight agent run by run_id."""
+    cancelled = get_run_manager().cancel(run_id)
+    if not cancelled:
+        raise HTTPException(
+            status_code=404, detail=f"Active run '{run_id}' not found"
+        )
+    return {"cancelled": True, "run_id": run_id}
+
+
+@router.post(
+    "/agent/approvals/{run_id}",
+    response_model=AgentRunResponse,
+    dependencies=[Depends(require_auth(Role.ADMIN))],
+)
+async def resolve_approval(run_id: str, decision: ApprovalDecisionRequest):
+    """Approve or reject a paused agent run and resume execution."""
+    approval_store = facade().SQLiteApprovalStore()
+    pending = approval_store.get(run_id)
+    if pending is None:
+        raise HTTPException(
+            status_code=404, detail=f"Pending approval '{run_id}' not found"
+        )
+
+    registry = create_default_registry()
+    context_mgr = ContextManager()
+    trace_store = facade().SQLiteTraceStore()
+
+    try:
+        async with facade().BedrockMantleProvider() as provider:
+            if pending.enable_mesh:
+                registry.register(
+                    DelegateTaskTool(
+                        provider=provider,
+                        tool_registry=registry,
+                        mesh_registry=create_default_mesh(),
+                        trace_store=trace_store,
+                    )
+                )
+            allowed_tool_names = (
+                pending.allowed_tools
+                if pending.allowed_tools is not None
+                else registry.list_tools()
+            )
+            tool_schemas = registry.to_openai_tools(allowed_names=allowed_tool_names)
+            agent = AgentLoop(
+                provider=provider,
+                system_prompt=pending.system_prompt,
+                workspace_context=pending.workspace_context,
+                memory_context=pending.memory_context,
+                max_steps=pending.max_steps,
+                tools=tool_schemas or None,
+                tool_executor=lambda call: registry.execute(
+                    call, allowed_names=allowed_tool_names
+                ),
+                context_manager=context_mgr,
+                security_policy=SecurityPolicy(),
+                tool_risk_lookup=_build_risk_lookup(registry),
+                retry_policy=RetryPolicy(),
+                trace_store=trace_store,
+                session_id=pending.session_id,
+            )
+            result = await agent.resume(
+                messages=pending.messages,
+                pending_tool_calls=pending.pending_tool_calls,
+                steps=pending.steps,
+                current_step=pending.current_step,
+                approved=decision.approved,
+                reason=decision.reason,
+                model=pending.model,
+            )
+
+            if result.stop_reason == "awaiting_approval":
+                approval_store.save(
+                    PendingApproval(
+                        run_id=run_id,
+                        session_id=pending.session_id,
+                        system_prompt=pending.system_prompt,
+                        workspace_context=pending.workspace_context,
+                        memory_context=pending.memory_context,
+                        model=result.model,
+                        max_steps=pending.max_steps,
+                        current_step=result.total_steps,
+                        history_offset=pending.history_offset,
+                        allowed_tools=allowed_tool_names,
+                        enable_mesh=pending.enable_mesh,
+                        messages=result.messages,
+                        pending_tool_calls=result.pending_tool_calls,
+                        steps=result.steps,
+                    )
+                )
+                return AgentRunResponse(
+                    answer=result.answer,
+                    stop_reason=result.stop_reason,
+                    total_steps=result.total_steps,
+                    model=result.model,
+                    session_id=pending.session_id,
+                    run_id=run_id,
+                    trace_id=result.trace_id,
+                    usage=result.usage,
+                    pending_tool_calls=result.pending_tool_calls,
+                    steps=result.steps,
+                )
+
+            approval_store.delete(run_id)
+            if pending.session_id:
+                session_store = facade().SQLiteSessionStore()
+                new_messages = result.messages[1 + pending.history_offset :]
+                session_store.append_messages(pending.session_id, new_messages)
+            last_user = next(
+                (
+                    getattr(message, "content", "")
+                    for message in reversed(pending.messages)
+                    if getattr(message, "role", "") == "user"
+                ),
+                "",
+            )
+            await _extract_memories(
+                provider,
+                SQLiteMemoryStore(),
+                last_user,
+                result.answer,
+                pending.session_id,
+            )
+
+            return AgentRunResponse(
+                answer=result.answer,
+                stop_reason=result.stop_reason,
+                total_steps=result.total_steps,
+                model=result.model,
+                session_id=pending.session_id,
+                run_id=run_id,
+                trace_id=result.trace_id,
+                usage=result.usage,
+                steps=result.steps,
+            )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@router.post(
+    "/agent/approvals/{run_id}/stream",
+    dependencies=[Depends(require_auth(Role.ADMIN))],
+)
+async def resolve_approval_stream(run_id: str, decision: ApprovalDecisionRequest):
+    """Approve or reject a paused agent run and stream live SSE events on resume."""
+    approval_store = facade().SQLiteApprovalStore()
+    pending = approval_store.get(run_id)
+    if pending is None:
+        raise HTTPException(
+            status_code=404, detail=f"Pending approval '{run_id}' not found"
+        )
+
+    registry = create_default_registry()
+    context_mgr = ContextManager()
+    trace_store = facade().SQLiteTraceStore()
+
+    async def event_generator():
+        queue: asyncio.Queue = asyncio.Queue()
+
+        async def _on_event(ev: AgentEvent) -> None:
+            await queue.put(ev)
+
+        async with facade().BedrockMantleProvider() as provider:
+            if pending.enable_mesh:
+                registry.register(
+                    DelegateTaskTool(
+                        provider=provider,
+                        tool_registry=registry,
+                        mesh_registry=create_default_mesh(),
+                        trace_store=trace_store,
+                    )
+                )
+            allowed_tool_names = (
+                pending.allowed_tools
+                if pending.allowed_tools is not None
+                else registry.list_tools()
+            )
+            tool_schemas = (
+                registry.to_openai_tools(allowed_names=allowed_tool_names) or None
+            )
+            agent = AgentLoop(
+                provider=provider,
+                system_prompt=pending.system_prompt,
+                workspace_context=pending.workspace_context,
+                memory_context=pending.memory_context,
+                max_steps=pending.max_steps,
+                tools=tool_schemas,
+                tool_executor=lambda call: registry.execute(
+                    call, allowed_names=pending.allowed_tools
+                ),
+                context_manager=context_mgr,
+                security_policy=SecurityPolicy(),
+                tool_risk_lookup=_build_risk_lookup(registry),
+                retry_policy=RetryPolicy(),
+                trace_store=trace_store,
+                session_id=pending.session_id,
+                on_event=_on_event,
+                run_id=run_id,
+            )
+
+            async def _runner():
+                try:
+                    return await agent.resume(
+                        messages=pending.messages,
+                        pending_tool_calls=pending.pending_tool_calls,
+                        steps=pending.steps,
+                        current_step=pending.current_step,
+                        approved=decision.approved,
+                        reason=decision.reason,
+                        model=pending.model,
+                    )
+                except Exception as exc:
+                    await queue.put(
+                        AgentEvent(
+                            event="error", step_number=0, data={"detail": str(exc)}
+                        )
+                    )
+                    return None
+                finally:
+                    await queue.put(None)
+
+            task = asyncio.create_task(_runner())
+            while True:
+                item = await queue.get()
+                if item is None:
+                    break
+                yield item.to_sse()
+
+            result = await task
+            if result is not None:
+                if result.stop_reason == "awaiting_approval":
+                    approval_store.save(
+                        PendingApproval(
+                            run_id=run_id,
+                            session_id=pending.session_id,
+                            system_prompt=pending.system_prompt,
+                            workspace_context=pending.workspace_context,
+                            memory_context=pending.memory_context,
+                            model=result.model,
+                            max_steps=pending.max_steps,
+                            current_step=result.total_steps,
+                            history_offset=pending.history_offset,
+                            allowed_tools=pending.allowed_tools,
+                            enable_mesh=pending.enable_mesh,
+                            messages=result.messages,
+                            pending_tool_calls=result.pending_tool_calls,
+                            steps=result.steps,
+                        )
+                    )
+                else:
+                    approval_store.delete(run_id)
+                    if pending.session_id:
+                        new_messages = result.messages[1 + pending.history_offset :]
+                        facade().SQLiteSessionStore().append_messages(
+                            pending.session_id, new_messages
+                        )
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
