@@ -4,8 +4,8 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-14 05:42 · commit `14efa81` (master)
-> **ไฟล์ค้างแก้:** 42 · **commit ล่าสุด:** docs(handoff): log the deploy to dice-lab at b706567 and the test fix
+> **อัปเดตล่าสุด:** 2026-12-14 05:43 · commit `fcf734f` (master)
+> **ไฟล์ค้างแก้:** 1 · **commit ล่าสุด:** feat: eval harness, web tools, hybrid memory, cost guard, scheduler, traces UI
 > **tests:** 199 passed
 <!-- HANDOFF:FACTS:END -->
 
@@ -33,7 +33,14 @@ python -m pytest -q                    # baseline ต้องเขียว
 - **Persona:** `SOUL.md` + `AGENTS.md` ใน `data/prompts/` แก้จาก UI ได้ (hot reload, เพดาน 8,000 ตัวอักษร) และเชื่อมเข้า `ChannelGateway` แล้ว
 - **UI:** ธีมเทา OpenCode, ไม่มี page scroll, stream token, markdown, approval drawer, composer มี `+` แนบไฟล์ workspace + model picker, prompt editor, หน้าสถานะ WhatsApp / QR & ทดสอบส่งใน Settings (`web/js/channels.js`)
 - **ความจำฝั่ง UI:** เปิดกลับมาที่ session ล่าสุด + จำ model / step / mesh / sidebar (`localStorage`)
-- **Deploy:** `dice-lab` (LightSail) รันด้วย systemd, deploy คำสั่งเดียว — Windows กับ dice-lab ใช้โค้ดชุดเดียวกันแล้ว (dice-lab: 150 tests ผ่านหมด; Windows: 147 passed + 3 environment failure)
+- **Eval harness:** `app/evals/` + `scripts/eval_run.py` + `evals/smoke.yaml` (24 เคส) — รายงาน pass rate / latency / tokens ต่อเคส ใช้เป็น safety net ก่อนแก้ prompt
+- **Web tools:** `web_search` + `fetch_page` (`app/tools/builtin/web_tools.py`) — Brave Search อัตโนมัติเมื่อมี `BRAVE_SEARCH_API_KEY`, ไม่งั้น DuckDuckGo (`WEB_SEARCH_PROVIDER` บังคับได้), กันเนื้อหา untrusted + cache หน้าเว็บ
+- **Hybrid memory:** `app/memory/hybrid.py` (RRF 0.6 keyword / 0.4 embedding, hashing embedder ทำงาน offline) + auto-extraction (`extraction.py`) — ใช้ใน agent recall และ `GET /api/memory?q=`
+- **Cost guard:** `app/observability/cost.py` — ledger รายวัน, `GET /api/agent/costs`, เกินงบตอบ 429; `MAX_RUN_COST_USD` / `MAX_DAY_COST_USD` (0 = ไม่จำกัด ค่าเริ่มต้น)
+- **Scheduler:** `app/scheduler/` (`cron.py`, `runner.py`, `store.py`) + `data/scheduler.db` — cron/interval jobs, slot กันรันซ้ำ, เก็บประวัติ, เริ่มจาก lifespan; API ที่ `app/api/routes/scheduler.py`
+- **Traces UI:** drawer `web/js/traces.js` เสียบ traces API ที่มีอยู่ (ไม่ใช่หน้าใหม่บน top bar)
+- **Process bridge:** `app/tools/process_bridge.py` — spawn child ผ่าน `subprocess` ใน thread แทน asyncio transport → แก้ `WinError 5` ที่เคยทำให้ shell / MCP สองตัวล้มบน Windows
+- **Deploy:** `dice-lab` (LightSail) รันด้วย systemd, deploy คำสั่งเดียว — งานชุดนี้ยังไม่ขึ้น dice-lab (Windows: `199 passed`; dice-lab ยังรัน `b706567` = 150 tests)
 
 ## บริการที่รันอยู่
 
@@ -44,13 +51,15 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 ## ต้องทำด่วน (ทำก่อนฟีเจอร์ใหม่)
 
-1. **ยังไม่มี login** — ใครอยู่ใน tailnet เข้าได้และสั่ง agent รัน tool ได้ (ทั้ง 2 เครื่อง) → จำกัดด้วย Tailscale ACL หรือทำหน้าใส่ token ใน UI
-2. **แยกไฟล์ใหญ่ 2 ไฟล์ก่อนเพิ่มของใหม่** — `web/js/app.js` (~1,250 บรรทัด), `app/api/routes/agent.py` (~1,140) แยกแบบไม่เปลี่ยนพฤติกรรม แล้วค่อยต่อฟีเจอร์ (ดู `AGENTS.md`)
-3. **Windows agent ไม่ได้รัน** — ถ้าต้องการ dev บน Windows ต้องรัน `run.ps1`
+1. **Deploy งานชุดนี้ขึ้น dice-lab** — push ก่อนแล้ว `ssh dice-lab 'cd /home/ubuntu/personal-agent && ./deploy/deploy_lightsail.sh'`; Brave จะทำงานก็ต่อเมื่อมี `BRAVE_SEARCH_API_KEY` ใน `/home/ubuntu/.env.secret` (unit อ่านไฟล์นี้แบบ optional) ไม่งั้น `web_search` ถอยไป DuckDuckGo
+2. **ยังไม่มี login** — ใครอยู่ใน tailnet เข้าได้และสั่ง agent รัน tool ได้ (ทั้ง 2 เครื่อง) → จำกัดด้วย Tailscale ACL หรือทำหน้าใส่ token ใน UI (`app/security/`)
+3. **แยกไฟล์ใหญ่ 2 ไฟล์ก่อนเพิ่มของใหม่** — `web/js/app.js` (1,263 บรรทัด), `app/api/routes/agent.py` (1,276) แยกแบบไม่เปลี่ยนพฤติกรรม แล้วค่อยต่อฟีเจอร์ (ดู `AGENTS.md`)
 
 ## ปัญหา / ข้อจำกัดที่รู้อยู่
 
-- **baseline test บน Windows = 3 failed:** `147 passed, 3 failed` จาก 150 — `test_m14_dynamic_tools.py::test_mcp_stdio_client_and_manager_end_to_end` กับ `run_command` 2 ตัวใน `test_m2_general_tools.py` ล้มด้วย `WinError 5` (sandbox ปฏิเสธ shell child) = environment failure ไม่ใช่ regression ของโค้ด (บน dice-lab ผ่านหมด 150) → block ด้านบนจึงขึ้น `150 FAILED` เพราะ `handoff.py` นับแค่ "มี fail ไหม"
+- **baseline test บน Windows ไม่มี failure แล้ว:** `199 passed` (เดิม 3 ตัวล้มด้วย `WinError 5` เพราะ asyncio transport สร้าง named pipe ไม่ได้ — แก้แล้วด้วย `app/tools/process_bridge.py` ที่ spawn ผ่าน `subprocess` + thread) ถ้าเจอ `WinError 5` ใหม่ให้ดูที่ bridge ก่อน ไม่ใช่ลด test
+- **Brave ต้องมี key บนเครื่องนั้น:** Windows อ่าน `~/.env.secret` ผ่าน `run.ps1`, dice-lab ผ่าน systemd unit — ไม่มีไฟล์นี้ก็ไม่พัง แต่ `web_search` จะใช้ DuckDuckGo
+- **`app/evals/` ยิงโมเดลจริง:** `scripts/eval_run.py` ต้องมี proxy ที่ใช้ได้ และกิน token/เงินจริง (ตั้ง `MAX_DAY_COST_USD` ถ้าอยากกันงบ)
 - **WhatsApp Baileys 401 error:** Session ถูก revoke หรือ banned → ต้องสแกน QR ใหม่ หรืออาจต้องใช้เบอร์ใหม่ (Unofficial API risk)
 - **Proxy ไม่มี auth:** `http://100.119.5.0:4098` เปิด `/shutdown` ได้ ใครใน tailnet ก็เรียกได้ — อย่า expose ออกนอก tailnet
 - **โมเดลบางตัวหลอน tool:** `deepseek.v3.1` บางครั้งอ้างว่าสร้างไฟล์แล้วโดยไม่เรียก tool → ดู worklog ว่ามี `tool_call` จริงหรือไม่
@@ -117,6 +126,8 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 ## Changelog (ใหม่ → เก่า)
 
+- `fcf734f` feat: eval harness (`app/evals/`, `scripts/eval_run.py`, `evals/smoke.yaml` 24 เคส), `web_search`/`fetch_page` (Brave + DuckDuckGo fallback), hybrid memory (`app/memory/hybrid.py` RRF + auto-extraction), cost guard (`app/observability/cost.py`, 429), scheduler (`app/scheduler/` + `data/scheduler.db`), traces drawer (`web/js/traces.js`), process bridge แก้ `WinError 5` — `199 passed` บน Windows, ยังไม่ deploy
+- *(pending commit)* docs(handoff): session summary 2026-12-14 (สถานะ / ข้อจำกัด / changelog ตรงกับ `fcf734f`)
 - `b706567` test: `test_approval_stream_endpoint_registered_once` นับ route ข้าม `_IncludedRouter` ของ Starlette 1.10 (path ภายในยังไม่มี prefix `/api`) + ใช้ suffix match — deploy ขึ้น dice-lab ที่ `b706567` แล้ว (150 tests ผ่าน, health ok)
 - `219a8ff` chore: เคลียร์งานค้าง 12 ไฟล์ — ลบ route `/agent/approvals/{run_id}/stream` ตัวซ้ำ (เหลือตัวเดียวที่ `agent.py:682`) + test `test_approval_stream_endpoint_registered_once`, ถอด unused import (config / commands / memory / mesh / skills / remote_tools), ลบ `install.sh` ที่ว่างเปล่า, ขยาย `AGENTS.md`
 - `61dbc49` fix: WhatsApp ตอบซ้ำ 2 รอบ — ทุก reply path ใน `ChannelGateway.handle_message` คืน `delivered` ครบ (command / policy / permission) + `agent-bridge.ts` ส่ง fallback เฉพาะ `delivered === false` เท่านั้น + test ชุด `tests/test_channel_delivery.py`
