@@ -315,3 +315,8 @@ def test_invalid_json_tool_args_skip_approval_and_retry():
 
 async def _never_called(tool_call):
     raise AssertionError("tool_executor should not run for malformed JSON")
+
+
+def test_approval_stream_endpoint_registered_once():
+    paths = [route.path for route in app.routes]
+    assert paths.count("/api/agent/approvals/{run_id}/stream") == 1

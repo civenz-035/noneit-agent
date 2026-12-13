@@ -1,6 +1,6 @@
 """Delegation tools: single and parallel specialist AgentLoop spawning (M6 + M15)."""
 import json
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Optional
 
 from pydantic import BaseModel, Field
 

@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 import os
 from pathlib import Path
-from typing import List, Optional
+from typing import Optional
 
 
 def _env_path(name: str, default: str) -> Path:

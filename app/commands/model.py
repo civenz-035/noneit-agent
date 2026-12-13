@@ -1,5 +1,5 @@
 """Slash command handlers for /model and /reset."""
-from typing import Dict, List, Optional
+from typing import Dict, Optional
 
 import httpx
 

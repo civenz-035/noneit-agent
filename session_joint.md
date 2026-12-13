@@ -4,9 +4,9 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-12 03:16 · commit `f360771` (master)
-> **ไฟล์ค้างแก้:** 29 · **commit ล่าสุด:** docs: session summary 2026-12-12
-> **tests:** 136 passed
+> **อัปเดตล่าสุด:** 2026-12-14 01:24 · commit `a0a5405` (master)
+> **ไฟล์ค้างแก้:** 12 · **commit ล่าสุด:** Update from ML AI Code
+> **tests:** 150 FAILED
 <!-- HANDOFF:FACTS:END -->
 
 ## เปิด session ใหม่ ทำ 4 อย่างนี้ (60 วินาที)
