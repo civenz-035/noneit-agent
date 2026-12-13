@@ -12,6 +12,18 @@ if (Test-Path ".env") {
     }
 }
 
+# SSOT vault (~/.env.secret) is read after .env, so vault values win on collisions.
+$vaultPath = Join-Path $HOME ".env.secret"
+if (Test-Path $vaultPath) {
+    Get-Content $vaultPath | ForEach-Object {
+        if ($_ -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$') {
+            $name = $matches[1]
+            $value = $matches[2].Trim().Trim('"').Trim("'")
+            [Environment]::SetEnvironmentVariable($name, $value, "Process")
+        }
+    }
+}
+
 $hostAddress = if ($env:APP_HOST) { $env:APP_HOST } else { "127.0.0.1" }
 $port = if ($env:APP_PORT) { $env:APP_PORT } else { "8000" }
 

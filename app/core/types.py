@@ -68,6 +68,7 @@ class AgentResult(BaseModel):
         "awaiting_approval",
         "cancelled",
         "timeout",
+        "budget_exceeded",
     ]
     total_steps: int
     model: str

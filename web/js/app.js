@@ -307,7 +307,9 @@
     const shelfOpen =
       document.body.classList.contains("sidebar-open") &&
       window.innerWidth < 900;
-    const drawerOpen = document.body.classList.contains("approvals-open");
+    const drawerOpen =
+      document.body.classList.contains("approvals-open") ||
+      document.body.classList.contains("traces-open");
     $("#backdrop").hidden = !(shelfOpen || drawerOpen);
   }
 
@@ -1246,6 +1248,7 @@
 
   async function init() {
     window.PARComposer.init({ fetchJson: api });
+    if (window.PARTraces) window.PARTraces.init({ fetchJson: api });
     bind();
     applyPrefs();
     syncBackdrop();

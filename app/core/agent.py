@@ -47,6 +47,7 @@ class AgentLoop:
         run_timeout_sec: Optional[float] = None,
         cancel_event: Optional[asyncio.Event] = None,
         prompt_files: Optional[PromptFiles] = None,
+        budget_guard: Optional[Any] = None,
     ):
         if max_steps < 1:
             raise ValueError("max_steps must be >= 1")
@@ -70,6 +71,7 @@ class AgentLoop:
         self.run_timeout_sec = run_timeout_sec
         self.cancel_event = cancel_event
         self.prompt_files = prompt_files
+        self.budget_guard = budget_guard
 
     def _core_rules(self) -> str:
         """Merge the built-in prompt with the operator's SOUL.md and AGENTS.md."""
@@ -333,6 +335,61 @@ class AgentLoop:
                 p_tok = int(usage_raw.get("prompt_tokens", 0) or 0)
                 c_tok = int(usage_raw.get("completion_tokens", 0) or 0)
                 t_tok = int(usage_raw.get("total_tokens", p_tok + c_tok) or 0)
+
+                # Stop condition 0: the run crossed its own token/cost budget.
+                if self.budget_guard is not None and not self.budget_guard.charge(
+                    p_tok, c_tok
+                ):
+                    steps.append(
+                        AgentStep(
+                            step_number=step_num,
+                            assistant_content=assistant_msg.content,
+                        )
+                    )
+                    step_traces.append(
+                        StepTrace(
+                            step_number=step_num,
+                            llm_latency_ms=llm_latency_ms,
+                            prompt_tokens=p_tok,
+                            completion_tokens=c_tok,
+                            total_tokens=t_tok,
+                        )
+                    )
+                    usage = self._finalize_trace(
+                        trace_id,
+                        last_model,
+                        "budget_exceeded",
+                        step_num,
+                        run_start,
+                        step_traces,
+                    )
+                    notice = self.budget_guard.message
+                    answer = (
+                        f"{assistant_msg.content}\n\n{notice}"
+                        if assistant_msg.content
+                        else notice
+                    )
+                    result = AgentResult(
+                        answer=answer,
+                        stop_reason="budget_exceeded",
+                        total_steps=step_num,
+                        model=last_model,
+                        run_id=run_id,
+                        trace_id=trace_id,
+                        usage=usage,
+                        steps=steps,
+                        messages=messages,
+                    )
+                    await self._emit(
+                        "final_answer",
+                        step_number=step_num,
+                        answer=result.answer,
+                        run_id=run_id,
+                        trace_id=trace_id,
+                        usage=usage,
+                        stop_reason="budget_exceeded",
+                    )
+                    return result
 
                 # Stop condition 1: No tool calls -> LLM produced the final answer
                 if not assistant_msg.tool_calls:

@@ -12,6 +12,18 @@ def _env_path(name: str, default: str) -> Path:
     return Path(raw).resolve()
 
 
+def _as_bool(raw: Optional[str], default: bool) -> bool:
+    """Parse common truthy/falsey env values without raising on typos."""
+    if raw is None:
+        return default
+    value = raw.strip().lower()
+    if value in {"1", "true", "yes", "on"}:
+        return True
+    if value in {"0", "false", "no", "off"}:
+        return False
+    return default
+
+
 @dataclass(frozen=True)
 class AppSettings:
     app_name: str
@@ -44,6 +56,29 @@ class AppSettings:
     # Baileys WhatsApp Gateway
     baileys_gateway_url: Optional[str] = None
     baileys_gateway_token: Optional[str] = None
+    # Web tools
+    web_search_url: str = "https://html.duckduckgo.com/html/"
+    web_search_provider: str = "duckduckgo"
+    brave_search_api_key: Optional[str] = None
+    web_fetch_max_chars: int = 8000
+    web_timeout_sec: float = 15.0
+    # Embeddings / hybrid memory
+    embeddings_model: str = ""
+    embeddings_base_url: Optional[str] = None
+    embeddings_timeout_sec: float = 20.0
+    # Auto-memory extraction after a run (one extra model call per turn)
+    auto_memory_enabled: bool = False
+    # Cost & budget guard (0 = unlimited)
+    model_prices_json: str = ""
+    max_run_tokens: int = 0
+    max_day_tokens: int = 0
+    max_run_cost_usd: float = 0.0
+    max_day_cost_usd: float = 0.0
+    # Scheduler / proactive jobs
+    scheduler_enabled: bool = False
+    scheduler_db_path: Path = Path("data/scheduler.db")
+    scheduler_utc_offset_hours: int = 7
+    scheduler_poll_sec: int = 30
 
     @classmethod
     def from_env(cls) -> "AppSettings":
@@ -92,6 +127,31 @@ class AppSettings:
             whatsapp_allowed_senders=os.getenv("WHATSAPP_ALLOWED_SENDERS") or None,
             baileys_gateway_url=os.getenv("BAILEYS_GATEWAY_URL") or None,
             baileys_gateway_token=os.getenv("BAILEYS_GATEWAY_TOKEN") or None,
+            web_search_url=os.getenv(
+                "WEB_SEARCH_URL", "https://html.duckduckgo.com/html/"
+            ),
+            web_search_provider=(
+                os.getenv("WEB_SEARCH_PROVIDER", "").strip().lower()
+                or ("brave" if os.getenv("BRAVE_SEARCH_API_KEY") else "duckduckgo")
+            ),
+            brave_search_api_key=os.getenv("BRAVE_SEARCH_API_KEY") or None,
+            web_fetch_max_chars=int(os.getenv("WEB_FETCH_MAX_CHARS", "8000")),
+            web_timeout_sec=float(os.getenv("WEB_TIMEOUT_SEC", "15")),
+            embeddings_model=os.getenv("EMBEDDINGS_MODEL", ""),
+            embeddings_base_url=os.getenv("EMBEDDINGS_BASE_URL") or None,
+            embeddings_timeout_sec=float(os.getenv("EMBEDDINGS_TIMEOUT_SEC", "20")),
+            auto_memory_enabled=_as_bool(os.getenv("AUTO_MEMORY_ENABLED", "false"), False),
+            model_prices_json=os.getenv("MODEL_PRICES_JSON", ""),
+            max_run_tokens=int(os.getenv("MAX_RUN_TOKENS", "0")),
+            max_day_tokens=int(os.getenv("MAX_DAY_TOKENS", "0")),
+            max_run_cost_usd=float(os.getenv("MAX_RUN_COST_USD", "0")),
+            max_day_cost_usd=float(os.getenv("MAX_DAY_COST_USD", "0")),
+            scheduler_enabled=_as_bool(os.getenv("SCHEDULER_ENABLED", "false"), False),
+            scheduler_db_path=Path(
+                os.getenv("SCHEDULER_DB_PATH", "data/scheduler.db")
+            ),
+            scheduler_utc_offset_hours=int(os.getenv("SCHEDULER_UTC_OFFSET_HOURS", "7")),
+            scheduler_poll_sec=max(5, int(os.getenv("SCHEDULER_POLL_SEC", "30"))),
         )
 
 

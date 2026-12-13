@@ -7,8 +7,6 @@ This script guides you through:
 4. Testing the connection
 """
 
-import sys
-import json
 from pathlib import Path
 
 def print_header(text):

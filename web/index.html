@@ -98,6 +98,9 @@
               <button id="whatsapp-open" class="dropdown-action" type="button">
                 สถานะ WhatsApp / QR
               </button>
+              <button id="traces-open" class="dropdown-action" type="button">
+                Traces ล่าสุด (debug)
+              </button>
             </div>
           </div>
         </div>
@@ -196,6 +199,29 @@
       </div>
     </aside>
 
+    <aside class="drawer" id="traces-drawer" aria-label="Traces">
+      <div class="drawer-head">
+        <div>
+          <h2>Traces</h2>
+          <p class="muted tiny">ทุก run: step, tool, latency, tokens, error</p>
+        </div>
+        <div class="trace-head-actions">
+          <button id="traces-refresh" class="icon-btn ghost" type="button" title="รีเฟรช">↻</button>
+          <button id="traces-close" class="icon-btn ghost" type="button" title="ปิด">✕</button>
+        </div>
+      </div>
+      <div id="trace-list" class="trace-list">
+        <p class="empty">กำลังโหลด...</p>
+      </div>
+      <div id="trace-detail" class="trace-detail" hidden>
+        <div class="trace-detail-head">
+          <button id="trace-back" class="chip-btn" type="button">← กลับ</button>
+          <span id="trace-detail-title" class="muted tiny trace-id"></span>
+        </div>
+        <div id="trace-steps" class="trace-steps"></div>
+      </div>
+    </aside>
+
     <div class="modal" id="prompt-modal" hidden>
       <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="prompt-title">
         <div class="modal-head">
@@ -266,6 +292,7 @@
 
     <script src="/ui/js/composer.js"></script>
     <script src="/ui/js/channels.js"></script>
+    <script src="/ui/js/traces.js"></script>
     <script src="/ui/js/app.js"></script>
   </body>
 </html>

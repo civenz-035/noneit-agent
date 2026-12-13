@@ -23,6 +23,7 @@ from app.tools.builtin.remote_tools import (
 from app.tools.builtin.shell_tool import RunCommandTool
 from app.tools.builtin.skill_tools import LoadSkillTool
 from app.tools.builtin.time_tool import GetCurrentTimeTool
+from app.tools.builtin.web_tools import FetchPageTool, WebSearchTool
 from app.tools.registry import ToolRegistry
 
 
@@ -48,6 +49,8 @@ def create_default_registry(
     registry.register(SaveMemoryTool(memory_store=store, session_id=session_id))
     registry.register(SearchMemoryTool(memory_store=store))
     registry.register(LoadSkillTool(skill_registry=skill_registry or SkillRegistry()))
+    registry.register(WebSearchTool())
+    registry.register(FetchPageTool())
     resolved_ssot = resolve_ssot_dir(ssot_dir)
     if (resolved_ssot / "bootstrap" / "nodes").is_dir():
         registry.register(RemoteNodesTool(ssot_dir=resolved_ssot))
@@ -71,6 +74,8 @@ __all__ = [
     "SaveMemoryTool",
     "SearchMemoryTool",
     "SearchTextTool",
+    "WebSearchTool",
+    "FetchPageTool",
     "WriteFileTool",
     "create_default_registry",
 ]

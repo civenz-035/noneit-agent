@@ -4,9 +4,9 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-14 03:53 · commit `b706567` (master)
-> **ไฟล์ค้างแก้:** 0 · **commit ล่าสุด:** test(streaming): count the approval stream route across Starlette 1.x wrappers
-> **tests:** 150 FAILED
+> **อัปเดตล่าสุด:** 2026-12-14 05:42 · commit `14efa81` (master)
+> **ไฟล์ค้างแก้:** 42 · **commit ล่าสุด:** docs(handoff): log the deploy to dice-lab at b706567 and the test fix
+> **tests:** 199 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## เปิด session ใหม่ ทำ 4 อย่างนี้ (60 วินาที)

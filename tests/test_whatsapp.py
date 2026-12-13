@@ -3,7 +3,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app.providers.whatsapp_provider import WhatsAppProvider, get_whatsapp_provider
+from app.providers.whatsapp_provider import WhatsAppProvider
 from app.main import app
 
 client = TestClient(app)

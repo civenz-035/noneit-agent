@@ -193,7 +193,8 @@ def test_fastapi_list_agent_tools_endpoint():
         "load_skill",
     }
     remote_tools = {"remote_nodes", "remote_ls", "remote_read", "remote_exec"}
+    web_tools = {"web_search", "fetch_page"}
     returned = set(data["tools"])
     assert core_tools.issubset(returned)
-    assert (returned - core_tools).issubset(remote_tools)
+    assert (returned - core_tools).issubset(remote_tools | web_tools)
     assert len(data["schemas"]) == len(data["tools"])

@@ -1,13 +1,14 @@
 """Agent routes - M1/M2/M3/M4 AgentLoop, Tools, Memory, and HITL Approval endpoints."""
 import asyncio
-from typing import Any, Dict, List, Optional
+import logging
+from typing import Any, Dict, List, Optional, Tuple
 from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.commands import CommandRegistry
-from app.config import AppSettings
+from app.config import AppSettings, get_settings
 from app.core import AgentLoop, DEFAULT_SYSTEM_PROMPT, get_run_manager
 from app.core.types import AgentEvent, AgentStep
 from app.core.prompt_files import get_prompt_files
@@ -16,6 +17,14 @@ from app.memory import (
     MemoryType,
     SQLiteMemoryStore,
     SQLiteSessionStore,
+)
+from app.memory.extraction import MemoryExtractor
+from app.memory.hybrid import HybridMemorySearch
+from app.observability.cost import (
+    CostLedger,
+    build_run_budget,
+    check_day_budget,
+    load_prices,
 )
 from app.mesh import (
     DelegateParallelTool,
@@ -49,6 +58,63 @@ from app.tools import (
 )
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
+
+_HYBRID_SEARCHERS: Dict[str, HybridMemorySearch] = {}
+
+
+def _hybrid_for(store: SQLiteMemoryStore) -> HybridMemorySearch:
+    """Reuse one searcher (and its backfill flag) per memory database."""
+    key = str(store.db_path)
+    searcher = _HYBRID_SEARCHERS.get(key)
+    if searcher is None:
+        searcher = HybridMemorySearch(store)
+        _HYBRID_SEARCHERS[key] = searcher
+    return searcher
+
+
+async def _recall(
+    prompt: str,
+    store: SQLiteMemoryStore,
+    limit: int,
+    memory_type: Optional[MemoryType] = None,
+) -> List[Any]:
+    """Hybrid recall with a keyword-only fallback if embeddings are unavailable."""
+    try:
+        return await _hybrid_for(store).search(prompt, limit=limit, memory_type=memory_type)
+    except Exception as exc:  # pragma: no cover - defensive fallback
+        logger.warning("hybrid memory search failed, using FTS only: %s", exc)
+        return store.search(prompt, limit=limit, memory_type=memory_type)
+
+
+def _budget_gate() -> Tuple[CostLedger, Any]:
+    """Refuse a run when today's caps are spent; otherwise start a run budget."""
+    ledger = CostLedger()
+    decision = check_day_budget(ledger)
+    if not decision.allowed:
+        raise HTTPException(status_code=429, detail=decision.reason)
+    return ledger, build_run_budget()
+
+
+async def _extract_memories(
+    provider: BedrockMantleProvider,
+    store: SQLiteMemoryStore,
+    prompt: str,
+    answer: str,
+    session_id: Optional[str],
+) -> None:
+    """Run post-turn auto-memory extraction; never fail the user's run."""
+    if not get_settings().auto_memory_enabled or not session_id or not answer.strip():
+        return
+    try:
+        extractor = MemoryExtractor(provider=provider, store=store)
+        saved = await asyncio.wait_for(
+            extractor.extract(prompt, answer, session_id=session_id), timeout=20.0
+        )
+        if saved:
+            logger.info("auto-memory saved %d item(s) for session %s", len(saved), session_id)
+    except Exception as exc:
+        logger.warning("auto-memory extraction skipped: %s", exc)
 
 
 class AgentRunRequest(BaseModel):
@@ -99,15 +165,15 @@ class MemoryCreateRequest(BaseModel):
     importance: int = Field(default=5, ge=1, le=10)
 
 
-def _build_memory_context(
+async def _build_memory_context(
     prompt: str,
     explicit_memory: str,
     memory_store: SQLiteMemoryStore,
     limit: int = 5,
     max_chars: int = 2000,
 ) -> str:
-    """Combine caller-supplied memory_context with FTS5 auto-recalled memories."""
-    recalled = memory_store.search(prompt, limit=limit) if prompt.strip() else []
+    """Combine caller-supplied memory_context with hybrid auto-recalled memories."""
+    recalled = await _recall(prompt, memory_store, limit) if prompt.strip() else []
     recalled_text = SQLiteMemoryStore.format_for_context(recalled, max_chars=max_chars)
     parts = [part for part in (explicit_memory.strip(), recalled_text.strip()) if part]
     return "\n\n".join(parts)
@@ -410,7 +476,7 @@ async def list_or_search_memories(
     """List or FTS5-search persisted long-term memories."""
     store = SQLiteMemoryStore()
     if q and q.strip():
-        items = store.search(query=q, limit=limit, memory_type=memory_type)
+        items = await _recall(q, store, limit, memory_type)
     else:
         items = store.list_memories(memory_type=memory_type, limit=limit)
     return {
@@ -563,6 +629,24 @@ async def get_trace(trace_id: str) -> Dict[str, Any]:
     return trace.model_dump()
 
 
+@router.get("/agent/costs", dependencies=[Depends(require_auth(Role.READER))])
+async def agent_costs(limit: int = 20) -> Dict[str, Any]:
+    """Today's token/cost totals plus the most recent runs."""
+    settings = get_settings()
+    ledger = CostLedger()
+    return {
+        "today": ledger.day_totals(),
+        "recent": ledger.recent(limit),
+        "limits": {
+            "max_run_tokens": settings.max_run_tokens,
+            "max_day_tokens": settings.max_day_tokens,
+            "max_run_cost_usd": settings.max_run_cost_usd,
+            "max_day_cost_usd": settings.max_day_cost_usd,
+            "prices_configured": bool(load_prices()),
+        },
+    }
+
+
 @router.post(
     "/agent/approvals/{run_id}",
     response_model=AgentRunResponse,
@@ -662,6 +746,21 @@ async def resolve_approval(run_id: str, decision: ApprovalDecisionRequest):
                 session_store = SQLiteSessionStore()
                 new_messages = result.messages[1 + pending.history_offset :]
                 session_store.append_messages(pending.session_id, new_messages)
+            last_user = next(
+                (
+                    getattr(message, "content", "")
+                    for message in reversed(pending.messages)
+                    if getattr(message, "role", "") == "user"
+                ),
+                "",
+            )
+            await _extract_memories(
+                provider,
+                SQLiteMemoryStore(),
+                last_user,
+                result.answer,
+                pending.session_id,
+            )
 
             return AgentRunResponse(
                 answer=result.answer,
@@ -840,7 +939,7 @@ async def run_agent(request: AgentRunRequest):
     context_mgr = ContextManager(max_history_tokens=request.max_history_tokens)
     session_store = SQLiteSessionStore() if request.session_id else None
     trace_store = SQLiteTraceStore()
-    effective_memory_context = _build_memory_context(
+    effective_memory_context = await _build_memory_context(
         effective_prompt, request.memory_context, memory_store
     )
     skills_context = skill_registry.format_index_for_context(prompt=effective_prompt)
@@ -852,6 +951,7 @@ async def run_agent(request: AgentRunRequest):
     run_id = uuid4().hex
     cancel_event = asyncio.Event()
     run_manager = get_run_manager()
+    ledger, budget = _budget_gate()
 
     try:
         async with BedrockMantleProvider() as provider:
@@ -881,6 +981,7 @@ async def run_agent(request: AgentRunRequest):
                 run_id=run_id,
                 run_timeout_sec=request.run_timeout_sec,
                 cancel_event=cancel_event,
+                budget_guard=budget,
             )
             effective_model = request.model or (
                 session_store.get_session_model(request.session_id)
@@ -944,6 +1045,20 @@ async def run_agent(request: AgentRunRequest):
             if session_store and request.session_id:
                 new_messages = result.messages[1 + agent.context_history_count :]
                 session_store.append_messages(request.session_id, new_messages)
+            await _extract_memories(
+                provider,
+                memory_store,
+                effective_prompt,
+                result.answer,
+                request.session_id,
+            )
+            ledger.record(
+                trace_id=result.trace_id,
+                session_id=request.session_id,
+                model=result.model,
+                usage=result.usage,
+                cost_usd=budget.cost_usd,
+            )
 
             return AgentRunResponse(
                 answer=result.answer,
@@ -1008,7 +1123,7 @@ async def run_agent_stream(request: AgentRunRequest):
     context_mgr = ContextManager(max_history_tokens=request.max_history_tokens)
     session_store = SQLiteSessionStore() if request.session_id else None
     trace_store = SQLiteTraceStore()
-    effective_memory_context = _build_memory_context(
+    effective_memory_context = await _build_memory_context(
         effective_prompt, request.memory_context, memory_store
     )
     skills_context = skill_registry.format_index_for_context(prompt=effective_prompt)
@@ -1016,6 +1131,7 @@ async def run_agent_stream(request: AgentRunRequest):
     trimmed_history: List[Dict[str, Any]] = []
     if session_store and request.session_id:
         trimmed_history = session_store.get_history(request.session_id)
+    ledger, budget = _budget_gate()
 
     async def event_generator():
         queue: asyncio.Queue = asyncio.Queue()
@@ -1071,6 +1187,7 @@ async def run_agent_stream(request: AgentRunRequest):
                 run_id=run_id,
                 run_timeout_sec=request.run_timeout_sec,
                 cancel_event=cancel_event,
+                budget_guard=budget,
             )
 
             effective_model = request.model or (
@@ -1137,6 +1254,20 @@ async def run_agent_stream(request: AgentRunRequest):
                 elif session_store and request.session_id:
                     new_messages = result.messages[1 + agent.context_history_count :]
                     session_store.append_messages(request.session_id, new_messages)
+                await _extract_memories(
+                    provider,
+                    memory_store,
+                    effective_prompt,
+                    result.answer,
+                    request.session_id,
+                )
+                ledger.record(
+                    trace_id=result.trace_id,
+                    session_id=request.session_id,
+                    model=result.model,
+                    usage=result.usage,
+                    cost_usd=budget.cost_usd,
+                )
 
     return StreamingResponse(
         event_generator(),

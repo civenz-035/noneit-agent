@@ -7,7 +7,6 @@ import pytest
 from app.core.agent import AgentLoop
 from app.main import app
 from app.mesh import (
-    AgentMeshRegistry,
     AgentProfile,
     DelegateTaskTool,
     create_default_mesh,

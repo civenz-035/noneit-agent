@@ -6,7 +6,6 @@ import pytest
 
 from app.channels import (
     ChannelAdapter,
-    ChannelRegistry,
     InboundMessage,
     OutboundMessage,
     default_channel_registry,

@@ -1,6 +1,5 @@
 """Tests for operator-editable system prompt files (SOUL.md / AGENTS.md)."""
 import asyncio
-from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import pytest

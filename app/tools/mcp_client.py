@@ -1,5 +1,4 @@
 """Model Context Protocol (MCP) JSON-RPC 2.0 client & dynamic tool wrapper (M14)."""
-import asyncio
 import json
 import os
 from pathlib import Path
@@ -11,6 +10,7 @@ from pydantic import BaseModel, Field
 from app.config import get_settings
 from app.security.policy import RiskLevel
 from app.tools.base import BaseTool
+from app.tools.process_bridge import StdioProcess
 from app.tools.registry import ToolRegistry
 
 MCPTransport = Literal["stdio", "http"]
@@ -97,7 +97,7 @@ class MCPClient:
     ) -> None:
         self.config = config
         self._http_transport = http_transport
-        self._process: Optional[asyncio.subprocess.Process] = None
+        self._stdio: Optional[StdioProcess] = None
         self._http_client: Optional[httpx.AsyncClient] = None
         self._req_id = 0
         self._initialized = False
@@ -119,12 +119,10 @@ class MCPClient:
                 raise ValueError(f"MCP server '{self.config.name}' requires 'command'.")
             merged_env = os.environ.copy()
             merged_env.update(self.config.env)
-            self._process = await asyncio.create_subprocess_exec(
+            self._stdio = StdioProcess()
+            await self._stdio.start(
                 self.config.command,
-                *self.config.args,
-                stdin=asyncio.subprocess.PIPE,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
+                self.config.args,
                 env=merged_env,
                 cwd=self.config.cwd,
             )
@@ -155,30 +153,17 @@ class MCPClient:
         if self._http_client is not None:
             await self._http_client.aclose()
             self._http_client = None
-        if self._process is not None:
-            if self._process.stdin is not None:
-                try:
-                    self._process.stdin.close()
-                except Exception:
-                    pass
-            if self._process.returncode is None:
-                self._process.terminate()
-                try:
-                    await asyncio.wait_for(self._process.wait(), timeout=2.0)
-                except asyncio.TimeoutError:
-                    self._process.kill()
-                    await self._process.wait()
-            self._process = None
+        if self._stdio is not None:
+            stdio, self._stdio = self._stdio, None
+            await stdio.close()
         self._initialized = False
 
     async def _notify(self, method: str, params: Dict[str, Any]) -> None:
         payload = {"jsonrpc": "2.0", "method": method, "params": params}
         if self.config.transport == "stdio":
-            if self._process is None or self._process.stdin is None:
+            if self._stdio is None:
                 return
-            line = (json.dumps(payload) + "\n").encode("utf-8")
-            self._process.stdin.write(line)
-            await self._process.stdin.drain()
+            self._stdio.write_line((json.dumps(payload) + "\n").encode("utf-8"))
         elif self.config.transport == "http" and self._http_client is not None:
             try:
                 await self._http_client.post("", json=payload)
@@ -195,23 +180,13 @@ class MCPClient:
             "params": params or {},
         }
         if self.config.transport == "stdio":
-            if (
-                self._process is None
-                or self._process.stdin is None
-                or self._process.stdout is None
-            ):
+            if self._stdio is None:
                 raise RuntimeError("MCP stdio process is not connected.")
-            self._process.stdin.write((json.dumps(payload) + "\n").encode("utf-8"))
-            await self._process.stdin.drain()
+            self._stdio.write_line((json.dumps(payload) + "\n").encode("utf-8"))
             while True:
-                raw_line = await asyncio.wait_for(
-                    self._process.stdout.readline(),
-                    timeout=self.config.timeout_sec,
-                )
+                raw_line = await self._stdio.read_line(self.config.timeout_sec)
                 if not raw_line:
-                    stderr_bytes = b""
-                    if self._process.stderr is not None:
-                        stderr_bytes = await self._process.stderr.read()
+                    stderr_bytes = await self._stdio.read_stderr()
                     raise RuntimeError(
                         f"MCP stdio server '{self.config.name}' closed stdout: "
                         f"{stderr_bytes.decode('utf-8', errors='replace').strip()}"

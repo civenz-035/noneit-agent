@@ -92,6 +92,24 @@ All settings are read by `app.config.AppSettings`. The process takes one setting
 | `MODEL_API_KEY` | unset | Optional Bearer token for proxies that require one |
 | `MODEL_NAME` | `deepseek.v3.1` | Default model identifier |
 | `MODEL_TIMEOUT_SEC` | `300` | Model request timeout |
+| `WEB_SEARCH_URL` | `https://html.duckduckgo.com/html/` | Search endpoint used by `web_search` (DuckDuckGo mode) |
+| `WEB_SEARCH_PROVIDER` | `brave` when `BRAVE_SEARCH_API_KEY` is set, else `duckduckgo` | Explicit `duckduckgo` or `brave`; Brave uses the Search API |
+| `BRAVE_SEARCH_API_KEY` | unset | Brave Search API key, required when `WEB_SEARCH_PROVIDER=brave` |
+| `WEB_FETCH_MAX_CHARS` | `8000` | Characters kept from a fetched page |
+| `WEB_TIMEOUT_SEC` | `15` | Timeout for search and page fetches |
+| `EMBEDDINGS_MODEL` | unset | Embedding model; empty uses the offline hashing embedder |
+| `EMBEDDINGS_BASE_URL` | unset | OpenAI-compatible base URL for remote embeddings (defaults to `MODEL_BASE_URL`) |
+| `EMBEDDINGS_TIMEOUT_SEC` | `20` | Remote embedding request timeout |
+| `AUTO_MEMORY_ENABLED` | `false` | Extract durable facts after each run (costs one extra model call per turn) |
+| `MODEL_PRICES_JSON` | unset | USD per 1M tokens, `{"model": {"input": 0.0, "output": 0.0}}`; unknown models cost 0 |
+| `MAX_RUN_TOKENS` | `0` | Per-run token budget (`0` = unlimited) |
+| `MAX_DAY_TOKENS` | `0` | Per-day token budget across all provider calls |
+| `MAX_RUN_COST_USD` | `0` | Per-run cost budget |
+| `MAX_DAY_COST_USD` | `0` | Per-day cost budget; requests are refused with 429 once spent |
+| `SCHEDULER_ENABLED` | `false` | Run proactive jobs in the background |
+| `SCHEDULER_DB_PATH` | `data/scheduler.db` | Job and run-history database |
+| `SCHEDULER_UTC_OFFSET_HOURS` | `7` | Timezone used to evaluate cron expressions |
+| `SCHEDULER_POLL_SEC` | `30` | How often due jobs are checked (minimum 5) |
 | `WORKSPACE_ROOT` | current directory | Root accessible to file and shell tools |
 | `SESSIONS_DB_PATH` | `data/sessions.db` | Conversation history database |
 | `APPROVALS_DB_PATH` | `data/approvals.db` | Pending human approvals database |
@@ -127,7 +145,13 @@ The Bedrock Mantle proxy at `100.119.5.0:4098` currently does not validate an in
 - **Tool access:** `enabled_tools` limits both the schemas shown to the model and the tools the runtime will execute. Unknown tool names are rejected.
 - **Human approval:** write and dangerous tools pause for approval. Pending runs retain their tool allowlist and mesh setting when resumed.
 - **Memory:** optional multi-turn sessions stored in SQLite; context history and tool output are capped.
-- **Observability:** retry policy and SQLite traces record run timing, token usage, tool names, and errors.
+- **Observability:** retry policy and SQLite traces record run timing, token usage, tool names, and errors. The UI has a Traces drawer (Settings menu) listing recent runs with per-step latency, tokens, tool calls, and errors.
+- **Web tools:** `web_search` (DuckDuckGo HTML endpoint by default; `WEB_SEARCH_PROVIDER=brave` with `BRAVE_SEARCH_API_KEY` switches to the Brave Search API) and `fetch_page` (HTML to text, 2 MB download cap, `WEB_FETCH_MAX_CHARS` truncation, 5-minute cache). Page content is wrapped in untrusted-content markers, instruction-like lines are stripped, and internal/loopback addresses are refused. PDFs are not parsed.
+- **Memory search:** `GET /api/memory?q=...` blends FTS5 keyword results with embedding similarity (RRF, 0.6/0.4); the same hybrid recall feeds the agent's memory context. Embeddings live in a `memory_embeddings` table in the memory DB and are backfilled on first search; `EMBEDDINGS_MODEL` empty keeps everything offline.
+- **Auto-memory:** with `AUTO_MEMORY_ENABLED=true`, one extra model call after each turn proposes durable facts, which are deduplicated and stored with the `auto` tag. Off by default to keep cost predictable.
+- **Cost guard:** token and USD caps per run and per day (`MAX_*`), a `costs` ledger in the traces DB, `GET /api/agent/costs` for today's spend and recent runs, and HTTP 429 before a run that would exceed the day budget. A run that hits its own cap stops with `budget_exceeded`.
+- **Scheduler:** cron or interval jobs (`/api/scheduler/jobs`) run the agent in the background, optionally deliver the answer to a channel, fire once per slot (idempotent), and record each run under `/api/scheduler/jobs/{id}/runs`. Cron expressions are evaluated in `SCHEDULER_UTC_OFFSET_HOURS`.
+- **Evals:** `evals/smoke.yaml` holds 24 offline cases (expected answer text, required/forbidden tool calls, regex checks). Run them with `python scripts/eval_run.py evals/smoke.yaml --limit 3 --json report.json`; flags are `--model`, `--limit`, `--case` (repeatable), `--tag`, `--timeout`, `--json`, and `--min-pass-rate` (non-zero exit below the threshold). The report gives pass rate, latency, tokens, and estimated USD per case.
 - **Agent mesh:** optional coordinator delegation to read-only researcher and math specialist profiles.
 - **Editable persona:** `SOUL.md` (identity, language, tone) and `AGENTS.md` (working rules) are appended to the system prompt and edited from Settings > "แก้ system prompt" in the UI.
 - **Channel Gateway:** receive and send messages via WhatsApp (Cloud API or Baileys). See below.

@@ -1,5 +1,4 @@
 """Builtin sandboxed shell command execution tool (requires HITL approval)."""
-import asyncio
 from pathlib import Path
 from typing import List, Optional
 from pydantic import BaseModel, Field
@@ -7,6 +6,7 @@ from pydantic import BaseModel, Field
 from app.security.policy import RiskLevel
 from app.tools.base import BaseTool
 from app.tools.builtin.file_tools import _resolve_in_workspace
+from app.tools.process_bridge import CommandTimeout, run_capture
 
 DEFAULT_SHELL_TIMEOUT = 30
 DEFAULT_MAX_OUTPUT_CHARS = 8000
@@ -88,30 +88,20 @@ class RunCommandTool(BaseTool):
         if not work_dir.exists() or not work_dir.is_dir():
             return f"Error: working directory not found: '{cwd}'"
 
-        proc = await asyncio.create_subprocess_shell(
-            command,
-            cwd=str(work_dir),
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
-
         try:
-            stdout_b, stderr_b = await asyncio.wait_for(
-                proc.communicate(), timeout=timeout_sec
+            returncode, stdout_b, stderr_b = await run_capture(
+                command,
+                shell=True,
+                cwd=str(work_dir),
+                timeout=timeout_sec,
             )
-        except asyncio.TimeoutError:
-            proc.kill()
-            await proc.communicate()
+        except CommandTimeout:
             return f"Error: command timed out after {timeout_sec}s: {command}"
-        except asyncio.CancelledError:
-            proc.kill()
-            await proc.communicate()
-            raise
 
         stdout = stdout_b.decode("utf-8", errors="replace").strip()
         stderr = stderr_b.decode("utf-8", errors="replace").strip()
 
-        parts = [f"exit_code: {proc.returncode}"]
+        parts = [f"exit_code: {returncode}"]
         if stdout:
             parts.append(f"stdout:\n{stdout}")
         if stderr:
