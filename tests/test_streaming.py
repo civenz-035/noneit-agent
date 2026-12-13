@@ -317,6 +317,20 @@ async def _never_called(tool_call):
     raise AssertionError("tool_executor should not run for malformed JSON")
 
 
+def _route_paths(routes):
+    for route in routes:
+        path = getattr(route, "path", None)
+        if path is not None:
+            yield path
+        children = getattr(route, "routes", None)
+        if children is None:
+            original = getattr(route, "original_router", None)
+            children = getattr(original, "routes", None)
+        if children:
+            yield from _route_paths(children)
+
+
 def test_approval_stream_endpoint_registered_once():
-    paths = [route.path for route in app.routes]
-    assert paths.count("/api/agent/approvals/{run_id}/stream") == 1
+    suffix = "/agent/approvals/{run_id}/stream"
+    paths = [path for path in _route_paths(app.routes) if path.endswith(suffix)]
+    assert len(paths) == 1
