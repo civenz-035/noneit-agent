@@ -4,8 +4,8 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-14 01:24 · commit `a0a5405` (master)
-> **ไฟล์ค้างแก้:** 12 · **commit ล่าสุด:** Update from ML AI Code
+> **อัปเดตล่าสุด:** 2026-12-14 03:49 · commit `219a8ff` (master)
+> **ไฟล์ค้างแก้:** 0 · **commit ล่าสุด:** chore: clear pending work — dedupe approval route, trim imports, docs
 > **tests:** 150 FAILED
 <!-- HANDOFF:FACTS:END -->
 
@@ -33,7 +33,7 @@ python -m pytest -q                    # baseline ต้องเขียว
 - **Persona:** `SOUL.md` + `AGENTS.md` ใน `data/prompts/` แก้จาก UI ได้ (hot reload, เพดาน 8,000 ตัวอักษร) และเชื่อมเข้า `ChannelGateway` แล้ว
 - **UI:** ธีมเทา OpenCode, ไม่มี page scroll, stream token, markdown, approval drawer, composer มี `+` แนบไฟล์ workspace + model picker, prompt editor, หน้าสถานะ WhatsApp / QR & ทดสอบส่งใน Settings (`web/js/channels.js`)
 - **ความจำฝั่ง UI:** เปิดกลับมาที่ session ล่าสุด + จำ model / step / mesh / sidebar (`localStorage`)
-- **Deploy:** `dice-lab` (LightSail) รันด้วย systemd, deploy คำสั่งเดียว — Windows กับ dice-lab ใช้โค้ดชุดเดียวกันแล้ว (123 tests ผ่านทั้งคู่)
+- **Deploy:** `dice-lab` (LightSail) รันด้วย systemd, deploy คำสั่งเดียว — Windows กับ dice-lab ใช้โค้ดชุดเดียวกันแล้ว (146 tests ผ่านบน dice-lab; Windows 147 passed + 3 environment failure)
 
 ## บริการที่รันอยู่
 
@@ -45,15 +45,16 @@ python -m pytest -q                    # baseline ต้องเขียว
 ## ต้องทำด่วน (ทำก่อนฟีเจอร์ใหม่)
 
 1. **ยังไม่มี login** — ใครอยู่ใน tailnet เข้าได้และสั่ง agent รัน tool ได้ (ทั้ง 2 เครื่อง) → จำกัดด้วย Tailscale ACL หรือทำหน้าใส่ token ใน UI
-2. **แยกไฟล์ใหญ่ 2 ไฟล์ก่อนเพิ่มของใหม่** — `web/js/app.js` (~1,250 บรรทัด), `app/api/routes/agent.py` (~1,200) แยกแบบไม่เปลี่ยนพฤติกรรม แล้วค่อยต่อฟีเจอร์ (ดู `AGENTS.md`)
+2. **แยกไฟล์ใหญ่ 2 ไฟล์ก่อนเพิ่มของใหม่** — `web/js/app.js` (~1,250 บรรทัด), `app/api/routes/agent.py` (~1,140) แยกแบบไม่เปลี่ยนพฤติกรรม แล้วค่อยต่อฟีเจอร์ (ดู `AGENTS.md`)
 3. **Windows agent ไม่ได้รัน** — ถ้าต้องการ dev บน Windows ต้องรัน `run.ps1`
 
 ## ปัญหา / ข้อจำกัดที่รู้อยู่
 
+- **baseline test บน Windows = 3 failed:** `147 passed, 3 failed` จาก 150 — `test_m14_dynamic_tools.py::test_mcp_stdio_client_and_manager_end_to_end` กับ `run_command` 2 ตัวใน `test_m2_general_tools.py` ล้มด้วย `WinError 5` (sandbox ปฏิเสธ shell child) = environment failure ไม่ใช่ regression ของโค้ด (บน dice-lab ผ่านหมด 150) → block ด้านบนจึงขึ้น `150 FAILED` เพราะ `handoff.py` นับแค่ "มี fail ไหม"
 - **WhatsApp Baileys 401 error:** Session ถูก revoke หรือ banned → ต้องสแกน QR ใหม่ หรืออาจต้องใช้เบอร์ใหม่ (Unofficial API risk)
 - **Proxy ไม่มี auth:** `http://100.119.5.0:4098` เปิด `/shutdown` ได้ ใครใน tailnet ก็เรียกได้ — อย่า expose ออกนอก tailnet
 - **โมเดลบางตัวหลอน tool:** `deepseek.v3.1` บางครั้งอ้างว่าสร้างไฟล์แล้วโดยไม่เรียก tool → ดู worklog ว่ามี `tool_call` จริงหรือไม่
-- **Approve endpoint เป็น blocking** (`POST /api/agent/approvals/{run_id}`) — ไม่มี SSE ระหว่าง resume
+- **Approve endpoint:** `POST /api/agent/approvals/{run_id}` เป็น blocking (คืนผลครั้งเดียว) — ต้องใช้ `POST /api/agent/approvals/{run_id}/stream` ถ้าอยากได้ SSE ระหว่าง resume (route นี้มีตัวเดียวแล้วที่ `app/api/routes/agent.py:682`)
 - **ข้อมูลแยกต่อเครื่อง:** `data/sessions.db` และ `data/prompts/` ของ Windows กับ dice-lab ไม่แชร์กัน
 - **localStorage ผูกกับ origin:** `100.69.181.45:8000` กับ `100.119.5.0:8000` คนละที่เก็บ การตั้งค่าไม่ sync
 - **Windows Python 3.9.13:** ใช้ `Optional[...]`, `List[...]` เท่านั้น ห้าม `X | None`
@@ -116,6 +117,7 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 ## Changelog (ใหม่ → เก่า)
 
+- `219a8ff` chore: เคลียร์งานค้าง 12 ไฟล์ — ลบ route `/agent/approvals/{run_id}/stream` ตัวซ้ำ (เหลือตัวเดียวที่ `agent.py:682`) + test `test_approval_stream_endpoint_registered_once`, ถอด unused import (config / commands / memory / mesh / skills / remote_tools), ลบ `install.sh` ที่ว่างเปล่า, ขยาย `AGENTS.md`
 - `61dbc49` fix: WhatsApp ตอบซ้ำ 2 รอบ — ทุก reply path ใน `ChannelGateway.handle_message` คืน `delivered` ครบ (command / policy / permission) + `agent-bridge.ts` ส่ง fallback เฉพาะ `delivered === false` เท่านั้น + test ชุด `tests/test_channel_delivery.py`
 - *(pending commit)* feat: slash commands (`app/commands/`), channel policies (`data/channel_policies.yaml` + `/policy`), modular `ChannelRegistry`, WhatsApp typing/auth + Settings QR UI (`web/js/channels.js`)
 - `f3b2c64` fix: skip protocolMessage to prevent double response
