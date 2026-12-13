@@ -4,8 +4,8 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-14 03:49 · commit `219a8ff` (master)
-> **ไฟล์ค้างแก้:** 0 · **commit ล่าสุด:** chore: clear pending work — dedupe approval route, trim imports, docs
+> **อัปเดตล่าสุด:** 2026-12-14 03:53 · commit `b706567` (master)
+> **ไฟล์ค้างแก้:** 0 · **commit ล่าสุด:** test(streaming): count the approval stream route across Starlette 1.x wrappers
 > **tests:** 150 FAILED
 <!-- HANDOFF:FACTS:END -->
 
@@ -33,7 +33,7 @@ python -m pytest -q                    # baseline ต้องเขียว
 - **Persona:** `SOUL.md` + `AGENTS.md` ใน `data/prompts/` แก้จาก UI ได้ (hot reload, เพดาน 8,000 ตัวอักษร) และเชื่อมเข้า `ChannelGateway` แล้ว
 - **UI:** ธีมเทา OpenCode, ไม่มี page scroll, stream token, markdown, approval drawer, composer มี `+` แนบไฟล์ workspace + model picker, prompt editor, หน้าสถานะ WhatsApp / QR & ทดสอบส่งใน Settings (`web/js/channels.js`)
 - **ความจำฝั่ง UI:** เปิดกลับมาที่ session ล่าสุด + จำ model / step / mesh / sidebar (`localStorage`)
-- **Deploy:** `dice-lab` (LightSail) รันด้วย systemd, deploy คำสั่งเดียว — Windows กับ dice-lab ใช้โค้ดชุดเดียวกันแล้ว (146 tests ผ่านบน dice-lab; Windows 147 passed + 3 environment failure)
+- **Deploy:** `dice-lab` (LightSail) รันด้วย systemd, deploy คำสั่งเดียว — Windows กับ dice-lab ใช้โค้ดชุดเดียวกันแล้ว (dice-lab: 150 tests ผ่านหมด; Windows: 147 passed + 3 environment failure)
 
 ## บริการที่รันอยู่
 
@@ -117,6 +117,7 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 ## Changelog (ใหม่ → เก่า)
 
+- `b706567` test: `test_approval_stream_endpoint_registered_once` นับ route ข้าม `_IncludedRouter` ของ Starlette 1.10 (path ภายในยังไม่มี prefix `/api`) + ใช้ suffix match — deploy ขึ้น dice-lab ที่ `b706567` แล้ว (150 tests ผ่าน, health ok)
 - `219a8ff` chore: เคลียร์งานค้าง 12 ไฟล์ — ลบ route `/agent/approvals/{run_id}/stream` ตัวซ้ำ (เหลือตัวเดียวที่ `agent.py:682`) + test `test_approval_stream_endpoint_registered_once`, ถอด unused import (config / commands / memory / mesh / skills / remote_tools), ลบ `install.sh` ที่ว่างเปล่า, ขยาย `AGENTS.md`
 - `61dbc49` fix: WhatsApp ตอบซ้ำ 2 รอบ — ทุก reply path ใน `ChannelGateway.handle_message` คืน `delivered` ครบ (command / policy / permission) + `agent-bridge.ts` ส่ง fallback เฉพาะ `delivered === false` เท่านั้น + test ชุด `tests/test_channel_delivery.py`
 - *(pending commit)* feat: slash commands (`app/commands/`), channel policies (`data/channel_policies.yaml` + `/policy`), modular `ChannelRegistry`, WhatsApp typing/auth + Settings QR UI (`web/js/channels.js`)
