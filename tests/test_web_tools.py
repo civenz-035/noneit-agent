@@ -85,6 +85,7 @@ def test_web_search_returns_cited_results_and_caches():
         return httpx.Response(200, text=DDG_HTML, headers={"content-type": "text/html"})
 
     tool = WebSearchTool(
+        provider="duckduckgo",
         search_url="https://search.test/html",
         transport=httpx.MockTransport(handler),
         cache=_TTLCache(),
@@ -107,6 +108,7 @@ def test_web_search_reports_http_errors():
         return httpx.Response(503, text="down")
 
     tool = WebSearchTool(
+        provider="duckduckgo",
         search_url="https://search.test/html",
         transport=httpx.MockTransport(handler),
         cache=_TTLCache(),
