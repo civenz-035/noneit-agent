@@ -98,6 +98,7 @@ async function submitPrompt(text) {
   const payload = {
     prompt,
     session_id: state.sessionId,
+    voice_mode: voice.takeVoiceTurn(),
     workspace_context: window.PARComposer.getWorkspaceContext(),
     model: selectedModel || undefined,
     max_steps: Math.min(20, Math.max(1, Number($("#max-steps").value) || 5)),

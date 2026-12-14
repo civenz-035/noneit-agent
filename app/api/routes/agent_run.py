@@ -93,7 +93,7 @@ async def run_agent(request: AgentRunRequest):
             )
             agent = AgentLoop(
                 provider=provider,
-                system_prompt=request.system_prompt,
+                system_prompt=request.effective_system_prompt(),
                 workspace_context=request.workspace_context,
                 memory_context=effective_memory_context,
                 skills_context=skills_context,
@@ -145,7 +145,7 @@ async def run_agent(request: AgentRunRequest):
                     PendingApproval(
                         run_id=run_id,
                         session_id=request.session_id,
-                        system_prompt=request.system_prompt,
+                        system_prompt=request.effective_system_prompt(),
                         workspace_context=request.workspace_context,
                         memory_context=effective_memory_context,
                         model=result.model,
@@ -301,7 +301,7 @@ async def run_agent_stream(request: AgentRunRequest):
             )
             agent = AgentLoop(
                 provider=provider,
-                system_prompt=request.system_prompt,
+                system_prompt=request.effective_system_prompt(),
                 workspace_context=request.workspace_context,
                 memory_context=effective_memory_context,
                 skills_context=skills_context,
@@ -370,7 +370,7 @@ async def run_agent_stream(request: AgentRunRequest):
                         PendingApproval(
                             run_id=run_id,
                             session_id=request.session_id,
-                            system_prompt=request.system_prompt,
+                            system_prompt=request.effective_system_prompt(),
                             workspace_context=request.workspace_context,
                             memory_context=effective_memory_context,
                             model=result.model,

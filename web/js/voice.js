@@ -7,10 +7,13 @@
  */
 
 const SETTINGS_URL = "/api/settings/voice";
-const MIC_HIDDEN_KEY = "par_voice_mic_hidden";
+// Older builds hid the mic for good after a permission denial; clear that flag
+// so anyone who already hit it gets the button back on the next load.
+const LEGACY_MIC_HIDDEN_KEY = "par_voice_mic_hidden";
 const MIN_CHUNK = 40;
 const MAX_CHUNK = 200;
 const NO_SPEECH_MS = 10000;
+const ERROR_RESET_MS = 5000;
 
 export const VoiceState = Object.freeze({
   IDLE: "idle",
@@ -37,6 +40,7 @@ export function stripMarkdown(text) {
     .replace(/`([^`]*)`/g, "$1")
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/(?:https?:\/\/|www\.)[^\s\u0E00-\u0E7F]+/gi, " ")
     .replace(/^\s{0,3}#{1,6}\s+/gm, "")
     .replace(/^\s{0,3}>\s?/gm, "")
     .replace(/^\s{0,3}[-*+]\s+/gm, "")
@@ -136,6 +140,8 @@ class VoiceController extends EventTarget {
     this.recognition = null;
     this.listening = false;
     this.noSpeechTimer = null;
+    this.errorTimer = null;
+    this.voiceTurn = false;
     this.button = null;
     this.label = null;
     this.onTranscript = null;
@@ -147,6 +153,11 @@ class VoiceController extends EventTarget {
   init() {
     this.button = document.querySelector("#voice-btn");
     if (!this.button) return;
+    try {
+      localStorage.removeItem(LEGACY_MIC_HIDDEN_KEY);
+    } catch (error) {
+      // Storage can be blocked; the button still works without it.
+    }
     this.label = this.button.querySelector(".voice-label");
     this.button.addEventListener("click", () => this.toggle());
     if (this.supportedTts && window.speechSynthesis.addEventListener) {
@@ -178,26 +189,33 @@ class VoiceController extends EventTarget {
   setState(state, detail) {
     this.state = state;
     this.stateDetail = state === VoiceState.ERROR ? detail || null : null;
+    window.clearTimeout(this.errorTimer);
+    this.errorTimer = null;
+    if (state === VoiceState.ERROR) {
+      // Let the mic drop back to idle so one failure does not strand the loop.
+      this.errorTimer = window.setTimeout(() => {
+        if (this.state === VoiceState.ERROR) this.setState(VoiceState.IDLE);
+      }, ERROR_RESET_MS);
+    }
     this.applyButton();
   }
 
   applyButton() {
     const button = this.button;
     if (!button) return;
-    const hidden =
-      !this.enabled ||
-      !this.supportedStt ||
-      localStorage.getItem(MIC_HIDDEN_KEY) === "1";
+    const hidden = !this.enabled || !this.supportedStt;
     button.hidden = hidden;
     if (hidden) return;
 
     const info = LABELS[this.state] || LABELS[VoiceState.IDLE];
-    const label = this.stateDetail || `${info.icon} ${info.text}`;
+    // Keep the button label short; long error details live in the tooltip and
+    // the status line so the composer never grows past the viewport.
+    const label = `${info.icon} ${info.text}`;
     button.dataset.state = this.state;
     button.disabled = this.state === VoiceState.THINKING;
     button.setAttribute("aria-label", label);
     button.setAttribute("aria-pressed", String(this.state === VoiceState.LISTENING));
-    button.title = info.hint;
+    button.title = this.stateDetail || info.hint;
     if (this.label) this.label.textContent = label;
   }
 
@@ -215,6 +233,13 @@ class VoiceController extends EventTarget {
 
   canInterrupt() {
     return this.state === VoiceState.THINKING || this.state === VoiceState.SPEAKING;
+  }
+
+  /** True once per spoken transcript: marks the next run as a voice turn. */
+  takeVoiceTurn() {
+    const wasVoice = this.voiceTurn;
+    this.voiceTurn = false;
+    return wasVoice;
   }
 
   toggle() {
@@ -326,6 +351,7 @@ class VoiceController extends EventTarget {
     recognition.maxAlternatives = 1;
 
     recognition.onresult = (event) => {
+      this.armNoSpeechTimer();
       let interim = "";
       let finalText = "";
       for (let i = event.resultIndex; i < event.results.length; i += 1) {
@@ -340,6 +366,7 @@ class VoiceController extends EventTarget {
       const text = finalText.trim();
       if (text) {
         this.stopListening();
+        this.voiceTurn = true;
         this.setState(VoiceState.THINKING);
         if (typeof this.onTranscript === "function") this.onTranscript(text);
       }
@@ -353,9 +380,12 @@ class VoiceController extends EventTarget {
         return;
       }
       if (code === "not-allowed" || code === "service-not-allowed") {
-        localStorage.setItem(MIC_HIDDEN_KEY, "1");
-        this.setState(VoiceState.ERROR);
-        this.notify("ซ่อนปุ่มไมค์แล้ว: เบราว์เซอร์ไม่อนุญาตไมโครโฟน — เปิดสิทธิ์แล้วรีเฟรชหน้า");
+        // Stay visible: the permission can be granted from the address bar and
+        // retried without a reload.
+        this.setState(VoiceState.ERROR, "⚠️ ยังไม่ได้อนุญาตไมโครโฟน");
+        this.notify(
+          "เบราว์เซอร์ไม่อนุญาตไมโครโฟน — เปิดสิทธิ์จากไอคอนไมค์ของเบราว์เซอร์ แล้วกดปุ่มอีกครั้ง"
+        );
         return;
       }
       const message =
@@ -378,6 +408,17 @@ class VoiceController extends EventTarget {
     return recognition;
   }
 
+  armNoSpeechTimer() {
+    window.clearTimeout(this.noSpeechTimer);
+    this.noSpeechTimer = window.setTimeout(() => {
+      if (this.state === VoiceState.LISTENING) {
+        this.stopListening();
+        this.setState(VoiceState.IDLE);
+        this.notify("ไม่ได้ยินเสียง — กดไมค์แล้วพูดอีกครั้ง");
+      }
+    }, NO_SPEECH_MS);
+  }
+
   startListening() {
     if (!this.enabled || !this.supportedStt) return;
     this.stopSpeech();
@@ -392,14 +433,7 @@ class VoiceController extends EventTarget {
     this.recognition = recognition;
     this.listening = true;
     this.setState(VoiceState.LISTENING);
-    window.clearTimeout(this.noSpeechTimer);
-    this.noSpeechTimer = window.setTimeout(() => {
-      if (this.state === VoiceState.LISTENING) {
-        this.stopListening();
-        this.setState(VoiceState.IDLE);
-        this.notify("ไม่ได้ยินเสียง — กดไมค์แล้วพูดอีกครั้ง");
-      }
-    }, NO_SPEECH_MS);
+    this.armNoSpeechTimer();
 
     try {
       recognition.start();

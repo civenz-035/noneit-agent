@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from app.config import get_settings
 from app.core import DEFAULT_SYSTEM_PROMPT
+from app.core.voice_persona import apply_voice_persona
 from app.core.types import AgentStep
 from app.memory import MemoryType, SQLiteMemoryStore
 from app.memory.extraction import MemoryExtractor
@@ -96,6 +97,9 @@ class AgentRunRequest(BaseModel):
     prompt: str
     session_id: Optional[str] = None
     system_prompt: str = DEFAULT_SYSTEM_PROMPT
+    voice_mode: bool = Field(
+        default=False, description="Append the spoken-delivery persona layer to the prompt"
+    )
     workspace_context: str = ""
     memory_context: str = ""
     model: Optional[str] = None
@@ -106,6 +110,12 @@ class AgentRunRequest(BaseModel):
     enabled_tools: Optional[List[str]] = None
     enable_mesh: bool = False
     run_timeout_sec: Optional[float] = Field(default=None, ge=1.0, le=600.0)
+
+    def effective_system_prompt(self) -> str:
+        """The prompt handed to AgentLoop, with the voice layer when requested."""
+        if not self.voice_mode:
+            return self.system_prompt
+        return apply_voice_persona(self.system_prompt)
 
 
 class AgentRunResponse(BaseModel):
