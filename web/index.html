@@ -146,6 +146,18 @@
           ></textarea>
           <div class="composer-bar">
             <div class="composer-left">
+              <button
+                id="voice-btn"
+                class="voice-btn"
+                type="button"
+                data-state="idle"
+                aria-pressed="false"
+                aria-label="🎤 Voice"
+                title="พูดกับ agent (กดแล้วพูดได้เลย)"
+                hidden
+              >
+                <span class="voice-label">🎤 Voice</span>
+              </button>
               <div class="menu-wrap">
                 <button
                   id="attach-btn"
@@ -294,6 +306,7 @@
     <script src="/ui/js/composer.js"></script>
     <script src="/ui/js/channels.js"></script>
     <script src="/ui/js/traces.js"></script>
+    <script type="module" src="/ui/js/voice.js"></script>
     <script type="module" src="/ui/js/app.js"></script>
   </body>
 </html>

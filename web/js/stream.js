@@ -308,10 +308,13 @@ export function usageLine(usage, steps) {
   return [stepText, tokenText].filter(Boolean).join(" · ");
 }
 
+import voice from "./voice.js";
+
 export function handleAgentEvent(bubble, eventName, payload) {
   const data = payload.data || {};
   switch (eventName) {
     case "run_started":
+      voice.setRunId(data.run_id);
       bubble.setModel(data.model);
       addLogEntry(bubble, "run", `▶ เริ่มทำงาน (${data.model || "model"})`);
       break;
@@ -321,9 +324,11 @@ export function handleAgentEvent(bubble, eventName, payload) {
       break;
     case "token":
       bubble.appendToken(data.text);
+      voice.feedToken(data.text);
       break;
     case "tool_call":
       bubble.commitStream();
+      voice.pauseForTool();
       addLogEntry(bubble, "tool", `→ ${data.name}`, data.arguments);
       break;
     case "tool_result":
@@ -337,6 +342,7 @@ export function handleAgentEvent(bubble, eventName, payload) {
       break;
     case "awaiting_approval":
       state.pendingBubble = bubble;
+      voice.abort();
       addLogEntry(
         bubble,
         "wait",
@@ -350,6 +356,7 @@ export function handleAgentEvent(bubble, eventName, payload) {
       break;
     case "final_answer":
       bubble.setFinalText(data.answer);
+      voice.finish(data.answer);
       bubble.setMeta(
         [bubble.model, usageLine(data.usage, payload.step_number)]
           .filter(Boolean)
@@ -360,10 +367,12 @@ export function handleAgentEvent(bubble, eventName, payload) {
     case "max_steps":
       bubble.setText(data.answer || "หยุดเพราะใช้ครบจำนวน step ที่กำหนด");
       bubble.setMeta(usageLine(data.usage, payload.step_number));
+      voice.finish(data.answer);
       bubble.finish();
       break;
     case "error":
       bubble.setText(`❌ เกิดข้อผิดพลาด: ${data.detail || "unknown error"}`);
+      voice.abort();
       bubble.finish();
       break;
     default:

@@ -78,6 +78,9 @@ class AppSettings:
     scheduler_enabled: bool = False
     scheduler_db_path: Path = Path("data/scheduler.db")
     thinking_mode: str = "off"  # off | low | medium | high (sent as reasoning_effort)
+    # Web voice chat (mic button + spoken replies)
+    voice_enabled: bool = True
+    voice_gender: str = "female"  # female | male
     scheduler_utc_offset_hours: int = 7
     scheduler_poll_sec: int = 30
 
@@ -98,6 +101,8 @@ class AppSettings:
             model_name=os.getenv("MODEL_NAME", "deepseek.v3.1"),
             model_timeout_sec=float(os.getenv("MODEL_TIMEOUT_SEC", "300")),
             thinking_mode=os.getenv("THINKING_MODE", "off").strip().lower(),
+            voice_enabled=_as_bool(os.getenv("VOICE_ENABLED", "true"), True),
+            voice_gender=(os.getenv("VOICE_GENDER", "female").strip().lower() or "female"),
             workspace_root=_env_path("WORKSPACE_ROOT", "."),
             skills_dir=_env_path("SKILLS_DIR", "skills"),
             commands_dir=_env_path("COMMANDS_DIR", "data/commands"),
@@ -172,6 +177,10 @@ def validate_settings(settings: Optional[AppSettings] = None) -> AppSettings:
         raise ValueError(
             f"Invalid THINKING_MODE '{cfg.thinking_mode}': "
             "must be one of off, low, medium, high"
+        )
+    if cfg.voice_gender not in {"female", "male"}:
+        raise ValueError(
+            f"Invalid VOICE_GENDER '{cfg.voice_gender}': must be one of female, male"
         )
     if not (
         cfg.model_base_url.startswith("http://")

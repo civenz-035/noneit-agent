@@ -14,6 +14,7 @@ from app.commands.settings import (
     handle_thinking_command,
     resolve_thinking_level,
 )
+from app.commands.voice import handle_voice_command
 from app.config import get_settings
 from app.memory import SQLiteSessionStore
 from app.security import SQLiteApprovalStore
@@ -55,6 +56,7 @@ BUILTIN_DESCRIPTIONS: Dict[str, str] = {
     "settings": "List every setting with its current value (`/settings [filter]`)",
     "set": "Change one setting globally (`/set KEY value`, `/set KEY reset`)",
     "thinking": "Show or set thinking mode for this session (`/thinking off|low|medium|high`)",
+    "voice": "Web voice chat: `/voice`, `/voice on|off`, `/voice female|male`, `/voice reset`",
 }
 
 
@@ -254,6 +256,9 @@ class CommandRegistry:
                 handled=True,
                 reply_text=handle_thinking_command(args, session_id),
             )
+
+        if name == "voice":
+            return CommandResult(handled=True, reply_text=handle_voice_command(args))
 
         prompt_cmds = self.load_prompt_commands()
         cmd = prompt_cmds.get(name)

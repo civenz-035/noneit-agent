@@ -94,6 +94,8 @@ All settings are read by `app.config.AppSettings`. The process takes one setting
 | `MODEL_TIMEOUT_SEC` | `300` | Model request timeout |
 | `THINKING_MODE` | `off` | Thinking level sent as `reasoning_effort`: `off` (omit), `low`, `medium`, `high`; per-session override via `/thinking` |
 | `SETTINGS_STORE_PATH` | `data/settings.json` | File holding runtime overrides written by `/set` (0600, git-ignored) |
+| `VOICE_ENABLED` | `true` | Web voice chat: shows the 🎤 button in `/ui/` and speaks replies; override with `/voice on\|off` |
+| `VOICE_GENDER` | `female` | Preferred TTS voice: `female` or `male` (falls back to the first Thai voice available); override with `/voice female\|male` |
 | `WEB_SEARCH_URL` | `https://html.duckduckgo.com/html/` | Search endpoint used by `web_search` (DuckDuckGo mode) |
 | `WEB_SEARCH_PROVIDER` | `brave` when `BRAVE_SEARCH_API_KEY` is set, else `duckduckgo` | Explicit `duckduckgo` or `brave`; Brave uses the Search API |
 | `BRAVE_SEARCH_API_KEY` | unset | Brave Search API key, required when `WEB_SEARCH_PROVIDER=brave` |

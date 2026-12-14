@@ -14,6 +14,7 @@ from typing import Any, Dict, List, Mapping, Optional
 from app.config import AppSettings
 
 THINKING_LEVELS = ("off", "low", "medium", "high")
+VOICE_GENDERS = ("female", "male")
 
 
 class SettingSpec:
@@ -48,6 +49,8 @@ CATALOG: List[SettingSpec] = [
     SettingSpec("MODEL_NAME", "model_name", "text", "โมเดล", "ชื่อโมเดลเริ่มต้น"),
     SettingSpec("MODEL_TIMEOUT_SEC", "model_timeout_sec", "float", "โมเดล", "timeout ต่อ request (วินาที)"),
     SettingSpec("THINKING_MODE", "thinking_mode", "choice", "โมเดล", "thinking mode: off/low/medium/high (ส่งเป็น reasoning_effort)", choices=THINKING_LEVELS),
+    SettingSpec("VOICE_ENABLED", "voice_enabled", "bool", "เสียง", "เปิดปุ่มไมค์และเสียงพูดตอบในเว็บ"),
+    SettingSpec("VOICE_GENDER", "voice_gender", "choice", "เสียง", "เสียงพูดตอบ: female/male (ขึ้นกับเสียงที่มีในเครื่อง)", choices=VOICE_GENDERS),
     SettingSpec("WEB_SEARCH_PROVIDER", "web_search_provider", "choice", "เว็บ", "duckduckgo หรือ brave", choices=("duckduckgo", "brave")),
     SettingSpec("BRAVE_SEARCH_API_KEY", "brave_search_api_key", "secret", "เว็บ", "Brave Search API key", secret=True),
     SettingSpec("WEB_SEARCH_URL", "web_search_url", "text", "เว็บ", "DuckDuckGo HTML endpoint"),

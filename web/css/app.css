@@ -910,6 +910,73 @@ body.sidebar-open .sidebar {
   cursor: not-allowed;
 }
 
+/* ---------- voice (mic) button ---------- */
+
+.voice-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+
+.voice-btn[hidden] {
+  display: none;
+}
+
+.voice-btn:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.voice-btn:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+
+.voice-btn[data-state="listening"] {
+  color: #ff6b6b;
+  border-color: #ff6b6b;
+  animation: voice-pulse 1.2s ease-in-out infinite;
+}
+
+.voice-btn[data-state="thinking"] {
+  color: #7aa7ff;
+  border-color: #7aa7ff;
+}
+
+.voice-btn[data-state="speaking"] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.voice-btn[data-state="error"] {
+  color: #ffb020;
+  border-color: #ffb020;
+}
+
+@keyframes voice-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 107, 107, 0.45); }
+  50% { box-shadow: 0 0 0 6px rgba(255, 107, 107, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voice-btn[data-state="listening"] {
+    animation: none;
+  }
+}
+
 .composer-hint {
   max-width: var(--chat-width);
   margin: 6px auto 0;

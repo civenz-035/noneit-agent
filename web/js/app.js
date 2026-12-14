@@ -52,10 +52,33 @@ import {
   renderHistory,
   streamRun,
 } from "./stream.js";
+import voice from "./voice.js";
+
+let activeStream = null;
 
 async function submitPrompt(text) {
   const prompt = (text || "").trim();
-  if (!prompt || state.busy) return;
+  if (!prompt) return;
+
+  if (state.busy) {
+    // A new message during a run cancels it first (voice or typed).
+    if (!voice.canInterrupt()) return;
+    await voice.cancelRun();
+    if (activeStream) {
+      try {
+        await activeStream;
+      } catch (error) {
+        // The cancelled run reports itself through its own error path.
+      }
+    }
+    for (let i = 0; i < 40 && state.busy; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    if (state.busy) {
+      setStatus("รอ run เดิมหยุดก่อน", "error");
+      return;
+    }
+  }
 
   if (!state.sessionId) {
     state.sessionId = `s-${Date.now().toString(36)}`;
@@ -69,6 +92,7 @@ async function submitPrompt(text) {
   state.pendingBubble = null;
   const bubble = createAgentBubble();
   setBusy(true);
+  voice.beginThinking();
 
   const selectedModel = window.PARComposer.getModel();
   const payload = {
@@ -85,15 +109,19 @@ async function submitPrompt(text) {
   window.PARComposer.clearAttachments();
 
   try {
-    await streamRun(payload, (eventName, data) => {
+    activeStream = streamRun(payload, (eventName, data) => {
       handleAgentEvent(bubble, eventName, data);
     });
+    await activeStream;
     await Promise.all([loadSessions(), loadApprovals()]);
   } catch (error) {
     bubble.setText(`❌ เรียก agent ไม่สำเร็จ: ${error.message}`);
     bubble.finish();
+    voice.abort();
     setStatus("ผิดพลาด", "error");
   } finally {
+    activeStream = null;
+    voice.finish();
     setBusy(false);
     loadSessions().catch(() => {});
   }
@@ -235,6 +263,13 @@ async function init() {
 
   window.PARComposer.init({ fetchJson: api });
   if (window.PARTraces) window.PARTraces.init({ fetchJson: api });
+
+  voice.onTranscript = (text) => {
+    submitPrompt(text).catch(() => voice.abort());
+    if (!state.busy) voice.abort();
+  };
+  voice.onNotice = (message) => setStatus(message, "error");
+
   bind();
   applyPrefs();
   syncBackdrop();
