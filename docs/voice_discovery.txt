@@ -1,0 +1,136 @@
+# Voice Feature — Repository Discovery Report
+
+Date: 2026-12-14 · Branch: `master` · HEAD: `9bfbbf5` ("docs(handoff): session summary 2026-12-14 (thinking mode, /settings, slash menu)")
+Method: read-only inspection of `app/`, `web/`, `whatsapp-gateway/src/`, `scripts/`, `deploy/`, config files, plus one baseline test run (see §2). Working tree was clean apart from pre-existing untracked `.agents/` and `discovery-prompt.md`.
+
+**Purpose of this report:** give the architect everything needed to design speech input (STT) and speech output (TTS) for this personal agent, without guessing. Missing things are marked **NOT FOUND** / **UNCERTAIN** with the reason.
+
+---
+
+## 1. Project Overview
+
+A small, modular personal AI agent ("personal-agent", `APP_NAME`-driven, FastAPI `version="0.1.0"` in `app/main.py:45`):
+
+- **Backend** `app/` — Python 3.10+ style code (actually runs on 3.9 here, see §9), FastAPI, SQLite stores, an OpenAI-compatible model proxy client (Bedrock Mantle).
+- **Chat UI** `web/` — plain HTML/CSS/JS, no build step, no CDN, classic `<script>` tags loaded in order (`web/index.html:294-297`), served at `/ui/`. UI copy is in Thai.
+- **WhatsApp** — two paths: Meta Cloud API webhook (Python) and a separate Node/TypeScript Baileys gateway (`whatsapp-gateway/`).
+- **CLI** `scripts/pa.py` — talks to the running HTTP API.
+- **State** `data/` — `sessions.db`, `memory.db`, `traces.db`, `approvals.db`, `scheduler.db`, `settings.json`, `channel_policies.yaml`, `prompts/` (human-only persona layer).
+
+The agent is a bounded tool-using loop with HITL approval, per-run traces, cost budgeting, persistent sessions/memory, a coordinator→specialist "mesh", slash commands, and a YAML-driven eval harness.
+
+## 2. Build, Run, Test, Environment
+
+| Item | Fact |
+|---|---|
+| Install | `pip install -r requirements.txt` (fastapi, uvicorn[standard], httpx, pyyaml) + `requirements-dev.txt` (adds pytest only). No lockfile. |
+| Run (Windows) | `./run.ps1` (exports `.env` first) or `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload`. Dev port **8000**, but AGENTS.md warns another service may take it (prefer e.g. 8137 for manual testing). |
+| Run (Linux deploy) | `deploy/deploy_lightsail.sh` on `ssh dice-lab` (Ubuntu 24.04, systemd unit `deploy/personal-agent.service`, no docker). |
+| Tests | `python -m pytest -q` (`pytest.ini`: `testpaths = tests`, ignores `test_provider.py`). |
+| **Baseline run (this machine, today)** | **`204 passed in 43.88s`** — fully green on Windows. (AGENTS.md's "3 failed" note is stale.) |
+| Docker | **NOT FOUND** — no Dockerfile/compose anywhere; deploy is systemd + bash script. |
+| ffmpeg | **On PATH**: `C:/Users/User/AppData/Local/Microsoft/WinGet/Links/ffmpeg.exe`. Not referenced by any project code. |
+| Node | v26.15.0 on PATH; gateway needs ≥18 (`whatsapp-gateway/package.json` engines). |
+| Python interpreters | `python` → 3.9.13 (has fastapi 0.124.4 + pydantic 2.12.5 + pytest 8.4.2 globally — this is what runs the suite). `python3` and `.venv` → 3.14.2 (venv has fastapi 0.168.0, pydantic 2.14.4). `.venv` has no pytest. AGENTS.md still describes the older layout; treat 3.9-system as the test runner, 3.14-venv as the runtime venv. **UNCERTAIN** which interpreter the production unit uses on dice-lab (script refreshes `.venv` there → likely 3.x from apt). |
+| Lint/format | **NOT FOUND** — no ruff/black/mypy/pre-commit config. `ruff check app` is clean per AGENTS.md but unenforced. |
+
+## 3. High-Level Architecture
+
+```
+Browser UI (web/, classic scripts)          WhatsApp
+  composer.js ── app.js ── stream.js          ├─ Cloud API webhook  → app/api/routes/channels_whatsapp.py
+      │ POST /api/agent/run/stream            └─ Baileys Node gw    → app/api/routes/channels_baileys.py
+      ▼                                                │
+app/api/routes/ (thin routers)                         ▼
+  ├─ agent_run.py      (blocking + SSE run)    app/channels/  ChannelGateway (Adapter pattern)
+  ├─ agent_approvals.py (HITL approve/cancel)        │  InboundMessage / OutboundMessage / ChannelAdapter ABC
+  ├─ agent_mesh.py, agent_sessions.py, ...           ▼
+  ├─ chat.py (plain LLM chat)                 AgentLoop (app/core/agent.py)
+  └─ commands.py, workspace.py, scheduler.py        │  bounded steps, retries, approval gate, emits AgentEvents
+        ▲                                           ▼
+  app/security/ (RBAC + risk policy)   app/providers/bedrock_mantle.py ──► MODEL_BASE_URL (OpenAI-compatible)
+  app/observability/ (tracer, cost, retry)   app/tools/ (registry + builtin tools)
+  app/memory/ (sessions, long-term, hybrid embeddings)   app/mesh/ (coordinator → specialists)
+  app/evals/ + evals/*.yaml (grading runner)   app/scheduler/, app/commands/
+```
+
+Startup (`app/main.py`): validates settings, ensures prompt/command/policy defaults, starts optional scheduler, mounts all routers under `/api` (except WhatsApp webhook at root) and static `/ui`.
+
+## 4. End-to-End Data Flow: text → streamed response
+
+**Web UI path** (verified in code):
+
+1. `web/js/app.js:56` `submitPrompt(text)` → `addUserMessage`, then `streamRun(payload, cb)` from `stream.js`; `state.sessionId` is client-generated (`s-<base36 timestamp>`) on first message.
+2. `POST /api/agent/run/stream` (`app/api/routes/agent_run.py:210`) with `AgentRunRequest` (`app/api/routes/agent_shared.py:95`): `prompt: str`, `session_id?`, `system_prompt` (default `DEFAULT_SYSTEM_PROMPT`), `workspace_context`, `memory_context`, plus model/steps/token fields (defaults: `max_steps` 5 at loop level `app/core/agent.py:36`, `max_tokens` 4096 in `run_stream` signature `app/core/agent.py:657`). **Auth: `Role.ADMIN` bearer token required** — the UI sends `Authorization` from its stored token (`web/js/core.js` api client).
+3. Route builds the loop + registry + mesh delegates (`agent_shared.py:191-205`), registers the run with the lifecycle manager (`app/core/lifecycle.py`) so it can be cancelled, and returns `StreamingResponse` of `text/event-stream`.
+4. Events are serialized as `event: <type>\ndata: <json>\n\n`; `X-Accel-Buffering: no` style flushing relies on uvicorn (no nginx locally). The browser `handleAgentEvent` (`web/js/stream.js:311`) switches on the event name and renders tokens progressively.
+5. Blocking variant `POST /api/agent/run` (`agent_run.py:33`) returns the final `AgentResult` JSON instead.
+
+**WhatsApp path** (verified):
+
+- Cloud API: `POST`/`GET` webhook at `app/api/routes/channels_whatsapp.py` (verify token + HMAC signature check `verify_signature` at `app/channels/whatsapp.py:88`) → `WhatsAppAdapter.parse_webhook` (`whatsapp.py:113`) → `InboundMessage` → gateway runs the loop → `OutboundMessage` sent via Graph API. Long texts are chunked (`_chunk_text`, `whatsapp.py:14`).
+- Baileys: Node gateway (`whatsapp-gateway/src/baileys-client.ts`) receives WhatsApp events over the socket and **forwards to `POST /api/channels/baileys/webhook`** (`channels_baileys.py:15`); replies go back through `POST` to the gateway (`send_baileys_message`, `channels_baileys.py:115`, → gateway `/send`, implemented in `baileys-client.ts`).
+
+## 5. Agent Loop & Event Protocol (the contract voice must not break)
+
+`AgentLoop` (`app/core/agent.py`, 804 lines): bounded steps with tools, streaming callback `on_event`, run-level timeout (`run_timeout_sec`, emits `timeout` at line 617), cancellation support (`cancelled`, line 641; cancel endpoint `POST /agent/runs/{run_id}/cancel`, `agent_approvals.py:38`), HITL approval interception (`awaiting_approval`), retries via `app/observability/retry.py` (retryable: network, timeout, 429, 5xx), cost budget check per run (`app/observability/cost.py`, 429 when exceeded, surfaced in `agent_shared.py:70`).
+
+Event types (`AgentEventType`, `app/core/types.py:10-23`): `run_started`, `step_started`, `token`, `tool_call`, `tool_result`, `subagent_event`, `mesh_complete`, `awaiting_approval`, `final_answer`, plus terminal `max_steps` / `timeout` / `cancelled` and `error` (each emitted with `step_number`, `answer`, `run_id`, `trace_id`, `usage` where applicable — see emits at `agent.py:588,617,641,681`). Every `AgentEvent` carries `run_id`/`trace_id`; a failed stream cannot be replayed (`agent.py` comment at the stream-catch site). `subagent_event` wraps nested specialist events with a `label` (`agent_run.py:275`).
+
+**Implication for voice:** any STT/TTS design should reuse this event channel (e.g. a new event type, or pre/post-processing outside the loop) rather than a second protocol; the UI switch statement (`stream.js:313-365`) and the SSE serializer are the only two places that know event names.
+
+## 6. Model / Provider Layer (where STT/TTS would plug in)
+
+- `app/providers/base.py`: ABC `LLMProvider` with `chat()` / `chat_stream()` returning normalized `ChatResponse` (pydantic `Message`, `ToolCall`, `Usage`). Message format is OpenAI-style dicts (`to_openai_dict`).
+- `app/providers/bedrock_mantle.py`: the only LLM provider; OpenAI-compatible `POST {MODEL_BASE_URL}/v1/chat/completions`, `model_name` default `deepseek.v3.1` (`app/config.py:98`), SSE upstream streaming parsed into token events, httpx timeouts. No API-key check (proxy is tailnet-only per AGENTS.md).
+- `app/memory/embeddings.py`: `RemoteEmbedder` — OpenAI-compatible `POST {embeddings_url}/embeddings`, L2-normalized vectors, used by hybrid memory search (`app/memory/hybrid.py`, FTS + vectors in SQLite).
+- **NOT FOUND:** no STT/TTS/image/audio model client of any kind; provider package has only `base.py`, `bedrock_mantle.py`, `whatsapp_provider.py` (the Cloud API adapter, misnamed "provider").
+- **Extension pattern to follow:** a new `app/providers/<name>.py` class with the same env-driven constructor style (`app/config.py` reads `os.getenv` once at startup; `app/settings_store.py` overlays runtime `/set` values on top via `get_settings`).
+
+## 7. Extensibility Surfaces Relevant to Voice
+
+- **Tools** (`app/tools/`): `BaseTool` with pydantic `Args` → JSON schema auto-exposed to the model (`base.py`, `registry.py`); `RiskLevel` in `app/security/policy.py` decides auto-run vs approval (LOW tools like `calculator`, `web_search` auto-run; `write_file`/`run_command` pause). Default registry: `create_default_registry` (`app/tools/builtin/__init__.py:30`) — 16 tools incl. memory, skills, web, remote SSOT tools; MCP tools merge in via `app/tools/mcp_client.py`/`plugins.py`. A `speak`/`transcribe` tool is one file + one `registry.register(...)` line. **Rule: tools never import each other** (AGENTS.md convention 4).
+- **Channels** (`app/channels/`): `ChannelAdapter` ABC (`base.py`: `parse_webhook`, `send_message`) with `InboundMessage`/`OutboundMessage` carrying `metadata: dict` — a voice note can ride `metadata` without schema changes. Adapters registered in `registry.py`; per-channel/group policies hot-reload from `data/channel_policies.yaml`.
+- **Slash commands** (`app/commands/`, backed by `data/commands/*.yaml`): e.g. existing `/settings`, `/set`; a `/voice on|off` toggle would fit here.
+- **Settings overlay** (`app/settings_store.py`): persisted `data/settings.json`, typed validators (raises Thai-language `ValueError` messages today) — voice prefs (auto-TTS on/off, voice name) belong here.
+- **Evals** (`app/evals/` + `evals/smoke.yaml`, runner `scripts/eval_run.py`): YAML cases with `checks` (regex/contains/tool-call assertions) graded by `grading.py` against a finished run. A voice suite would add cases (e.g. "prompt = transcript of a spoken request") — audio-file eval cases are **NOT FOUND** and the current `EvalCase` has no audio field (would need an extension or pre-transcribed fixtures).
+- **Observability** (`app/observability/tracer.py`): every run writes `StepTrace` rows (latency, tokens, tool errors) to `data/traces.db`; prompts and tool outputs land in traces — voice transcripts/answers will too, so they inherit PII considerations automatically.
+- **Mesh** (`app/mesh/`): coordinator delegates to named specialists via `DelegateTaskTool`/`DelegateParallelTool` — a future "voice" specialist is possible but likely overkill.
+
+## 8. Security & Auth (hard invariants for voice endpoints)
+
+- Bearer auth with RBAC roles `ADMIN`/`READER` (`app/security/auth.py`); every route declares its required role; run/stream and cancel are ADMIN, listing endpoints are READER. New voice endpoints must pick a role the same way.
+- `data/prompts/` is human-only: `write_file` and `run_command` refuse it (`protected_dirs`, `app/tools/builtin/__init__.py:42`). Uploaded/derived audio must **not** be written there.
+- Side-effecting tools pause for approval (`awaiting_approval` SSE event → approvals drawer in UI, `web/js/approvals.js`).
+- WhatsApp senders are allowlisted (`WHATSAPP_ALLOWED_SENDERS`); webhooks verify signatures/tokens.
+- Secrets live only in `.env`/process env; `.env.example` documents names only. **Rule: any new voice env var needs lines in `app/config.py`, `.env.example` (name + comment), and README if user-facing** (AGENTS.md gotcha "No dotenv magic").
+
+## 9. Windows + Python 3.14 Concerns (for the STT/TTS tech choice)
+
+- Dev box: Windows 11 x64, 8 CPUs / 16 GB RAM, no GPU. Two Pythons coexist (§2). Wheels for **onnxruntime** and **torch** exist for CPython 3.14 in current releases but are heavy (multi-GB) and the repo has no dependency on them; **pydub** is unmaintained and would still need ffmpeg (present on PATH, but the Linux deploy box's ffmpeg status is **UNCERTAIN** — not installed by `deploy_lightsail.sh`).
+- The repo's own style avoids heavy deps (`requirements.txt` is 4 lines). Local ML inference on Windows would be a large departure; cloud STT/TTS APIs (or the browser's built-in Web Speech APIs for the web UI) fit the existing provider pattern and the AWS/Bedrock context far better.
+- Tests must keep passing on Windows (204 today) and on dice-lab; anything requiring audio devices or system ffmpeg should be optional/skipped locally.
+
+## 10. Existing Voice or Audio Code
+
+**NOT FOUND (verified by repo-wide search for `speech|whisper|tts|text-to-speech|audio|voice|ptt|ogg|opus|microphone|mediarecorder|webrtc|pydub|librosa|soundfile|ffmpeg`):**
+
+- The only audio-related logic is placeholder text:
+  - Baileys gateway maps incoming voice notes to the literal string `'[Voice Message]'` (`whatsapp-gateway/src/baileys-client.ts:313`); the media is never downloaded.
+  - Cloud API webhook maps `msg_type == "audio"` to `"[Voice message]"` (`app/providers/whatsapp_provider.py:129`, same pattern in `app/channels/whatsapp.py:_extract_text`).
+- **NOT FOUND:** STT, TTS, mic capture, audio upload endpoints (`UploadFile`/`python-multipart` absent), audio storage, voice settings, TODOs about voice.
+
+## 11. Integration Points & Open Questions for the Architect
+
+**Natural seams (verified):**
+
+1. **Speech input, web UI:** `MediaRecorder` in the composer (new small JS file; classic-script order in `index.html:294-297` must be kept) → new `POST /api/voice/transcribe` (requires adding `python-multipart`, or accept base64 JSON to avoid the dependency) → transcript fed to the existing `submitPrompt`/`/agent/run/stream` flow unchanged. `AgentRunRequest.prompt: str` needs no change.
+2. **Speech output, web UI:** either browser `speechSynthesis` (zero backend, zero deps, fits "no CDN/no build" rule) or a new `GET /api/voice/speak?...` streaming `audio/mpeg` from a TTS provider; per-message auto-play toggle belongs in `app/settings_store.py` + a Settings section (not another top-bar button — AGENTS.md UI rule).
+3. **WhatsApp voice notes in:** replace the `'[Voice message]'` placeholder in both adapters with media download (Graph API `media_url` for Cloud; Baileys `downloadMessage` for the gateway, ffmpeg to 16 kHz mono for STT) → STT call → `InboundMessage.text` → loop unchanged. Reply-by-voice-note would extend `OutboundMessage`/`send_message` with an audio variant (Baileys can send audio; Cloud API sends audio by URL).
+4. **Server-side provider:** one new module (e.g. `app/providers/voice.py` or `app/voice/`) exposing `transcribe()`/`synthesize()` behind env vars (`VOICE_STT_*`, `VOICE_TTS_*`), following the `RemoteEmbedder`/`bedrock_mantle` httpx pattern with timeouts/retries from `app/observability/retry.py`.
+
+**Open questions the architect must decide (not answerable from the repo):** which STT/TTS vendor (AWS Transcribe/Polly vs OpenAI vs browser-only); whether WhatsApp voice replies are in scope; whether transcripts are stored with sessions or discarded; TTS voice/language defaults given the Thai-language UI; and latency budget for the SSE loop (a `speak` tool inside the loop adds a full TTS round-trip per answer).
+
+---
+
+*Report generated by read-only discovery; only this file was created. Baseline evidence: `python -m pytest -q` → `204 passed in 43.88s` on the dev machine (Windows, system Python 3.9.13), 2026-12-14.*

@@ -4,9 +4,9 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-14 07:43 · commit `a6cea04` (master)
-> **ไฟล์ค้างแก้:** 0 · **commit ล่าสุด:** feat: thinking mode setting, /settings + /set commands, composer slash menu
-> **tests:** 204 passed
+> **อัปเดตล่าสุด:** 2026-12-14 19:52 · commit `dd5174a` (master)
+> **ไฟล์ค้างแก้:** 3 · **commit ล่าสุด:** feat(voice): web voice chat - STT th-TH, chunked TTS, /voice command, /api/settings/voice
+> **tests:** 211 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## เปิด session ใหม่ ทำ 4 อย่างนี้ (60 วินาที)
@@ -43,7 +43,8 @@ python -m pytest -q                    # baseline ต้องเขียว
 - **Thinking mode:** `THINKING_MODE` (off/low/medium/high) ใน `app/config.py` ส่งเป็น `reasoning_effort` ที่ `app/providers/bedrock_mantle.py`; `/thinking <level>` ตั้งราย session (เก็บใน session store) และ web + channel ใช้ค่าเดียวกัน
 - **ตั้งค่าจากแชท:** `app/settings_store.py` + `app/commands/settings.py` — `/settings` ดูค่าทุกตัวพร้อม source, `/set KEY value` / `/set KEY reset` เขียน override ลง `data/settings.json` (0600, git-ignored) ทับ env ตอน `get_settings()`; secret แสดงแบบ mask และ key ที่ต้อง restart ถูกปฏิเสธ
 - **Slash menu ในกล่องพิมพ์:** `web/js/composer.js` — พิมพ์ `/` แล้วกรอง/เลือกด้วยลูกศร + Enter/Tab, Esc ปิด (คำสั่งชุดเดียวกับ channel)
-- **Deploy:** `dice-lab` (LightSail) รันด้วย systemd, deploy คำสั่งเดียว (Windows: `204 passed`)
+- **Voice chat ในเว็บ (Phase 1):** `web/js/voice.js` (ES module) — ปุ่ม 🎤 ในช่องพิมพ์, STT ผ่าน Web Speech API (`th-TH`), ลอก markdown แล้วแบ่งเป็นประโยค 40–200 ตัวอักษรอ่านด้วย `speechSynthesis` ตาม `VOICE_GENDER`, สถานะ idle/listening/thinking/speaking/error, กดระหว่างพูด = barge-in (หยุดเสียง + ยกเลิก run); ค่าอยู่ใน `VOICE_ENABLED` / `VOICE_GENDER` (`app/config.py`), `/voice on|off|female|male|reset` (`app/commands/voice.py`), API `GET/POST /api/settings/voice` (`app/api/routes/settings.py`)
+- **Deploy:** `dice-lab` (LightSail) รันด้วย systemd, deploy คำสั่งเดียว (Windows: `211 passed`)
 
 ## บริการที่รันอยู่
 
@@ -57,7 +58,7 @@ python -m pytest -q                    # baseline ต้องเขียว
 1. **ยังไม่มี login** — ใครอยู่ใน tailnet เข้าได้และสั่ง agent รัน tool ได้ (ทั้ง 2 เครื่อง) → จำกัดด้วย Tailscale ACL หรือทำหน้าใส่ token ใน UI (`app/security/`)
 2. **Brave key บน dice-lab** — Brave Search จะทำงานก็ต่อเมื่อมี `BRAVE_SEARCH_API_KEY` ใน `/home/ubuntu/.env.secret` (unit อ่านไฟล์นี้แบบ optional) ไม่งั้น `web_search` ถอยไป DuckDuckGo
 
-3. **ยังไม่ deploy งานวันนี้ขึ้น dice-lab** — thinking mode / `/settings` / slash menu มีแค่บน Windows checkout (`HEAD` ยังไม่ขึ้น production) → `ssh dice-lab 'cd /home/ubuntu/personal-agent && ./deploy/deploy_lightsail.sh'` แล้วลอง `/thinking high` + `/set` ในหน้า UI จริง
+3. **งานวันนี้ยังไม่ขึ้น production** — voice chat, thinking mode, `/settings`, slash menu มีแค่บน Windows checkout → `ssh dice-lab 'cd /home/ubuntu/personal-agent && ./deploy/deploy_lightsail.sh'` แล้วลองกด 🎤 + `/voice` + `/thinking high` ใน UI จริง
 
 ## ปัญหา / ข้อจำกัดที่รู้อยู่
 
@@ -77,6 +78,8 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 - **Thinking mode ขึ้นกับ proxy:** ค่าส่งเป็น `reasoning_effort`; ถ้า proxy/โมเดลไม่รับฟิลด์นี้จะถูกเมิน (ไม่ error) — ต้องยิงจริงเทียบก่อนสรุปว่าโมเดลคิดมากขึ้น
 - **`data/settings.json` ไม่ถูก sync ข้ามเครื่อง:** override จาก `/set` อยู่ต่อเครื่อง (เหมือน `data/prompts/`) — ต้องตั้งซ้ำบน dice-lab, ไฟล์ต้องคง permission 0600 และห้าม commit
+- **Voice ใช้ API ของเบราว์เซอร์ ไม่ใช่เซิร์ฟเวอร์:** STT = Web Speech API (มีใน Chrome/Edge, Firefox ไม่มี — ปุ่มจะซ่อน), TTS = `speechSynthesis` ของเครื่อง เสียงจึงขึ้นกับ OS และการเลือก female/male เป็น heuristic จากชื่อ voice; ยังไม่ได้ทดสอบไมค์ผ่าน `http://100.69.181.45:8000` — ถ้าเจอ error `network` ให้ลอง `http://localhost:8137/ui/` (Chrome มักไม่ให้ Web Speech API บน origin ที่ไม่ใช่ secure context)
+- **ยังไม่ได้เช็ค UI ด้วยตา:** ปุ่ม 🎤 และสไตล์ใน `web/css/app.css` ไม่ได้ render ตรวจที่ 390/1280 px (session ที่ทำไม่มี browser tool) — เปิด `/ui/` ดู overflow/contrast ก่อน deploy
 
 ## Backlog (เรียงตามลำดับที่ควรทำ)
 
@@ -130,6 +133,8 @@ python -m pytest -q                    # baseline ต้องเขียว
 > เป้าหมาย: session ใหม่เปิดมาแล้วทำงานต่อได้ทันที โดยไม่ต้องถามพี่โจว่า "เมื่อวานทำถึงไหน"
 
 ## Changelog (ใหม่ → เก่า)
+
+- `dd5174a` feat(voice): voice chat ในเว็บ Phase 1 — `web/js/voice.js` (STT `th-TH`, TTS แบ่งประโยค 40–200 ตัวอักษร, barge-in ยกเลิก run), `/voice` (`app/commands/voice.py`), `GET/POST /api/settings/voice` (`app/api/routes/settings.py`), `VOICE_ENABLED` / `VOICE_GENDER` (`app/config.py`, `app/settings_store.py`), ปุ่ม 🎤 (`web/index.html`, `web/css/app.css`, `web/js/app.js`, `web/js/stream.js`), `tests/test_voice_web.py` — `211 passed`, ruff ผ่าน, ยังไม่ deploy, ยังไม่เช็ค UI ด้วยตา
 
 - `a6cea04` feat: thinking mode (`THINKING_MODE` off/low/medium/high → `reasoning_effort` ใน `app/providers/bedrock_mantle.py`), `/thinking` ราย session ที่ web + channel ใช้ร่วมกัน (`app/memory/store.py`, `app/api/routes/agent_run.py`, `app/channels/base.py`), `/settings` + `/set KEY value|reset` เขียน override ลง `data/settings.json` (`app/settings_store.py`, `app/commands/settings.py`), slash menu ในกล่องพิมพ์ (`web/js/composer.js`) — `204 passed`, ruff ผ่าน, ยังไม่ deploy, ยังไม่เช็ค UI ในเบราว์เซอร์
 
