@@ -4,9 +4,9 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-14 06:37 · commit `1e57b02` (master)
-> **ไฟล์ค้างแก้:** 16 · **commit ล่าสุด:** docs(handoff): session summary 2026-12-14 — record fcf734f (evals, web tools, hybrid memory, cost guard, scheduler, traces) and the fixed Windows baseline
-> **tests:** 199 passed
+> **อัปเดตล่าสุด:** 2026-12-14 07:43 · commit `a6cea04` (master)
+> **ไฟล์ค้างแก้:** 0 · **commit ล่าสุด:** feat: thinking mode setting, /settings + /set commands, composer slash menu
+> **tests:** 204 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## เปิด session ใหม่ ทำ 4 อย่างนี้ (60 วินาที)
@@ -40,7 +40,10 @@ python -m pytest -q                    # baseline ต้องเขียว
 - **Scheduler:** `app/scheduler/` (`cron.py`, `runner.py`, `store.py`) + `data/scheduler.db` — cron/interval jobs, slot กันรันซ้ำ, เก็บประวัติ, เริ่มจาก lifespan; API ที่ `app/api/routes/scheduler.py`
 - **Traces UI:** drawer `web/js/traces.js` เสียบ traces API ที่มีอยู่ (ไม่ใช่หน้าใหม่บน top bar)
 - **Process bridge:** `app/tools/process_bridge.py` — spawn child ผ่าน `subprocess` ใน thread แทน asyncio transport → แก้ `WinError 5` ที่เคยทำให้ shell / MCP สองตัวล้มบน Windows
-- **Deploy:** `dice-lab` (LightSail) รันด้วย systemd, deploy คำสั่งเดียว (Windows: `199 passed`)
+- **Thinking mode:** `THINKING_MODE` (off/low/medium/high) ใน `app/config.py` ส่งเป็น `reasoning_effort` ที่ `app/providers/bedrock_mantle.py`; `/thinking <level>` ตั้งราย session (เก็บใน session store) และ web + channel ใช้ค่าเดียวกัน
+- **ตั้งค่าจากแชท:** `app/settings_store.py` + `app/commands/settings.py` — `/settings` ดูค่าทุกตัวพร้อม source, `/set KEY value` / `/set KEY reset` เขียน override ลง `data/settings.json` (0600, git-ignored) ทับ env ตอน `get_settings()`; secret แสดงแบบ mask และ key ที่ต้อง restart ถูกปฏิเสธ
+- **Slash menu ในกล่องพิมพ์:** `web/js/composer.js` — พิมพ์ `/` แล้วกรอง/เลือกด้วยลูกศร + Enter/Tab, Esc ปิด (คำสั่งชุดเดียวกับ channel)
+- **Deploy:** `dice-lab` (LightSail) รันด้วย systemd, deploy คำสั่งเดียว (Windows: `204 passed`)
 
 ## บริการที่รันอยู่
 
@@ -53,6 +56,8 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 1. **ยังไม่มี login** — ใครอยู่ใน tailnet เข้าได้และสั่ง agent รัน tool ได้ (ทั้ง 2 เครื่อง) → จำกัดด้วย Tailscale ACL หรือทำหน้าใส่ token ใน UI (`app/security/`)
 2. **Brave key บน dice-lab** — Brave Search จะทำงานก็ต่อเมื่อมี `BRAVE_SEARCH_API_KEY` ใน `/home/ubuntu/.env.secret` (unit อ่านไฟล์นี้แบบ optional) ไม่งั้น `web_search` ถอยไป DuckDuckGo
+
+3. **ยังไม่ deploy งานวันนี้ขึ้น dice-lab** — thinking mode / `/settings` / slash menu มีแค่บน Windows checkout (`HEAD` ยังไม่ขึ้น production) → `ssh dice-lab 'cd /home/ubuntu/personal-agent && ./deploy/deploy_lightsail.sh'` แล้วลอง `/thinking high` + `/set` ในหน้า UI จริง
 
 ## ปัญหา / ข้อจำกัดที่รู้อยู่
 
@@ -69,6 +74,9 @@ python -m pytest -q                    # baseline ต้องเขียว
 - **Static cache:** แก้ JS/CSS แล้วต้อง `Ctrl+F5`
 - **แนบไฟล์จำกัดใน `WORKSPACE_ROOT`:** Windows = โฟลเดอร์โปรเจกต์, dice-lab = `/home/ubuntu` (คนละที่) → path ที่พิมพ์ต้องอยู่ใต้ root ของเครื่องนั้น ( repo dice-lab ย้ายมาอยู่ `/home/ubuntu/personal-agent` แล้ว)
 - **badge `Free`:** ขึ้นเฉพาะ model id ที่มีคำว่า `free` — proxy ปัจจุบันยังไม่มีโมเดล چنینชื่อ
+
+- **Thinking mode ขึ้นกับ proxy:** ค่าส่งเป็น `reasoning_effort`; ถ้า proxy/โมเดลไม่รับฟิลด์นี้จะถูกเมิน (ไม่ error) — ต้องยิงจริงเทียบก่อนสรุปว่าโมเดลคิดมากขึ้น
+- **`data/settings.json` ไม่ถูก sync ข้ามเครื่อง:** override จาก `/set` อยู่ต่อเครื่อง (เหมือน `data/prompts/`) — ต้องตั้งซ้ำบน dice-lab, ไฟล์ต้องคง permission 0600 และห้าม commit
 
 ## Backlog (เรียงตามลำดับที่ควรทำ)
 
@@ -123,13 +131,15 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 ## Changelog (ใหม่ → เก่า)
 
-- *(pending commit)* refactor: แยก `web/js/app.js` เป็น ES modules (`core.js`, `stream.js`, `sessions.js`, `settings.js`, `approvals.js`, `app.js`) และแยก `app/api/routes/agent.py` เป็น domain modules (`agent_shared.py`, `agent_tools.py`, `agent_sessions.py`, `agent_mesh.py`, `agent_approvals.py`, `agent_run.py` + `agent.py` facade) — `199 passed`, `ruff check app` ผ่าน, deploy ขึ้น dice-lab
+- `a6cea04` feat: thinking mode (`THINKING_MODE` off/low/medium/high → `reasoning_effort` ใน `app/providers/bedrock_mantle.py`), `/thinking` ราย session ที่ web + channel ใช้ร่วมกัน (`app/memory/store.py`, `app/api/routes/agent_run.py`, `app/channels/base.py`), `/settings` + `/set KEY value|reset` เขียน override ลง `data/settings.json` (`app/settings_store.py`, `app/commands/settings.py`), slash menu ในกล่องพิมพ์ (`web/js/composer.js`) — `204 passed`, ruff ผ่าน, ยังไม่ deploy, ยังไม่เช็ค UI ในเบราว์เซอร์
+
+- `6b7ed32` refactor: แยก `web/js/app.js` เป็น ES modules (`core.js`, `stream.js`, `sessions.js`, `settings.js`, `approvals.js`, `app.js`) และแยก `app/api/routes/agent.py` เป็น domain modules (`agent_shared.py`, `agent_tools.py`, `agent_sessions.py`, `agent_mesh.py`, `agent_approvals.py`, `agent_run.py` + `agent.py` facade) — `199 passed`, `ruff check app` ผ่าน, deploy ขึ้น dice-lab
 - `fcf734f` feat: eval harness (`app/evals/`, `scripts/eval_run.py`, `evals/smoke.yaml` 24 เคส), `web_search`/`fetch_page` (Brave + DuckDuckGo fallback), hybrid memory (`app/memory/hybrid.py` RRF + auto-extraction), cost guard (`app/observability/cost.py`, 429), scheduler (`app/scheduler/` + `data/scheduler.db`), traces drawer (`web/js/traces.js`), process bridge แก้ `WinError 5` — `199 passed` บน Windows, ยังไม่ deploy
-- *(pending commit)* docs(handoff): session summary 2026-12-14 (สถานะ / ข้อจำกัด / changelog ตรงกับ `fcf734f`)
+- `1e57b02` docs(handoff): session summary 2026-12-14 (สถานะ / ข้อจำกัด / changelog ตรงกับ `fcf734f`)
 - `b706567` test: `test_approval_stream_endpoint_registered_once` นับ route ข้าม `_IncludedRouter` ของ Starlette 1.10 (path ภายในยังไม่มี prefix `/api`) + ใช้ suffix match — deploy ขึ้น dice-lab ที่ `b706567` แล้ว (150 tests ผ่าน, health ok)
 - `219a8ff` chore: เคลียร์งานค้าง 12 ไฟล์ — ลบ route `/agent/approvals/{run_id}/stream` ตัวซ้ำ (เหลือตัวเดียวที่ `agent.py:682`) + test `test_approval_stream_endpoint_registered_once`, ถอด unused import (config / commands / memory / mesh / skills / remote_tools), ลบ `install.sh` ที่ว่างเปล่า, ขยาย `AGENTS.md`
 - `61dbc49` fix: WhatsApp ตอบซ้ำ 2 รอบ — ทุก reply path ใน `ChannelGateway.handle_message` คืน `delivered` ครบ (command / policy / permission) + `agent-bridge.ts` ส่ง fallback เฉพาะ `delivered === false` เท่านั้น + test ชุด `tests/test_channel_delivery.py`
-- *(pending commit)* feat: slash commands (`app/commands/`), channel policies (`data/channel_policies.yaml` + `/policy`), modular `ChannelRegistry`, WhatsApp typing/auth + Settings QR UI (`web/js/channels.js`)
+- `877e169` feat: slash commands (`app/commands/`), channel policies (`data/channel_policies.yaml` + `/policy`), modular `ChannelRegistry`, WhatsApp typing/auth + Settings QR UI (`web/js/channels.js`)
 - `f3b2c64` fix: skip protocolMessage to prevent double response
 - `5bc9687` fix: save WhatsApp QR code as PNG file for easier scanning
 - `05eaac8` WhatsApp Gateway: ลบ WebSocket, ใช้ REST API only (`whatsapp-gateway/src/agent-bridge.ts`)
