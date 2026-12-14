@@ -43,11 +43,13 @@ def format_help(
     if key in {"setting", "settings", "config", "channel", "channels", "persona"}:
         return (
             "*Settings & Configuration*\n"
+            "- All settings: `/settings` (list) · `/set KEY value` (change) · `/set KEY reset`\n"
+            "- Thinking mode: `/thinking off|low|medium|high` (per session)\n"
             "- Persona & Rules: `data/prompts/SOUL.md` & `AGENTS.md` (แก้ได้ใน Web UI → ตั้งค่า)\n"
             "- Channel Policies: `data/channel_policies.yaml` หรือใช้ `/policy` (hot-reload)\n"
             "- Workflow Commands: `data/commands/*.md` (เพิ่ม/แก้ไฟล์แล้วใช้ได้ทันที)\n"
             "- WhatsApp / QR: Web UI → ตั้งค่า → `สถานะ WhatsApp / QR`\n"
-            "- Session Info: พิมพ์ `/status` เพื่อดู session, model และรายการรออนุมัติ"
+            "- Session Info: พิมพ์ `/status` เพื่อดู session, model, thinking และรายการรออนุมัติ"
         )
 
     if key in {"workflow", "workflows", "command", "commands"}:

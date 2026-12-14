@@ -36,7 +36,18 @@ class BedrockMantleProvider(BaseProvider):
         self.default_model = default_model or settings.model_name
         self.timeout = timeout if timeout is not None else settings.model_timeout_sec
         self.api_key = settings.model_api_key
+        self.reasoning_effort: Optional[str] = (
+            None
+            if settings.thinking_mode in ("", "off")
+            else settings.thinking_mode
+        )
         self._client: Optional[httpx.AsyncClient] = None
+
+    def _thinking_payload(self) -> Dict[str, Any]:
+        """Map the thinking mode onto the proxy's OpenAI-compatible knob."""
+        if not self.reasoning_effort:
+            return {}
+        return {"reasoning_effort": self.reasoning_effort}
 
     def _headers(self) -> Dict[str, str]:
         headers = {"Content-Type": "application/json"}
@@ -164,6 +175,7 @@ class BedrockMantleProvider(BaseProvider):
             "temperature": temperature,
             "max_tokens": max_tokens,
             "stream": stream,
+            **self._thinking_payload(),
             **kwargs,
         }
 
@@ -336,6 +348,7 @@ class BedrockMantleProvider(BaseProvider):
             "temperature": temperature,
             "max_tokens": max_tokens,
             "stream": True,
+            **self._thinking_payload(),
             **kwargs,
         }
 

@@ -18,6 +18,7 @@ from app.api.routes.agent_shared import (
     facade,
 )
 from app.commands import CommandRegistry
+from app.commands.settings import resolve_thinking_level, thinking_effort
 from app.core import AgentLoop, get_run_manager
 from app.core.types import AgentEvent
 from app.memory import ContextManager, SQLiteMemoryStore
@@ -81,6 +82,9 @@ async def run_agent(request: AgentRunRequest):
 
     try:
         async with facade().BedrockMantleProvider() as provider:
+            provider.reasoning_effort = thinking_effort(
+                resolve_thinking_level(request.session_id)
+            )
             tool_schemas = _prepare_tool_schemas(
                 registry, request, provider, trace_store
             )
@@ -282,6 +286,9 @@ async def run_agent_stream(request: AgentRunRequest):
             )
 
         async with facade().BedrockMantleProvider() as provider:
+            provider.reasoning_effort = thinking_effort(
+                resolve_thinking_level(request.session_id)
+            )
             stream_tool_schemas = _prepare_tool_schemas(
                 registry,
                 request,

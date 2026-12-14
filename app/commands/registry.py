@@ -8,6 +8,12 @@ from app.commands.approvals import resolve_chat_approval
 from app.commands.help import format_help
 from app.commands.model import handle_model_command, handle_reset_command
 from app.commands.policy import handle_policy_command
+from app.commands.settings import (
+    handle_set_command,
+    handle_settings_command,
+    handle_thinking_command,
+    resolve_thinking_level,
+)
 from app.config import get_settings
 from app.memory import SQLiteSessionStore
 from app.security import SQLiteApprovalStore
@@ -46,6 +52,9 @@ BUILTIN_DESCRIPTIONS: Dict[str, str] = {
     "approve": "Approve the latest pending tool call (or `/approve <run_id>`)",
     "reject": "Reject the latest pending tool call (or `/reject <run_id>`)",
     "policy": "View or update channel DM/group/guest policies (e.g. `/policy show`)",
+    "settings": "List every setting with its current value (`/settings [filter]`)",
+    "set": "Change one setting globally (`/set KEY value`, `/set KEY reset`)",
+    "thinking": "Show or set thinking mode for this session (`/thinking off|low|medium|high`)",
 }
 
 
@@ -207,6 +216,7 @@ class CommandRegistry:
             reply = (
                 f"Session: `{session_id}`\n"
                 f"Model: `{effective_model}`\n"
+                f"Thinking: `{resolve_thinking_level(session_id)}`\n"
                 f"Messages in history: {history_len}\n"
                 f"Pending approvals: {len(pending)}"
             )
@@ -229,6 +239,20 @@ class CommandRegistry:
             return CommandResult(
                 handled=True,
                 reply_text=handle_policy_command(args=args, default_channel=channel_name),
+            )
+
+        if name == "settings":
+            return CommandResult(handled=True, reply_text=handle_settings_command(args))
+
+        if name == "set":
+            reply = handle_set_command(args)
+            get_settings.cache_clear()
+            return CommandResult(handled=True, reply_text=reply)
+
+        if name == "thinking":
+            return CommandResult(
+                handled=True,
+                reply_text=handle_thinking_command(args, session_id),
             )
 
         prompt_cmds = self.load_prompt_commands()

@@ -6,6 +6,7 @@ from uuid import uuid4
 from pydantic import BaseModel, Field
 
 from app.channels.policies import ChannelPolicyStore
+from app.commands.settings import resolve_thinking_level, thinking_effort
 from app.core import AgentLoop, DEFAULT_SYSTEM_PROMPT
 from app.core.prompt_files import PromptFiles
 from app.memory import ContextManager, SQLiteMemoryStore, SQLiteSessionStore
@@ -127,7 +128,16 @@ class ChannelGateway:
         cmd_registry = CommandRegistry()
         cmd_registry.ensure_defaults()
         parsed_cmd = CommandRegistry.parse(text)
-        if parsed_cmd and parsed_cmd[0] in {"approve", "reject", "policy", "model", "reset"} and not decision.is_owner:
+        if parsed_cmd and parsed_cmd[0] in {
+            "approve",
+            "reject",
+            "policy",
+            "model",
+            "reset",
+            "thinking",
+            "settings",
+            "set",
+        } and not decision.is_owner:
             reply_text = "Permission denied: only the owner can run this command."
             delivered = await _send_reply(reply_text)
             return {
@@ -200,6 +210,9 @@ class ChannelGateway:
 
         try:
             async with BedrockMantleProvider() as provider:
+                provider.reasoning_effort = thinking_effort(
+                    resolve_thinking_level(session_id)
+                )
                 agent = AgentLoop(
                     provider=provider,
                     system_prompt=effective_system_prompt,

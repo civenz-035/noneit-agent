@@ -20,6 +20,7 @@ def _setup_temp_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("MEMORY_DB_PATH", str(tmp_path / "memory.db"))
     monkeypatch.setenv("APPROVALS_DB_PATH", str(tmp_path / "approvals.db"))
     monkeypatch.setenv("TRACES_DB_PATH", str(tmp_path / "traces.db"))
+    monkeypatch.setenv("SETTINGS_STORE_PATH", str(tmp_path / "settings.json"))
     get_settings.cache_clear()
 
 
@@ -404,3 +405,118 @@ def test_model_and_reset_commands_and_web_status_model(
     assert SQLiteSessionStore().get_history(session_id) == []
     assert SQLiteSessionStore().get_session_model(session_id) is None
     get_settings.cache_clear()
+
+
+def test_thinking_command_roundtrip(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    from app.commands.settings import resolve_thinking_level
+
+    _setup_temp_env(tmp_path, monkeypatch)
+    session_id = "web:test-thinking"
+    registry = CommandRegistry()
+
+    shown = asyncio.run(registry.dispatch("/thinking", session_id=session_id))
+    assert shown is not None and shown.handled is True
+    assert "Thinking: `off`" in (shown.reply_text or "")
+
+    set_res = asyncio.run(registry.dispatch("/thinking high", session_id=session_id))
+    assert "high" in (set_res.reply_text or "")
+    assert resolve_thinking_level(session_id) == "high"
+
+    asyncio.run(registry.dispatch("/thinking medium", session_id=session_id))
+    assert resolve_thinking_level(session_id) == "medium"
+
+    bad = asyncio.run(registry.dispatch("/thinking banana", session_id=session_id))
+    assert "off, low, medium" in (bad.reply_text or "")
+    assert resolve_thinking_level(session_id) == "medium"
+
+    asyncio.run(registry.dispatch("/thinking default", session_id=session_id))
+    assert resolve_thinking_level(session_id) == "off"
+
+
+def test_thinking_falls_back_to_setting(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    from app.commands.settings import resolve_thinking_level
+
+    _setup_temp_env(tmp_path, monkeypatch)
+    monkeypatch.setenv("THINKING_MODE", "medium")
+    get_settings.cache_clear()
+    assert resolve_thinking_level("web:no-override") == "medium"
+
+
+def test_settings_and_set_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    import json as _json
+    import os
+
+    from app.settings_store import load_overrides
+
+    _setup_temp_env(tmp_path, monkeypatch)
+    monkeypatch.setenv("SETTINGS_STORE_PATH", str(tmp_path / "settings.json"))
+    get_settings.cache_clear()
+    registry = CommandRegistry()
+    session_id = "web:test-settings"
+
+    listing = asyncio.run(registry.dispatch("/settings", session_id=session_id))
+    assert listing is not None and listing.handled is True
+    text = listing.reply_text or ""
+    assert "MODEL_NAME" in text and "THINKING_MODE" in text
+
+    filtered = asyncio.run(registry.dispatch("/settings web", session_id=session_id))
+    filtered_text = filtered.reply_text or ""
+    assert "WEB_SEARCH_PROVIDER" in filtered_text
+    assert "MEMORY_DB_PATH" not in filtered_text
+
+    set_res = asyncio.run(
+        registry.dispatch("/set MODEL_NAME test-model-1", session_id=session_id)
+    )
+    assert "MODEL_NAME" in (set_res.reply_text or "")
+    assert get_settings().model_name == "test-model-1"
+
+    missing = asyncio.run(registry.dispatch("/set MODEL_NAME", session_id=session_id))
+    assert "ใช้" in (missing.reply_text or "")
+
+    unknown = asyncio.run(registry.dispatch("/set NOPE x", session_id=session_id))
+    assert "ไม่รู้จัก" in (unknown.reply_text or "")
+
+    bad = asyncio.run(
+        registry.dispatch("/set THINKING_MODE banana", session_id=session_id)
+    )
+    assert "off, low, medium" in (bad.reply_text or "")
+
+    boot_only = asyncio.run(registry.dispatch("/set APP_PORT 9999", session_id=session_id))
+    assert "รีสตาร์ท" in (boot_only.reply_text or "")
+    assert "APP_PORT" not in load_overrides()
+
+    reset_res = asyncio.run(
+        registry.dispatch("/set MODEL_NAME reset", session_id=session_id)
+    )
+    assert "รีเซ็ต" in (reset_res.reply_text or "")
+
+    stored = _json.loads(
+        Path(os.environ["SETTINGS_STORE_PATH"]).read_text(encoding="utf-8")
+    )
+    assert "MODEL_NAME" not in stored
+    get_settings.cache_clear()
+
+
+def test_settings_overlay_ignores_bad_entries(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    _setup_temp_env(tmp_path, monkeypatch)
+    store_path = tmp_path / "settings.json"
+    store_path.write_text("{not json", encoding="utf-8")
+    monkeypatch.setenv("SETTINGS_STORE_PATH", str(store_path))
+    get_settings.cache_clear()
+    cfg = get_settings()
+    assert cfg.model_name  # fell back to env, no crash
+
+    store_path.write_text('{"NOT_A_SETTING": "x"}', encoding="utf-8")
+    get_settings.cache_clear()
+    assert get_settings() == cfg
+    get_settings.cache_clear()
+
+
+def test_provider_reasoning_effort_payload():
+    from app.providers.bedrock_mantle import BedrockMantleProvider
+
+    provider = BedrockMantleProvider(base_url="http://localhost:9", default_model="m")
+    provider.reasoning_effort = "high"
+    assert provider._thinking_payload() == {"reasoning_effort": "high"}
+    provider.reasoning_effort = None
+    assert provider._thinking_payload() == {}

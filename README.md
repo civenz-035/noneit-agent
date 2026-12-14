@@ -92,6 +92,8 @@ All settings are read by `app.config.AppSettings`. The process takes one setting
 | `MODEL_API_KEY` | unset | Optional Bearer token for proxies that require one |
 | `MODEL_NAME` | `deepseek.v3.1` | Default model identifier |
 | `MODEL_TIMEOUT_SEC` | `300` | Model request timeout |
+| `THINKING_MODE` | `off` | Thinking level sent as `reasoning_effort`: `off` (omit), `low`, `medium`, `high`; per-session override via `/thinking` |
+| `SETTINGS_STORE_PATH` | `data/settings.json` | File holding runtime overrides written by `/set` (0600, git-ignored) |
 | `WEB_SEARCH_URL` | `https://html.duckduckgo.com/html/` | Search endpoint used by `web_search` (DuckDuckGo mode) |
 | `WEB_SEARCH_PROVIDER` | `brave` when `BRAVE_SEARCH_API_KEY` is set, else `duckduckgo` | Explicit `duckduckgo` or `brave`; Brave uses the Search API |
 | `BRAVE_SEARCH_API_KEY` | unset | Brave Search API key, required when `WEB_SEARCH_PROVIDER=brave` |

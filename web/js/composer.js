@@ -213,6 +213,154 @@
     if (input) input.focus();
   }
 
+  // ---------------------------------------------------------- slash menu
+
+  const slash = { items: [], index: 0, loaded: false };
+
+  async function loadCommands() {
+    if (slash.loaded) return;
+    slash.loaded = true;
+    try {
+      const response = await state.fetchJson("/api/commands");
+      const data = await response.json();
+      const merged = [].concat(data.builtin || [], data.workflows || []);
+      slash.items = merged.filter((item) => item && item.name);
+    } catch (error) {
+      slash.items = [];
+    }
+  }
+
+  function slashQuery() {
+    const prompt = $("#prompt");
+    if (!prompt) return null;
+    const caret = prompt.selectionStart || 0;
+    const match = /^\/([A-Za-z0-9_-]*)$/.exec(prompt.value.slice(0, caret));
+    return match ? match[1].toLowerCase() : null;
+  }
+
+  function slashMatches(query) {
+    const scored = [];
+    for (const item of slash.items) {
+      const name = String(item.name).toLowerCase();
+      if (name.startsWith(query)) scored.push({ item, rank: 0 });
+      else if (name.indexOf(query) !== -1) scored.push({ item, rank: 1 });
+      else if (String(item.description || "").toLowerCase().indexOf(query) !== -1)
+        scored.push({ item, rank: 2 });
+    }
+    scored.sort((a, b) => a.rank - b.rank || a.item.name.localeCompare(b.item.name));
+    return scored.slice(0, 8).map((entry) => entry.item);
+  }
+
+  function closeSlash() {
+    const menu = $("#slash-menu");
+    if (menu) menu.hidden = true;
+    slash.index = 0;
+    const prompt = $("#prompt");
+    if (prompt) prompt.setAttribute("aria-expanded", "false");
+  }
+
+  function renderSlashMenu(matches) {
+    const menu = $("#slash-menu");
+    if (!menu) return;
+    menu.replaceChildren();
+    if (!matches.length) {
+      closeSlash();
+      return;
+    }
+    slash.index = Math.min(slash.index, matches.length - 1);
+
+    matches.forEach((item, i) => {
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "slash-item" + (i === slash.index ? " is-active" : "");
+      row.setAttribute("role", "option");
+      row.setAttribute("aria-selected", String(i === slash.index));
+      row.dataset.command = item.name;
+
+      const name = document.createElement("span");
+      name.className = "slash-name";
+      name.textContent = "/" + item.name;
+      row.appendChild(name);
+
+      const desc = document.createElement("span");
+      desc.className = "slash-desc";
+      desc.textContent = item.description || "";
+      row.appendChild(desc);
+
+      row.addEventListener("mousedown", (event) => {
+        event.preventDefault();
+        acceptSlash(item);
+      });
+      menu.appendChild(row);
+    });
+    menu.hidden = false;
+    const prompt = $("#prompt");
+    if (prompt) prompt.setAttribute("aria-expanded", "true");
+  }
+
+  function updateSlash() {
+    if (!slash.loaded) {
+      loadCommands().then(updateSlash);
+      return;
+    }
+    const query = slashQuery();
+    if (query === null) {
+      closeSlash();
+      return;
+    }
+    renderSlashMenu(slashMatches(query));
+  }
+
+  function acceptSlash(item) {
+    const prompt = $("#prompt");
+    if (!prompt || !item) return;
+    prompt.value = "/" + item.name + " ";
+    const caret = prompt.value.length;
+    prompt.setSelectionRange(caret, caret);
+    prompt.focus();
+    closeSlash();
+    prompt.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  function moveSlash(step) {
+    const menu = $("#slash-menu");
+    if (!menu || menu.hidden) return;
+    const count = menu.children.length;
+    if (!count) return;
+    slash.index = (slash.index + step + count) % count;
+    renderSlashMenu(slashMatches(slashQuery() || ""));
+  }
+
+  function onPromptKeydown(event) {
+    const menu = $("#slash-menu");
+    if (!menu || menu.hidden) return;
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      moveSlash(1);
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      moveSlash(-1);
+    } else if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const active = menu.querySelector(".slash-item.is-active");
+      if (active) {
+        const item = slash.items.find((c) => c.name === active.dataset.command);
+        acceptSlash(item);
+      }
+    } else if (event.key === "Tab" || event.key === "Escape") {
+      event.preventDefault();
+      if (event.key === "Escape") closeSlash();
+      else {
+        const active = menu.querySelector(".slash-item.is-active");
+        if (active) {
+          const item = slash.items.find((c) => c.name === active.dataset.command);
+          acceptSlash(item);
+        }
+      }
+    }
+  }
+
   // -------------------------------------------------------------- wiring
 
   function bind() {
@@ -265,8 +413,21 @@
       if (!event.target.closest(".composer .menu-wrap")) closeMenus();
     });
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") closeMenus();
+      if (event.key === "Escape") {
+        closeMenus();
+        closeSlash();
+      }
     });
+
+    const prompt = $("#prompt");
+    if (prompt) {
+      prompt.addEventListener("keydown", onPromptKeydown);
+      prompt.addEventListener("input", updateSlash);
+      prompt.addEventListener("click", updateSlash);
+      prompt.addEventListener("blur", () => {
+        window.setTimeout(closeSlash, 120);
+      });
+    }
   }
 
   window.PARComposer = {
@@ -274,6 +435,7 @@
       state.fetchJson =
         options.fetchJson || ((path) => fetch(path, { credentials: "same-origin" }));
       bind();
+      loadCommands();
       syncModelLabel();
       renderModelMenu();
     },

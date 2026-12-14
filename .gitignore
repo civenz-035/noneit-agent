@@ -9,6 +9,7 @@ data/*
 
 .pytest_cache/
 .coverage
+.tmp-pip/
 
 # WhatsApp Gateway
 whatsapp-gateway/node_modules/

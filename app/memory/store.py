@@ -51,6 +51,14 @@ class SQLiteSessionStore:
                     model TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 );
+
+                CREATE TABLE IF NOT EXISTS session_settings (
+                    session_id TEXT NOT NULL,
+                    key TEXT NOT NULL,
+                    value TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY (session_id, key)
+                );
                 """
             )
 
@@ -147,6 +155,35 @@ class SQLiteSessionStore:
                 "DELETE FROM sessions WHERE session_id = ?", (session_id,)
             )
             return cur.rowcount > 0
+
+    def get_session_setting(self, session_id: str, key: str) -> Optional[str]:
+        """Return a per-session setting value, or None when unset."""
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT value FROM session_settings WHERE session_id = ? AND key = ?",
+                (session_id, key),
+            ).fetchone()
+        return str(row["value"]) if row else None
+
+    def set_session_setting(self, session_id: str, key: str, value: str) -> None:
+        """Persist a per-session setting; an empty value clears it."""
+        with self._connect() as conn:
+            if not value:
+                conn.execute(
+                    "DELETE FROM session_settings WHERE session_id = ? AND key = ?",
+                    (session_id, key),
+                )
+                return
+            conn.execute(
+                """
+                INSERT INTO session_settings (session_id, key, value, updated_at)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(session_id, key) DO UPDATE SET
+                    value = excluded.value,
+                    updated_at = excluded.updated_at
+                """,
+                (session_id, key, value, datetime.now(timezone.utc).isoformat()),
+            )
 
     def get_session_model(self, session_id: str) -> Optional[str]:
         """Return the per-session model override, or None if using default."""

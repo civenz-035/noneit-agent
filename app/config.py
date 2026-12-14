@@ -77,6 +77,7 @@ class AppSettings:
     # Scheduler / proactive jobs
     scheduler_enabled: bool = False
     scheduler_db_path: Path = Path("data/scheduler.db")
+    thinking_mode: str = "off"  # off | low | medium | high (sent as reasoning_effort)
     scheduler_utc_offset_hours: int = 7
     scheduler_poll_sec: int = 30
 
@@ -96,6 +97,7 @@ class AppSettings:
             model_api_key=os.getenv("MODEL_API_KEY") or None,
             model_name=os.getenv("MODEL_NAME", "deepseek.v3.1"),
             model_timeout_sec=float(os.getenv("MODEL_TIMEOUT_SEC", "300")),
+            thinking_mode=os.getenv("THINKING_MODE", "off").strip().lower(),
             workspace_root=_env_path("WORKSPACE_ROOT", "."),
             skills_dir=_env_path("SKILLS_DIR", "skills"),
             commands_dir=_env_path("COMMANDS_DIR", "data/commands"),
@@ -157,13 +159,20 @@ class AppSettings:
 
 @lru_cache(maxsize=1)
 def get_settings() -> AppSettings:
-    """Return the process-wide settings snapshot."""
-    return AppSettings.from_env()
+    """Return the process-wide settings snapshot (env + runtime overrides)."""
+    from app.settings_store import apply_overrides
+
+    return apply_overrides(AppSettings.from_env())
 
 
 def validate_settings(settings: Optional[AppSettings] = None) -> AppSettings:
     """Validate critical runtime settings and ensure data directories exist."""
     cfg = settings or get_settings()
+    if cfg.thinking_mode not in {"off", "low", "medium", "high"}:
+        raise ValueError(
+            f"Invalid THINKING_MODE '{cfg.thinking_mode}': "
+            "must be one of off, low, medium, high"
+        )
     if not (
         cfg.model_base_url.startswith("http://")
         or cfg.model_base_url.startswith("https://")
