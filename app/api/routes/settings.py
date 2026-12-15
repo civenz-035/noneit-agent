@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 from app.config import get_settings
 from app.security import Role, require_auth
+from app.voice.tts import format_tts_pct, parse_tts_scale
 from app.settings_store import (
     VOICE_ENGINES,
     VOICE_GENDERS,
@@ -27,6 +28,8 @@ class VoiceSettingsUpdate(BaseModel):
     engine: Optional[str] = None
     stt_provider: Optional[str] = None
     whatsapp_reply: Optional[str] = None
+    rate: Optional[float] = None
+    pitch: Optional[float] = None
     reset: bool = False
 
 
@@ -47,6 +50,8 @@ def _voice_state() -> Dict[str, Any]:
         "engine": cfg.voice_web_engine,
         "stt_provider": cfg.voice_stt_provider,
         "whatsapp_reply": cfg.voice_whatsapp_reply,
+        "rate": parse_tts_scale(cfg.voice_tts_rate, 0.6, 1.6),
+        "pitch": parse_tts_scale(cfg.voice_tts_pitch, 0.65, 1.35),
         "genders": list(VOICE_GENDERS),
         "engines": list(VOICE_ENGINES),
         "stt_providers": list(VOICE_STT_PROVIDERS),
@@ -76,7 +81,7 @@ async def update_voice_settings(
     _auth=Depends(require_auth(Role.ADMIN)),
 ) -> Dict[str, Any]:
     if payload.reset:
-        for env_name in ("VOICE_ENABLED",) + tuple(
+        for env_name in ("VOICE_ENABLED", "VOICE_TTS_RATE", "VOICE_TTS_PITCH") + tuple(
             env for env, _choices in _CHOICES.values()
         ):
             clear_override(env_name)
@@ -93,5 +98,13 @@ async def update_voice_settings(
         set_override(env_name, normalised)
     if payload.enabled is not None:
         set_override("VOICE_ENABLED", "true" if payload.enabled else "false")
+    if payload.rate is not None:
+        if not 0.6 <= payload.rate <= 1.6:
+            raise HTTPException(status_code=400, detail="rate must be between 0.6 and 1.6")
+        set_override("VOICE_TTS_RATE", format_tts_pct(payload.rate, 0.6, 1.6))
+    if payload.pitch is not None:
+        if not 0.65 <= payload.pitch <= 1.35:
+            raise HTTPException(status_code=400, detail="pitch must be between 0.65 and 1.35")
+        set_override("VOICE_TTS_PITCH", format_tts_pct(payload.pitch, 0.65, 1.35))
     get_settings.cache_clear()
     return _voice_state()

@@ -93,41 +93,9 @@
               </label>
               <p class="dropdown-note">mesh = ให้หัวหน้า agent เรียก specialist ช่วยงาน</p>
               <hr class="dropdown-sep" />
-              <label class="switch">
-                <input id="voice-enabled" type="checkbox" checked />
-                <span>เปิดโหมดเสียง (Voice)</span>
-              </label>
-              <label class="field">
-                <span>เสียงพูด</span>
-                <select id="voice-gender">
-                  <option value="female">ผู้หญิง</option>
-                  <option value="male">ผู้ชาย</option>
-                </select>
-              </label>
-              <label class="field">
-                <span>เสียงบนเว็บ</span>
-                <select id="voice-engine">
-                  <option value="browser">เบราว์เซอร์</option>
-                  <option value="server">เซิร์ฟเวอร์</option>
-                </select>
-              </label>
-              <label class="field">
-                <span>ตอบกลับ WhatsApp</span>
-                <select id="voice-whatsapp-reply">
-                  <option value="text">ข้อความ</option>
-                  <option value="voice">เสียง</option>
-                  <option value="both">ทั้งคู่</option>
-                </select>
-              </label>
-              <label class="switch">
-                <input id="voice-wake-enabled" type="checkbox" />
-                <span>รอคำเรียก (Wake word)</span>
-              </label>
-              <label class="field">
-                <span>คำเรียก</span>
-                <input id="voice-wake-word" class="wide" type="text" value="cupid, คิวปิด" placeholder="cupid, คิวปิด" />
-              </label>
-              <hr class="dropdown-sep" />
+              <button id="voice-settings-open" class="dropdown-action" type="button">
+                ตั้งค่าเสียง (Voice)
+              </button>
               <button id="prompt-open" class="dropdown-action" type="button">
                 แก้ system prompt (SOUL / AGENTS)
               </button>
@@ -347,6 +315,77 @@
           <div class="modal-actions">
             <button id="wa-reset" class="chip-btn" type="button">ขอ QR ใหม่</button>
             <button id="wa-refresh" class="chip-btn" type="button">รีเฟรชสถานะ</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal" id="voice-modal" hidden>
+      <div class="modal-card voice-modal-card" role="dialog" aria-modal="true" aria-labelledby="voice-modal-title">
+        <div class="modal-head">
+          <div>
+            <h2 id="voice-modal-title">ตั้งค่าเสียง (Voice)</h2>
+            <p class="muted tiny">ปรับรูปแบบเสียง ความเร็ว โทนเสียงทุ้ม-แหลม และคำเรียก</p>
+          </div>
+          <button id="voice-close" class="icon-btn ghost" type="button" title="ปิด">✕</button>
+        </div>
+        <div class="voice-panel">
+          <label class="switch">
+            <input id="voice-enabled" type="checkbox" checked />
+            <span>เปิดโหมดเสียง (Voice)</span>
+          </label>
+          <div class="voice-grid">
+            <label class="field">
+              <span>เสียงพูด</span>
+              <select id="voice-gender">
+                <option value="female">ผู้หญิง</option>
+                <option value="male">ผู้ชาย</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>เสียงบนเว็บ</span>
+              <select id="voice-engine">
+                <option value="browser">เบราว์เซอร์</option>
+                <option value="server">เซิร์ฟเวอร์</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>ตอบกลับ WhatsApp</span>
+              <select id="voice-whatsapp-reply">
+                <option value="text">ข้อความ</option>
+                <option value="voice">เสียง</option>
+                <option value="both">ทั้งคู่</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>คำเรียก (คั่นด้วย ,)</span>
+              <input id="voice-wake-word" class="wide" type="text" value="cupid, คิวปิด" placeholder="cupid, คิวปิด" />
+            </label>
+          </div>
+          <label class="range-field">
+            <div class="range-head">
+              <span>ความเร็วเสียงพูด</span>
+              <span id="voice-rate-val" class="muted tiny">1.00x</span>
+            </div>
+            <input id="voice-rate" type="range" min="0.6" max="1.6" step="0.05" value="1" />
+          </label>
+          <label class="range-field">
+            <div class="range-head">
+              <span>โทนเสียง (ทุ้มต่ำ ↔ แหลมใส)</span>
+              <span id="voice-pitch-val" class="muted tiny">1.00x · ปกติ</span>
+            </div>
+            <input id="voice-pitch" type="range" min="0.65" max="1.35" step="0.05" value="1" />
+          </label>
+          <label class="switch">
+            <input id="voice-wake-enabled" type="checkbox" />
+            <span>เปิดโหมดรอคำเรียก (Wake word)</span>
+          </label>
+        </div>
+        <div class="modal-foot">
+          <span id="voice-meta" class="muted tiny">บันทึกอัตโนมัติ</span>
+          <div class="modal-actions">
+            <button id="voice-reset-btn" class="chip-btn" type="button">ค่าเริ่มต้น</button>
+            <button id="voice-test-btn" class="chip-btn btn-primary" type="button">🔊 ทดสอบเสียง</button>
           </div>
         </div>
       </div>

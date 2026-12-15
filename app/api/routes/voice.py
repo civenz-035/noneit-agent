@@ -18,6 +18,8 @@ class SpeechRequest(BaseModel):
 
     text: str = Field(..., min_length=1, max_length=MAX_TTS_CHARS)
     gender: Optional[str] = None
+    rate: Optional[float] = Field(None, ge=0.5, le=2.0)
+    pitch: Optional[float] = Field(None, ge=0.5, le=1.6)
 
 
 @router.post("/voice/stt", dependencies=[Depends(require_auth(Role.ADMIN))])
@@ -40,7 +42,12 @@ async def voice_tts(payload: SpeechRequest) -> Response:
     if payload.gender and payload.gender not in {"female", "male"}:
         raise HTTPException(status_code=400, detail="gender must be female or male")
     try:
-        audio, mime_type = await synthesize_speech(payload.text, payload.gender)
+        kwargs = {}
+        if payload.rate is not None:
+            kwargs["rate"] = payload.rate
+        if payload.pitch is not None:
+            kwargs["pitch"] = payload.pitch
+        audio, mime_type = await synthesize_speech(payload.text, payload.gender, **kwargs)
     except VoiceError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
     return Response(

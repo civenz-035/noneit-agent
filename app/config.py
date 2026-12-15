@@ -90,6 +90,7 @@ class AppSettings:
     voice_tts_provider: str = "edge"
     voice_tts_voice: str = ""  # empty = pick from voice_gender
     voice_tts_rate: str = "+0%"
+    voice_tts_pitch: str = "+0%"
     voice_aws_region: str = "us-east-1"
     voice_transcribe_bucket: str = ""
     voice_whatsapp_reply: str = "text"  # text | voice | both
@@ -128,6 +129,7 @@ class AppSettings:
             ),
             voice_tts_voice=os.getenv("VOICE_TTS_VOICE", "").strip(),
             voice_tts_rate=(os.getenv("VOICE_TTS_RATE", "+0%").strip() or "+0%"),
+            voice_tts_pitch=(os.getenv("VOICE_TTS_PITCH", "+0%").strip() or "+0%"),
             voice_aws_region=(
                 os.getenv("VOICE_AWS_REGION")
                 or os.getenv("AWS_DEFAULT_REGION")

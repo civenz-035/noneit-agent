@@ -155,6 +155,8 @@ class VoiceController extends EventTarget {
     this.state = VoiceState.IDLE;
     this.enabled = true;
     this.gender = "female";
+    this.rate = 1.0;
+    this.pitch = 1.0;
     this.supportedStt = Boolean(sttClass());
     this.supportedTts = "speechSynthesis" in window;
     this.engine = "browser";
@@ -275,6 +277,12 @@ class VoiceController extends EventTarget {
     if (nextGender !== this.gender) this.voice = null;
     this.gender = nextGender;
     this.engine = data.engine === "server" ? "server" : "browser";
+    if (typeof data.rate === "number" && Number.isFinite(data.rate)) {
+      this.rate = Math.max(0.6, Math.min(1.6, data.rate));
+    }
+    if (typeof data.pitch === "number" && Number.isFinite(data.pitch)) {
+      this.pitch = Math.max(0.65, Math.min(1.35, data.pitch));
+    }
     if (!this.enabled) {
       this.stopListening();
       this.stopSpeech();
@@ -457,8 +465,13 @@ class VoiceController extends EventTarget {
     } else {
       utterance.lang = "th-TH";
     }
-    utterance.rate = 1;
-    utterance.pitch = this.gender === "male" ? 0.9 : 1.1;
+    utterance.rate = this.rate || 1;
+    utterance.pitch =
+      this.pitch && this.pitch !== 1
+        ? this.pitch
+        : this.gender === "male"
+          ? 0.9
+          : 1.1;
     utterance.onend = () => this.finishSpeech(text);
     utterance.onerror = () => this.finishSpeech(text);
     try {
@@ -478,7 +491,12 @@ class VoiceController extends EventTarget {
       method: "POST",
       credentials: "same-origin",
       headers: { ...authHeaders(), "Content-Type": "application/json" },
-      body: JSON.stringify({ text, gender: this.gender }),
+      body: JSON.stringify({
+        text,
+        gender: this.gender,
+        rate: this.rate,
+        pitch: this.pitch,
+      }),
       signal: this.ttsAbort.signal,
     });
     if (!response.ok) throw new Error(`tts ${response.status}`);

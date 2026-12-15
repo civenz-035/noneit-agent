@@ -137,3 +137,45 @@ async def to_ogg_opus(data: bytes, suffix: str = ".bin") -> bytes:
             "ogg",
         ],
     )
+
+
+def _atempo_chain(factor: float) -> List[str]:
+    """Build ffmpeg atempo filters (each stage accepts 0.5..2.0)."""
+    stages: List[str] = []
+    remaining = max(0.25, min(4.0, factor))
+    while remaining > 2.0:
+        stages.append("atempo=2.0")
+        remaining /= 2.0
+    while remaining < 0.5:
+        stages.append("atempo=0.5")
+        remaining *= 2.0
+    stages.append(f"atempo={remaining:.3f}")
+    return stages
+
+
+async def adjust_mp3_speed_pitch(
+    data: bytes,
+    rate: float = 1.0,
+    pitch: float = 1.0,
+    sample_rate: int = 24000,
+) -> bytes:
+    """Shift pitch and/or speed of an MP3 clip via ffmpeg."""
+    rate_clamped = max(0.5, min(2.0, rate))
+    pitch_clamped = max(0.5, min(1.6, pitch))
+    if abs(rate_clamped - 1.0) < 0.02 and abs(pitch_clamped - 1.0) < 0.02:
+        return data
+    filters: List[str] = []
+    if abs(pitch_clamped - 1.0) >= 0.02:
+        shifted_sr = int(round(sample_rate * pitch_clamped))
+        filters.append(f"asetrate={shifted_sr}")
+        filters.append(f"aresample={sample_rate}")
+    tempo = rate_clamped / pitch_clamped
+    if abs(tempo - 1.0) >= 0.02:
+        filters.extend(_atempo_chain(tempo))
+    if not filters:
+        return data
+    return await _convert(
+        data,
+        ".mp3",
+        ["-af", ",".join(filters), "-c:a", "libmp3lame", "-q:a", "4", "-f", "mp3"],
+    )

@@ -12,10 +12,32 @@ from abc import ABC, abstractmethod
 from typing import Dict, Optional, Tuple
 
 from app.config import get_settings
+from app.voice import audio
 from app.voice.limits import MAX_TTS_CHARS, TTS_TIMEOUT_SEC, VoiceError
 from app.voice.text_for_speech import text_for_speech
 
 MP3_MIME = "audio/mpeg"
+
+
+def parse_tts_scale(raw: Optional[str], lo: float = 0.5, hi: float = 2.0) -> float:
+    """Convert '+20%' / '-15%' / '0.85' into a clamped multiplier (1.0 = normal)."""
+    text = (raw or "").strip()
+    if not text:
+        return 1.0
+    try:
+        if text.endswith("%"):
+            val = 1.0 + float(text[:-1]) / 100.0
+        else:
+            val = float(text)
+    except ValueError:
+        return 1.0
+    return max(lo, min(hi, round(val, 2)))
+
+
+def format_tts_pct(scale: float, lo: float = 0.5, hi: float = 2.0) -> str:
+    """Convert a multiplier (e.g. 0.85) into a signed percentage string ('-15%')."""
+    clamped = max(lo, min(hi, scale))
+    return f"{round((clamped - 1.0) * 100):+d}%"
 
 
 class TTSProvider(ABC):
@@ -156,7 +178,12 @@ def get_tts_provider(name: Optional[str] = None) -> TTSProvider:
     raise VoiceError(f"ไม่รู้จัก VOICE_TTS_PROVIDER '{choice}'", status_code=500)
 
 
-async def synthesize_speech(text: str, gender: Optional[str] = None) -> Tuple[bytes, str]:
+async def synthesize_speech(
+    text: str,
+    gender: Optional[str] = None,
+    rate: Optional[float] = None,
+    pitch: Optional[float] = None,
+) -> Tuple[bytes, str]:
     """Readable text in, spoken audio out."""
     clean = text_for_speech(text)
     if not clean:
@@ -168,17 +195,38 @@ async def synthesize_speech(text: str, gender: Optional[str] = None) -> Tuple[by
         )
     settings = get_settings()
     chosen = (gender or settings.voice_gender or "female").strip().lower()
+    rate_scale = rate if rate is not None else parse_tts_scale(settings.voice_tts_rate, 0.5, 2.0)
+    pitch_scale = pitch if pitch is not None else parse_tts_scale(settings.voice_tts_pitch, 0.5, 1.6)
     provider = get_tts_provider()
+    if isinstance(provider, EdgeTTSProvider) and rate is not None:
+        provider.rate = format_tts_pct(rate_scale, 0.5, 2.0)
+
     try:
-        return await provider.synthesize(clean, chosen)
+        raw, mime = await provider.synthesize(clean, chosen)
+        used_provider = provider.name
     except VoiceError as exc:
         # Cloud/datacenter IPs are sometimes blocked by edge-tts (WS 1006);
         # fall back to HTTP gTTS when available instead of failing with 502.
         if provider.name == "edge" and exc.status_code in (502, 504):
             try:
-                return await GTTSProvider(lang=settings.voice_stt_language).synthesize(
+                raw, mime = await GTTSProvider(lang=settings.voice_stt_language).synthesize(
                     clean, chosen
                 )
+                used_provider = "gtts"
             except VoiceError:
-                pass
-        raise
+                raise exc
+        else:
+            raise
+
+    # Apply ffmpeg pitch (and speed for gTTS) when non-default and ffmpeg is available.
+    needs_rate = used_provider != "edge" and abs(rate_scale - 1.0) >= 0.02
+    needs_pitch = abs(pitch_scale - 1.0) >= 0.02
+    if (needs_rate or needs_pitch) and audio.ffmpeg_available():
+        effective_rate = rate_scale if used_provider != "edge" else 1.0
+        try:
+            raw = await audio.adjust_mp3_speed_pitch(
+                raw, rate=effective_rate, pitch=pitch_scale
+            )
+        except VoiceError:
+            pass
+    return raw, mime

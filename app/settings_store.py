@@ -65,6 +65,7 @@ CATALOG: List[SettingSpec] = [
     SettingSpec("VOICE_TTS_PROVIDER", "voice_tts_provider", "choice", "เสียง", "ผู้ให้บริการเสียงพูดจากเซิร์ฟเวอร์", choices=VOICE_TTS_PROVIDERS),
     SettingSpec("VOICE_TTS_VOICE", "voice_tts_voice", "text", "เสียง", "override ชื่อเสียง edge-tts (ว่าง = ตาม gender)"),
     SettingSpec("VOICE_TTS_RATE", "voice_tts_rate", "text", "เสียง", "ความเร็วเสียงพูด เช่น +0% หรือ -10%"),
+    SettingSpec("VOICE_TTS_PITCH", "voice_tts_pitch", "text", "เสียง", "โทนเสียงพูด (ทุ้ม-แหลม) เช่น +0% หรือ -20%"),
     SettingSpec("VOICE_WEB_ENGINE", "voice_web_engine", "choice", "เสียง", "เสียงพูดในเว็บ: browser (เครื่องผู้ใช้) หรือ server (/api/voice/tts)", choices=VOICE_ENGINES),
     SettingSpec("VOICE_WHATSAPP_REPLY", "voice_whatsapp_reply", "choice", "เสียง", "ตอบข้อความเสียงใน WhatsApp เป็น text, voice หรือ both", choices=VOICE_WHATSAPP_REPLIES),
     SettingSpec("WEB_SEARCH_PROVIDER", "web_search_provider", "choice", "เว็บ", "duckduckgo หรือ brave", choices=("duckduckgo", "brave")),

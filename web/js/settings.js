@@ -177,14 +177,47 @@ export function applyVoiceSettings(data) {
   const gender = $("#voice-gender");
   const engine = $("#voice-engine");
   const waReply = $("#voice-whatsapp-reply");
+  const rate = $("#voice-rate");
+  const pitch = $("#voice-pitch");
   const wakeEnabled = $("#voice-wake-enabled");
   const wakeWord = $("#voice-wake-word");
   if (enabled) enabled.checked = data.enabled !== false;
   if (gender && data.gender) gender.value = data.gender;
   if (engine && data.engine) engine.value = data.engine;
   if (waReply && data.whatsapp_reply) waReply.value = data.whatsapp_reply;
+  if (rate && typeof data.rate === "number") rate.value = String(data.rate);
+  if (pitch && typeof data.pitch === "number") pitch.value = String(data.pitch);
   if (wakeEnabled) wakeEnabled.checked = Boolean(voice.wakeEnabled);
   if (wakeWord) wakeWord.value = voice.wakeWordsRaw || "cupid, คิวปิด";
+  updateVoiceLabels();
+}
+
+export function updateVoiceLabels() {
+  const rate = Number($("#voice-rate")?.value || 1);
+  const pitch = Number($("#voice-pitch")?.value || 1);
+  const rateLabel = $("#voice-rate-val");
+  const pitchLabel = $("#voice-pitch-val");
+  if (rateLabel) rateLabel.textContent = `${rate.toFixed(2)}x`;
+  if (pitchLabel) {
+    const tone = pitch <= 0.85 ? "ทุ้มต่ำ" : pitch >= 1.15 ? "แหลมใส" : "ปกติ";
+    pitchLabel.textContent = `${pitch.toFixed(2)}x · ${tone}`;
+  }
+}
+
+export function openVoiceModal() {
+  closeMenus();
+  const modal = $("#voice-modal");
+  if (!modal) return;
+  modal.hidden = false;
+  document.body.classList.add("modal-open");
+  loadVoiceSettings();
+}
+
+export function closeVoiceModal() {
+  const modal = $("#voice-modal");
+  if (!modal || modal.hidden) return;
+  modal.hidden = true;
+  document.body.classList.remove("modal-open");
 }
 
 export async function loadVoiceSettings() {

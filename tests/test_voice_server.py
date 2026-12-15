@@ -169,6 +169,21 @@ def test_synthesize_speech_reports_missing_package(monkeypatch: pytest.MonkeyPat
     get_settings.cache_clear()
 
 
+def test_voice_settings_rate_and_pitch_roundtrip(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    _env(tmp_path, monkeypatch)
+    client = TestClient(app)
+
+    res = client.post("/api/settings/voice", json={"rate": 1.25, "pitch": 0.75})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["rate"] == 1.25
+    assert body["pitch"] == 0.75
+
+    bad = client.post("/api/settings/voice", json={"pitch": 0.2})
+    assert bad.status_code == 400
+    get_settings.cache_clear()
+
+
 def test_synthesize_speech_falls_back_to_gtts_when_edge_fails(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ):

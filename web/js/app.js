@@ -36,15 +36,18 @@ import {
 import {
   checkedToolNames,
   closePromptModal,
+  closeVoiceModal,
   loadModels,
   loadPromptFiles,
   loadTools,
   loadVoiceSettings,
   openPromptModal,
+  openVoiceModal,
   promptMeta,
   savePromptFile,
   saveVoiceSetting,
   selectPromptFile,
+  updateVoiceLabels,
 } from "./settings.js";
 import {
   addUserMessage,
@@ -204,6 +207,7 @@ function bind() {
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
     closePromptModal();
+    closeVoiceModal();
     closeMenus();
     closeApprovals();
     if (window.innerWidth < 900) closeSidebar();
@@ -273,6 +277,27 @@ function bind() {
   });
   $("#voice-wake-enabled").addEventListener("change", (event) => {
     voice.setWakeConfig({ enabled: event.target.checked });
+  });
+  $("#voice-settings-open").addEventListener("click", openVoiceModal);
+  $("#voice-close").addEventListener("click", closeVoiceModal);
+  $("#voice-modal").addEventListener("click", (event) => {
+    if (event.target === $("#voice-modal")) closeVoiceModal();
+  });
+  $("#voice-rate").addEventListener("input", updateVoiceLabels);
+  $("#voice-rate").addEventListener("change", (event) => {
+    saveVoiceSetting({ rate: Number(event.target.value) });
+  });
+  $("#voice-pitch").addEventListener("input", updateVoiceLabels);
+  $("#voice-pitch").addEventListener("change", (event) => {
+    saveVoiceSetting({ pitch: Number(event.target.value) });
+  });
+  $("#voice-test-btn").addEventListener("click", () => {
+    voice.beginThinking();
+    voice.finish("สวัสดีครับ ทดสอบความเร็วและโทนเสียงพูดครับ");
+  });
+  $("#voice-reset-btn").addEventListener("click", () => {
+    saveVoiceSetting({ reset: true });
+    voice.setWakeConfig({ enabled: false, words: "cupid, คิวปิด" });
   });
   $("#voice-wake-word").addEventListener("change", (event) => {
     voice.setWakeConfig({ words: event.target.value });
