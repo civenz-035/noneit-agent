@@ -8,6 +8,7 @@ import {
   DisconnectReason,
   useMultiFileAuthState,
   fetchLatestBaileysVersion,
+  downloadMediaMessage,
   type WASocket,
   type WAMessage,
   type WAMessageKey,
@@ -247,15 +248,35 @@ export class BaileysClient {
     sock.ev.on('creds.update', saveCreds);
 
     // Handle incoming messages
-    sock.ev.on('messages.upsert', ({ messages }: { messages: WAMessage[] }) => {
+    sock.ev.on('messages.upsert', async ({ messages }: { messages: WAMessage[] }) => {
       for (const msg of messages) {
         const parsed = this.parseMessage(msg);
-        if (parsed && this.shouldProcessMessage(parsed)) {
-          console.log(`\n📩 Message from ${parsed.from}: ${parsed.text.substring(0, 50)}...`);
+        if (!parsed) continue;
+        await this.attachVoiceNote(msg, parsed);
+        if (this.shouldProcessMessage(parsed)) {
+          const preview = parsed.text || '[voice note]';
+          console.log(`\n📩 Message from ${parsed.from}: ${preview.substring(0, 50)}...`);
           this.onMessage?.(parsed);
         }
       }
     });
+  }
+
+  /**
+   * Voice notes arrive as a media reference; download the bytes so the Python
+   * side can transcribe them. Failures leave the text placeholder in place.
+   */
+  private async attachVoiceNote(msg: WAMessage, parsed: WhatsAppMessage): Promise<void> {
+    if (parsed.type !== 'audio') return;
+    try {
+      const buffer = await downloadMediaMessage(msg, 'buffer', {});
+      if (Buffer.isBuffer(buffer) && buffer.length > 0) {
+        parsed.audioBase64 = buffer.toString('base64');
+        parsed.audioMimeType = 'audio/ogg';
+      }
+    } catch (error) {
+      console.error('⚠️  Could not download voice note:', error);
+    }
   }
 
   /**
@@ -378,6 +399,40 @@ export class BaileysClient {
   /**
    * Send a text message
    */
+  /**
+   * Send a voice note (ptt = the round-mic bubble) from base64 audio.
+   */
+  async sendVoiceNote(
+    to: string,
+    audioBase64: string,
+    options: { mimetype?: string; ptt?: boolean; quotedMessageId?: string } = {}
+  ): Promise<string | null> {
+    if (!this.socket) {
+      throw new Error('WhatsApp not connected');
+    }
+    const recipient = to.includes('@') ? to : `${to}@s.whatsapp.net`;
+    const sendOptions: any = {};
+    if (options.quotedMessageId) {
+      sendOptions.quoted = {
+        key: { id: options.quotedMessageId, remoteJid: recipient, fromMe: false },
+        message: {},
+      };
+    }
+    const audio = Buffer.from(audioBase64, 'base64');
+    const mimetype = options.mimetype || 'audio/ogg';
+    try {
+      const result = await this.socket.sendMessage(
+        recipient,
+        { audio, mimetype, ptt: options.ptt !== false, fileName: 'reply.ogg' },
+        sendOptions
+      );
+      return result?.key?.id || null;
+    } catch (error) {
+      console.error('❌ Failed to send voice note:', error);
+      throw error;
+    }
+  }
+
   async sendMessage(to: string, text: string, quotedMessageId?: string): Promise<string | null> {
     if (!this.socket) {
       throw new Error('WhatsApp not connected');

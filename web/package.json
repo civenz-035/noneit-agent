@@ -1,0 +1,6 @@
+{
+  "name": "personal-agent-web",
+  "private": true,
+  "description": "Static UI served at /ui/. No build step: the files are native ES modules, and this manifest only tells Node that .js here is ESM.",
+  "type": "module"
+}

@@ -35,9 +35,11 @@ export class AgentBridge {
       type: msg.type,
       quotedMessageId: msg.quotedMessageId,
       senderName: msg.senderName,
+      ...(msg.audioBase64 ? { audioBase64: msg.audioBase64 } : {}),
+      ...(msg.audioMimeType ? { audioMimeType: msg.audioMimeType } : {}),
     };
 
-    console.log(`\n🚀 Sending to Agent: ${msg.text.substring(0, 50)}...`);
+    console.log(`\n🚀 Sending to Agent: ${(msg.audioBase64 ? '[voice note]' : msg.text).substring(0, 50)}...`);
 
     try {
       const headers: Record<string, string> = {

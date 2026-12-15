@@ -11,7 +11,19 @@ export interface WhatsAppMessage {
   type: 'text' | 'image' | 'video' | 'audio' | 'document' | 'sticker';
   quotedMessageId?: string;
   senderName?: string;
+  /** Base64 audio bytes of an inbound voice note (downloaded by the gateway) */
+  audioBase64?: string;
+  /** Container of that voice note */
+  audioMimeType?: string;
   raw?: any;
+}
+
+export interface SendVoiceNoteRequest {
+  to: string;
+  audioBase64: string;
+  mimetype?: string;
+  ptt?: boolean;
+  quotedMessageId?: string;
 }
 
 export interface SendMessageRequest {

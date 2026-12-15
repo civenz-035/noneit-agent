@@ -163,6 +163,47 @@ const httpServer = createServer(async (req: IncomingMessage, res: ServerResponse
     return;
   }
 
+  // Send voice note endpoint (called by Personal-Agent's BaileysAdapter
+  // through POST {gateway}/send-audio)
+  if (url === '/send-audio' && method === 'POST') {
+    if (!isAuthorized()) {
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Unauthorized' }));
+      return;
+    }
+    let body = '';
+    req.on('data', chunk => body += chunk.toString());
+    req.on('end', async () => {
+      try {
+        const data = JSON.parse(body);
+        const { to, audioBase64, mimetype, ptt, quotedMessageId } = data;
+
+        if (!to || !audioBase64) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Missing "to" or "audioBase64"' }));
+          return;
+        }
+
+        const messageId = await baileys.sendVoiceNote(to, audioBase64, {
+          mimetype,
+          ptt: ptt !== false,
+          quotedMessageId,
+        });
+
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          success: true,
+          message_id: messageId,
+        }));
+      } catch (error) {
+        console.error('❌ Error sending voice note via HTTP:', error);
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: String(error) }));
+      }
+    });
+    return;
+  }
+
   // Status endpoint
   if (url === '/status' && method === 'GET') {
     if (!isAuthorized()) {

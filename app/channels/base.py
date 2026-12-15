@@ -6,7 +6,9 @@ from uuid import uuid4
 from pydantic import BaseModel, Field
 
 from app.channels.policies import ChannelPolicyStore
+from app.channels.voice_notes import is_voice_note, transcribe_inbound_voice, voice_reply_audio
 from app.commands.settings import resolve_thinking_level, thinking_effort
+from app.config import get_settings
 from app.core import AgentLoop, DEFAULT_SYSTEM_PROMPT
 from app.core.prompt_files import PromptFiles
 from app.memory import ContextManager, SQLiteMemoryStore, SQLiteSessionStore
@@ -59,6 +61,20 @@ class ChannelAdapter(ABC):
         """Send an OutboundMessage back to the channel."""
         raise NotImplementedError
 
+    async def fetch_voice_note(self, media_id: str) -> Optional[bytes]:
+        """Download a channel-hosted voice note; ``None`` when unsupported."""
+        return None
+
+    async def send_voice_note(
+        self,
+        chat_id: str,
+        audio: bytes,
+        reply_to_message_id: Optional[str] = None,
+        mime_type: str = "audio/ogg",
+    ) -> Dict[str, Any]:
+        """Send a spoken voice note; channels that cannot do it report an error."""
+        return {"error": "voice notes are not supported on this channel", "success": False}
+
     def is_configured(self) -> bool:
         """Whether this channel adapter has required configuration."""
         return False
@@ -103,6 +119,39 @@ class ChannelGateway:
                 )
             )
             return not (isinstance(delivery, dict) and delivery.get("error"))
+
+        async def _send_voice(reply_text: str) -> bool:
+            """Deliver the reply as a spoken voice note; False means fall back to text."""
+            if not reply_text:
+                return False
+            try:
+                audio_bytes, mime_type = await voice_reply_audio(reply_text)
+            except Exception:
+                # Synthesis or conversion failed — fall back to a text reply.
+                return False
+            try:
+                delivery = await self.adapter.send_voice_note(
+                    inbound.chat_id, audio_bytes, inbound.message_id, mime_type
+                )
+            except Exception:
+                # Adapter or network failure must never break the webhook.
+                return False
+            return not (isinstance(delivery, dict) and delivery.get("error"))
+
+        voice_note = is_voice_note(inbound)
+        if voice_note:
+            try:
+                text = await transcribe_inbound_voice(inbound, self.adapter)
+            except Exception as exc:
+                reply_text = f"ฟังข้อความเสียงไม่สำเร็จ: {exc}"
+                delivered = await _send_reply(reply_text)
+                return {
+                    "session_id": session_id,
+                    "reply": reply_text,
+                    "stop_reason": "voice_error",
+                    "delivered": delivered,
+                }
+            inbound.text = text
 
         policy_store = ChannelPolicyStore()
         policy_store.ensure_defaults()
@@ -258,16 +307,18 @@ class ChannelGateway:
                     steps=result.steps,
                 )
             )
-            reply_text = (
-                f"Action requires approval ({pending_names}).\n"
-                f"Reply `/approve` or `/reject` (run_id: `{approval_id}`), or review in the Web UI."
-            )
+            reply_text = f"ต้องขออนุมัติ: {pending_names}\nตอบ /approve หรือ /reject ({approval_id})"
         else:
             new_messages = result.messages[1 + agent.context_history_count :]
             session_store.append_messages(session_id, new_messages)
             reply_text = result.answer or "(no response)"
 
-        delivered = await _send_reply(reply_text)
+        delivered = False
+        mode = get_settings().voice_whatsapp_reply if voice_note else "text"
+        if mode in ("voice", "both"):
+            delivered = await _send_voice(reply_text)
+        if mode == "both" or not delivered:
+            delivered = (await _send_reply(reply_text)) or delivered
         return {
             "session_id": session_id,
             "reply": reply_text,

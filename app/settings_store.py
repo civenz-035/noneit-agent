@@ -15,6 +15,10 @@ from app.config import AppSettings
 
 THINKING_LEVELS = ("off", "low", "medium", "high")
 VOICE_GENDERS = ("female", "male")
+VOICE_STT_PROVIDERS = ("transcribe", "whisper")
+VOICE_ENGINES = ("browser", "server")
+VOICE_WHATSAPP_REPLIES = ("text", "voice", "both")
+VOICE_TTS_PROVIDERS = ("edge",)
 
 
 class SettingSpec:
@@ -51,6 +55,18 @@ CATALOG: List[SettingSpec] = [
     SettingSpec("THINKING_MODE", "thinking_mode", "choice", "โมเดล", "thinking mode: off/low/medium/high (ส่งเป็น reasoning_effort)", choices=THINKING_LEVELS),
     SettingSpec("VOICE_ENABLED", "voice_enabled", "bool", "เสียง", "เปิดปุ่มไมค์และเสียงพูดตอบในเว็บ"),
     SettingSpec("VOICE_GENDER", "voice_gender", "choice", "เสียง", "เสียงพูดตอบ: female/male (ขึ้นกับเสียงที่มีในเครื่อง)", choices=VOICE_GENDERS),
+    SettingSpec("VOICE_STT_PROVIDER", "voice_stt_provider", "choice", "เสียง", "ถอดเสียงข้อความเสียง: transcribe (AWS) หรือ whisper (HTTP)", choices=VOICE_STT_PROVIDERS),
+    SettingSpec("VOICE_STT_LANGUAGE", "voice_stt_language", "text", "เสียง", "ภาษาของการถอดเสียง (th)"),
+    SettingSpec("VOICE_STT_URL", "voice_stt_url", "text", "เสียง", "endpoint /v1/audio/transcriptions สำหรับ provider whisper"),
+    SettingSpec("VOICE_STT_API_KEY", "voice_stt_api_key", "secret", "เสียง", "API key ของ endpoint whisper", secret=True),
+    SettingSpec("VOICE_STT_MODEL", "voice_stt_model", "text", "เสียง", "ชื่อโมเดลที่ส่งให้ endpoint whisper"),
+    SettingSpec("VOICE_AWS_REGION", "voice_aws_region", "text", "เสียง", "region ของ Amazon Transcribe"),
+    SettingSpec("VOICE_TRANSCRIBE_BUCKET", "voice_transcribe_bucket", "text", "เสียง", "S3 bucket ชั่วคราวสำหรับ Amazon Transcribe"),
+    SettingSpec("VOICE_TTS_PROVIDER", "voice_tts_provider", "choice", "เสียง", "ผู้ให้บริการเสียงพูดจากเซิร์ฟเวอร์", choices=VOICE_TTS_PROVIDERS),
+    SettingSpec("VOICE_TTS_VOICE", "voice_tts_voice", "text", "เสียง", "override ชื่อเสียง edge-tts (ว่าง = ตาม gender)"),
+    SettingSpec("VOICE_TTS_RATE", "voice_tts_rate", "text", "เสียง", "ความเร็วเสียงพูด เช่น +0% หรือ -10%"),
+    SettingSpec("VOICE_WEB_ENGINE", "voice_web_engine", "choice", "เสียง", "เสียงพูดในเว็บ: browser (เครื่องผู้ใช้) หรือ server (/api/voice/tts)", choices=VOICE_ENGINES),
+    SettingSpec("VOICE_WHATSAPP_REPLY", "voice_whatsapp_reply", "choice", "เสียง", "ตอบข้อความเสียงใน WhatsApp เป็น text, voice หรือ both", choices=VOICE_WHATSAPP_REPLIES),
     SettingSpec("WEB_SEARCH_PROVIDER", "web_search_provider", "choice", "เว็บ", "duckduckgo หรือ brave", choices=("duckduckgo", "brave")),
     SettingSpec("BRAVE_SEARCH_API_KEY", "brave_search_api_key", "secret", "เว็บ", "Brave Search API key", secret=True),
     SettingSpec("WEB_SEARCH_URL", "web_search_url", "text", "เว็บ", "DuckDuckGo HTML endpoint"),

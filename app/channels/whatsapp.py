@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional, Set
 import httpx
 
 from app.channels.base import ChannelAdapter, InboundMessage, OutboundMessage
+from app.channels.voice_notes import WHATSAPP_AUDIO_MIME, voice_metadata
 from app.config import get_settings
 
 _WHATSAPP_TEXT_LIMIT = 4096
@@ -110,6 +111,20 @@ class WhatsAppAdapter(ChannelAdapter):
             return str(reply.get("title") or reply.get("id") or "").strip()
         return ""
 
+    @staticmethod
+    def _extract_voice(msg: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """Media descriptor for an inbound audio message, if any."""
+        if msg.get("type") != "audio":
+            return None
+        audio = msg.get("audio") or {}
+        media_id = str(audio.get("id") or "").strip()
+        if not media_id:
+            return None
+        return voice_metadata(
+            media_id=media_id,
+            mime_type=str(audio.get("mime_type") or "audio/ogg"),
+        )
+
     def parse_webhook(self, payload: Dict[str, Any]) -> List[InboundMessage]:
         """Extract normalized InboundMessages from a Meta WhatsApp webhook payload."""
         inbound: List[InboundMessage] = []
@@ -129,8 +144,12 @@ class WhatsAppAdapter(ChannelAdapter):
                     if self.allowed_senders and sender_id not in self.allowed_senders:
                         continue
                     text = self._extract_text(msg)
-                    if not text:
+                    voice = self._extract_voice(msg)
+                    if not text and not voice:
                         continue
+                    extra: Dict[str, Any] = {}
+                    if voice:
+                        extra["voice_note"] = voice
                     inbound.append(
                         InboundMessage(
                             channel=self.channel_name,
@@ -143,10 +162,29 @@ class WhatsAppAdapter(ChannelAdapter):
                                 "phone_number_id": metadata.get("phone_number_id"),
                                 "timestamp": msg.get("timestamp"),
                                 "type": msg.get("type"),
+                                **extra,
                             },
                         )
                     )
         return inbound
+
+    async def fetch_voice_note(self, media_id: str) -> Optional[bytes]:
+        """Download an audio message: media URL lookup, then the media itself."""
+        if not self.access_token:
+            return None
+        headers = {"Authorization": f"Bearer {self.access_token}"}
+        async with httpx.AsyncClient(timeout=30.0, transport=self._http_transport) as client:
+            lookup = await client.get(
+                f"https://graph.facebook.com/{self.api_version}/{media_id}",
+                headers=headers,
+            )
+            lookup.raise_for_status()
+            url = str((lookup.json() or {}).get("url") or "")
+            if not url:
+                return None
+            download = await client.get(url, headers=headers)
+            download.raise_for_status()
+            return download.content
 
     async def send_message(self, message: OutboundMessage) -> Dict[str, Any]:
         """Send a text message via Meta WhatsApp Cloud API."""
@@ -182,3 +220,43 @@ class WhatsAppAdapter(ChannelAdapter):
                 responses.append(resp.json())
 
         return {"sent": len(responses), "responses": responses}
+
+    async def send_voice_note(
+        self,
+        chat_id: str,
+        audio: bytes,
+        reply_to_message_id: Optional[str] = None,
+        mime_type: str = WHATSAPP_AUDIO_MIME,
+    ) -> Dict[str, Any]:
+        """Upload the audio, then send it as an audio message."""
+        if not self.access_token or not self.phone_number_id:
+            return {
+                "error": "WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID must be configured.",
+                "success": False,
+            }
+        headers = {"Authorization": f"Bearer {self.access_token}"}
+        base = f"https://graph.facebook.com/{self.api_version}/{self.phone_number_id}"
+        filename = "reply.ogg" if "ogg" in mime_type else "reply.mp3"
+        async with httpx.AsyncClient(timeout=60.0, transport=self._http_transport) as client:
+            upload = await client.post(
+                f"{base}/media",
+                headers=headers,
+                data={"messaging_product": "whatsapp", "type": mime_type},
+                files={"file": (filename, audio, mime_type)},
+            )
+            upload.raise_for_status()
+            media_id = str((upload.json() or {}).get("id") or "")
+            if not media_id:
+                return {"error": "media upload returned no id", "success": False}
+            body: Dict[str, Any] = {
+                "messaging_product": "whatsapp",
+                "recipient_type": "individual",
+                "to": chat_id,
+                "type": "audio",
+                "audio": {"id": media_id},
+            }
+            if reply_to_message_id:
+                body["context"] = {"message_id": reply_to_message_id}
+            resp = await client.post(f"{base}/messages", headers=headers, json=body)
+            resp.raise_for_status()
+            return {"sent": 1, "message_id": media_id, "responses": [resp.json()]}

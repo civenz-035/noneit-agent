@@ -2,3 +2,6 @@ fastapi
 uvicorn[standard]
 httpx
 pyyaml
+python-multipart
+boto3
+edge-tts

@@ -81,6 +81,19 @@ class AppSettings:
     # Web voice chat (mic button + spoken replies)
     voice_enabled: bool = True
     voice_gender: str = "female"  # female | male
+    # Server-side speech (Phase 3): STT for channel voice notes, TTS for playback
+    voice_stt_provider: str = "transcribe"  # transcribe | whisper
+    voice_stt_language: str = "th"
+    voice_stt_url: str = ""  # OpenAI-compatible /v1/audio/transcriptions (whisper)
+    voice_stt_api_key: Optional[str] = None
+    voice_stt_model: str = "whisper-1"
+    voice_tts_provider: str = "edge"
+    voice_tts_voice: str = ""  # empty = pick from voice_gender
+    voice_tts_rate: str = "+0%"
+    voice_aws_region: str = "us-east-1"
+    voice_transcribe_bucket: str = ""
+    voice_whatsapp_reply: str = "text"  # text | voice | both
+    voice_web_engine: str = "browser"  # browser | server
     scheduler_utc_offset_hours: int = 7
     scheduler_poll_sec: int = 30
 
@@ -103,6 +116,31 @@ class AppSettings:
             thinking_mode=os.getenv("THINKING_MODE", "off").strip().lower(),
             voice_enabled=_as_bool(os.getenv("VOICE_ENABLED", "true"), True),
             voice_gender=(os.getenv("VOICE_GENDER", "female").strip().lower() or "female"),
+            voice_stt_provider=(
+                os.getenv("VOICE_STT_PROVIDER", "transcribe").strip().lower() or "transcribe"
+            ),
+            voice_stt_language=(os.getenv("VOICE_STT_LANGUAGE", "th").strip().lower() or "th"),
+            voice_stt_url=os.getenv("VOICE_STT_URL", "").strip(),
+            voice_stt_api_key=os.getenv("VOICE_STT_API_KEY") or None,
+            voice_stt_model=(os.getenv("VOICE_STT_MODEL", "whisper-1").strip() or "whisper-1"),
+            voice_tts_provider=(
+                os.getenv("VOICE_TTS_PROVIDER", "edge").strip().lower() or "edge"
+            ),
+            voice_tts_voice=os.getenv("VOICE_TTS_VOICE", "").strip(),
+            voice_tts_rate=(os.getenv("VOICE_TTS_RATE", "+0%").strip() or "+0%"),
+            voice_aws_region=(
+                os.getenv("VOICE_AWS_REGION")
+                or os.getenv("AWS_DEFAULT_REGION")
+                or os.getenv("AWS_REGION")
+                or "us-east-1"
+            ).strip(),
+            voice_transcribe_bucket=os.getenv("VOICE_TRANSCRIBE_BUCKET", "").strip(),
+            voice_whatsapp_reply=(
+                os.getenv("VOICE_WHATSAPP_REPLY", "text").strip().lower() or "text"
+            ),
+            voice_web_engine=(
+                os.getenv("VOICE_WEB_ENGINE", "browser").strip().lower() or "browser"
+            ),
             workspace_root=_env_path("WORKSPACE_ROOT", "."),
             skills_dir=_env_path("SKILLS_DIR", "skills"),
             commands_dir=_env_path("COMMANDS_DIR", "data/commands"),
@@ -182,6 +220,16 @@ def validate_settings(settings: Optional[AppSettings] = None) -> AppSettings:
         raise ValueError(
             f"Invalid VOICE_GENDER '{cfg.voice_gender}': must be one of female, male"
         )
+    for name, value, allowed in (
+        ("VOICE_STT_PROVIDER", cfg.voice_stt_provider, {"transcribe", "whisper"}),
+        ("VOICE_TTS_PROVIDER", cfg.voice_tts_provider, {"edge"}),
+        ("VOICE_WHATSAPP_REPLY", cfg.voice_whatsapp_reply, {"text", "voice", "both"}),
+        ("VOICE_WEB_ENGINE", cfg.voice_web_engine, {"browser", "server"}),
+    ):
+        if value not in allowed:
+            raise ValueError(
+                f"Invalid {name} '{value}': must be one of {', '.join(sorted(allowed))}"
+            )
     if not (
         cfg.model_base_url.startswith("http://")
         or cfg.model_base_url.startswith("https://")

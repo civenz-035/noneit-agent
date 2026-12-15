@@ -13,6 +13,7 @@ from app.api.routes import (
     health,
     scheduler,
     settings as settings_routes,
+    voice,
     workspace,
     whatsapp,
 )
@@ -57,6 +58,7 @@ app.include_router(workspace.router, prefix="/api")
 app.include_router(channels.router, prefix="/api")
 app.include_router(commands.router, prefix="/api")
 app.include_router(settings_routes.router, prefix="/api")
+app.include_router(voice.router, prefix="/api")
 app.include_router(scheduler.router, prefix="/api")
 app.include_router(whatsapp.router)
 

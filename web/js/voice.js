@@ -7,6 +7,7 @@
  */
 
 const SETTINGS_URL = "/api/settings/voice";
+const TTS_URL = "/api/voice/tts";
 // Older builds hid the mic for good after a permission denial; clear that flag
 // so anyone who already hit it gets the button back on the next load.
 const LEGACY_MIC_HIDDEN_KEY = "par_voice_mic_hidden";
@@ -129,6 +130,9 @@ class VoiceController extends EventTarget {
     this.gender = "female";
     this.supportedStt = Boolean(sttClass());
     this.supportedTts = "speechSynthesis" in window;
+    this.engine = "browser";
+    this.ttsAudio = null;
+    this.ttsAbort = null;
     this.runId = null;
     this.streaming = false;
     this.sawTokens = false;
@@ -179,6 +183,7 @@ class VoiceController extends EventTarget {
         const data = await response.json();
         this.enabled = data.enabled !== false;
         this.gender = data.gender === "male" ? "male" : "female";
+        this.engine = data.engine === "server" ? "server" : "browser";
       }
     } catch (error) {
       // Keep the defaults; voice simply stays on.
@@ -280,8 +285,13 @@ class VoiceController extends EventTarget {
     return pool[0];
   }
 
+  /** Server TTS needs no browser voice; browser TTS needs speechSynthesis. */
+  canSpeak() {
+    return this.engine === "server" || this.supportedTts;
+  }
+
   enqueue(text) {
-    if (!this.enabled || !this.supportedTts || this.mutedRun) return;
+    if (!this.enabled || !this.canSpeak() || this.mutedRun) return;
     const clean = stripMarkdown(text);
     if (!clean) return;
     this.queue.push(clean);
@@ -289,8 +299,32 @@ class VoiceController extends EventTarget {
   }
 
   speakNext() {
-    if (this.speaking || !this.queue.length || !this.supportedTts) return;
+    if (this.speaking || !this.queue.length || !this.canSpeak()) return;
     const text = this.queue.shift();
+    this.speaking = true;
+    this.setState(VoiceState.SPEAKING);
+    this.dispatchEvent(new CustomEvent("speech_started", { detail: { text } }));
+    if (this.engine === "server") {
+      this.speakServer(text).catch(() => {
+        // Barge-in (mutedRun) or a real failure: never speak over a new run.
+        if (this.mutedRun) {
+          this.finishSpeech(text);
+          return;
+        }
+        this.notify("เสียงจากเซิร์ฟเวอร์ใช้ไม่ได้ — ใช้เสียงเบราว์เซอร์แทน");
+        if (this.supportedTts) this.speakBrowser(text);
+        else this.finishSpeech(text);
+      });
+      return;
+    }
+    this.speakBrowser(text);
+  }
+
+  speakBrowser(text) {
+    if (!this.supportedTts) {
+      this.finishSpeech(text);
+      return;
+    }
     if (!this.voice) this.voice = this.pickVoice();
 
     const utterance = new SpeechSynthesisUtterance(text);
@@ -302,34 +336,72 @@ class VoiceController extends EventTarget {
     }
     utterance.rate = 1;
     utterance.pitch = this.gender === "male" ? 0.9 : 1.1;
-
-    const done = () => {
-      if (!this.speaking) return;
-      this.speaking = false;
-      this.dispatchEvent(new CustomEvent("speech_ended", { detail: { text } }));
-      if (this.queue.length) {
-        this.speakNext();
-      } else if (this.state !== VoiceState.LISTENING) {
-        this.setState(this.streaming ? VoiceState.THINKING : VoiceState.IDLE);
-      }
-    };
-
-    this.speaking = true;
-    this.setState(VoiceState.SPEAKING);
-    this.dispatchEvent(new CustomEvent("speech_started", { detail: { text } }));
-    utterance.onend = done;
-    utterance.onerror = done;
+    utterance.onend = () => this.finishSpeech(text);
+    utterance.onerror = () => this.finishSpeech(text);
     try {
       window.speechSynthesis.speak(utterance);
     } catch (error) {
-      this.speaking = false;
+      this.finishSpeech(text);
+    }
+  }
+
+  /** Ask the server for spoken audio and play it (VOICE_WEB_ENGINE=server). */
+  async speakServer(text) {
+    this.ttsAbort = new AbortController();
+    const response = await fetch(TTS_URL, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { ...authHeaders(), "Content-Type": "application/json" },
+      body: JSON.stringify({ text, gender: this.gender }),
+      signal: this.ttsAbort.signal,
+    });
+    if (!response.ok) throw new Error(`tts ${response.status}`);
+    const blob = await response.blob();
+    const audio = new Audio(URL.createObjectURL(blob));
+    this.ttsAudio = audio;
+    audio.onended = () => this.finishSpeech(text);
+    audio.onerror = () => this.finishSpeech(text);
+    await audio.play();
+  }
+
+  finishSpeech(text) {
+    if (!this.speaking) return;
+    this.speaking = false;
+    this.releaseAudio();
+    this.dispatchEvent(new CustomEvent("speech_ended", { detail: { text } }));
+    if (this.queue.length) {
+      this.speakNext();
+    } else if (this.state !== VoiceState.LISTENING) {
       this.setState(this.streaming ? VoiceState.THINKING : VoiceState.IDLE);
+    }
+  }
+
+  releaseAudio() {
+    this.ttsAbort = null;
+    if (!this.ttsAudio) return;
+    const audio = this.ttsAudio;
+    this.ttsAudio = null;
+    try {
+      audio.pause();
+    } catch (error) {
+      // Nothing was playing.
+    }
+    if (audio.src && audio.src.startsWith("blob:")) {
+      URL.revokeObjectURL(audio.src);
     }
   }
 
   stopSpeech() {
     this.queue = [];
     this.speaking = false;
+    if (this.ttsAbort) {
+      try {
+        this.ttsAbort.abort();
+      } catch (error) {
+        // The request already finished.
+      }
+    }
+    this.releaseAudio();
     if (this.supportedTts) {
       try {
         window.speechSynthesis.cancel();

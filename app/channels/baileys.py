@@ -6,12 +6,14 @@ to the Personal-Agent's ChannelGateway system.
 The Node.js gateway sends messages to this adapter via REST API.
 """
 
+import base64
 import logging
 from typing import Any, Dict, List, Optional
 
 import httpx
 
 from app.channels.base import ChannelAdapter, InboundMessage, OutboundMessage
+from app.channels.voice_notes import WHATSAPP_AUDIO_MIME, voice_metadata
 from app.config import get_settings
 
 logger = logging.getLogger(__name__)
@@ -74,14 +76,28 @@ class BaileysAdapter(ChannelAdapter):
         """Parse a single message from Baileys format."""
         sender_id = str(data.get("from", "")).strip()
         text = str(data.get("text", "")).strip()
+        audio_base64 = data.get("audioBase64")
 
-        if not sender_id or not text:
+        if not sender_id or (not text and not audio_base64):
             return None
 
         # Check allowed senders
         if self.allowed_senders and sender_id not in self.allowed_senders:
             logger.info(f"Ignoring message from unauthorized sender: {sender_id}")
             return None
+
+        metadata: Dict[str, Any] = {
+            "timestamp": data.get("timestamp"),
+            "type": data.get("type", "text"),
+            "quoted_message_id": data.get("quotedMessageId"),
+            "to": data.get("to"),
+        }
+        if audio_base64:
+            metadata["voice_note"] = voice_metadata(
+                mime_type=str(data.get("audioMimeType") or "audio/ogg"),
+                audio_base64=str(audio_base64),
+            )
+            text = ""
 
         return InboundMessage(
             channel=self.channel_name,
@@ -90,12 +106,7 @@ class BaileysAdapter(ChannelAdapter):
             text=text,
             message_id=str(data.get("id", "")),
             sender_name=data.get("senderName"),
-            metadata={
-                "timestamp": data.get("timestamp"),
-                "type": data.get("type", "text"),
-                "quoted_message_id": data.get("quotedMessageId"),
-                "to": data.get("to"),
-            },
+            metadata=metadata,
         )
 
     async def send_message(self, message: OutboundMessage) -> Dict[str, Any]:
@@ -135,6 +146,45 @@ class BaileysAdapter(ChannelAdapter):
             return {"error": detail, "success": False}
         except Exception as e:
             logger.error(f"Error sending to Baileys gateway: {e}")
+            return {"error": str(e), "success": False}
+
+    async def send_voice_note(
+        self,
+        chat_id: str,
+        audio: bytes,
+        reply_to_message_id: Optional[str] = None,
+        mime_type: str = WHATSAPP_AUDIO_MIME,
+    ) -> Dict[str, Any]:
+        """Send a voice note through the gateway's ``/send-audio`` endpoint."""
+        url = f"{self.gateway_url}/send-audio"
+        headers = {"Content-Type": "application/json"}
+        if self.gateway_token:
+            headers["Authorization"] = f"Bearer {self.gateway_token}"
+        payload = {
+            "to": chat_id,
+            "audioBase64": base64.b64encode(audio).decode("ascii"),
+            "mimetype": mime_type,
+            "ptt": True,
+            "quotedMessageId": reply_to_message_id,
+        }
+        try:
+            async with httpx.AsyncClient(timeout=60.0) as client:
+                response = await client.post(url, json=payload, headers=headers)
+                response.raise_for_status()
+                logger.info(f"Sent WhatsApp voice note to {chat_id}")
+                return response.json()
+        except httpx.HTTPStatusError as e:
+            detail = str(e)
+            try:
+                err_body = e.response.json()
+                if isinstance(err_body, dict) and err_body.get("error"):
+                    detail = str(err_body["error"])
+            except Exception:
+                pass
+            logger.error(f"HTTP error sending voice note to Baileys gateway: {detail}")
+            return {"error": detail, "success": False}
+        except Exception as e:
+            logger.error(f"Error sending voice note to Baileys gateway: {e}")
             return {"error": str(e), "success": False}
 
     def is_configured(self) -> bool:

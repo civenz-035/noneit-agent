@@ -22,6 +22,11 @@ def test_persona_application_is_idempotent():
     assert apply_voice_persona(once) == once
 
 
+def test_contract_asks_for_a_polite_thai_closing():
+    assert "ครับ" in VOICE_PERSONA_PROMPT
+    assert "ค่ะ" in VOICE_PERSONA_PROMPT
+
+
 def test_persona_becomes_the_prompt_when_base_is_empty():
     assert apply_voice_persona("   ") == VOICE_PERSONA_PROMPT
 
