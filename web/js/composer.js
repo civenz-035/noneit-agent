@@ -442,7 +442,42 @@
       prompt.addEventListener("blur", () => {
         window.setTimeout(closeSlash, 120);
       });
+      bindPromptState(prompt);
     }
+  }
+
+  function syncPromptState() {
+    const form = $("#composer");
+    const prompt = $("#prompt");
+    if (!form || !prompt) return;
+    const hasText = prompt.value.trim().length > 0;
+    form.classList.toggle("has-text", hasText);
+    form.classList.toggle("is-busy", Boolean(prompt.disabled));
+  }
+
+  function bindPromptState(prompt) {
+    const descriptor = Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      "value"
+    );
+    if (descriptor && descriptor.set && !prompt.dataset.composerStateBound) {
+      prompt.dataset.composerStateBound = "1";
+      Object.defineProperty(prompt, "value", {
+        configurable: true,
+        enumerable: true,
+        get() {
+          return descriptor.get.call(this);
+        },
+        set(next) {
+          descriptor.set.call(this, next);
+          syncPromptState();
+        },
+      });
+    }
+    prompt.addEventListener("input", syncPromptState);
+    const observer = new MutationObserver(syncPromptState);
+    observer.observe(prompt, { attributes: true, attributeFilter: ["disabled"] });
+    syncPromptState();
   }
 
   window.PARComposer = {
@@ -467,5 +502,6 @@
       state.attachments = [];
       renderAttachments();
     },
+    syncPromptState,
   };
 })();

@@ -3,6 +3,7 @@ import {
   $,
   api,
   el,
+  formatTime,
   openApprovals,
   pretty,
   preview,
@@ -10,6 +11,21 @@ import {
   scrollChat,
   state,
 } from "./core.js";
+
+const BRAND_MARK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 7.5v9L12 21l7.5-4.5v-9L12 3Z"/><path d="m8.5 12 2.4 2.4 4.6-4.8"/></svg>`;
+
+const SUGGESTION_ICONS = {
+  clock: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>`,
+  calc: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M8.5 8h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 15.5h.01M12 15.5h.01M15.5 15.5h.01"/></svg>`,
+  folder: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h4l2 2h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-9Z"/></svg>`,
+  note: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h9l3.5 3.5v13.5H6V3.5Z"/><path d="M9 10h6M9 13.5h6M9 17h4"/></svg>`,
+};
+
+function brandNode(className) {
+  const node = el("div", className);
+  node.innerHTML = BRAND_MARK;
+  return node;
+}
 
 export function removeWelcome() {
   const welcome = document.querySelector(".welcome");
@@ -20,17 +36,37 @@ export function addUserMessage(text) {
   removeWelcome();
   const root = el("div", "msg user");
   root.appendChild(el("div", "text", text));
+  const time = formatTime(new Date().toISOString());
+  if (time) root.appendChild(el("div", "msg-meta", time));
   $("#chat").appendChild(root);
   scrollChat(true);
 }
 
+function logStatus(kind, isError) {
+  if (isError) return "error";
+  if (kind === "wait") return "waiting";
+  if (kind === "result") return "done";
+  if (kind === "note") return "note";
+  return "running";
+}
+
 export function addLogEntry(bubble, kind, label, payload, isError = false) {
   const line = el("div", `log-line ${kind}${isError ? " error" : ""}`);
+  line.dataset.status = logStatus(kind, isError);
+  line.dataset.kind = kind || "note";
+  const dot = el("span", "log-dot");
+  dot.setAttribute("aria-hidden", "true");
+  line.appendChild(dot);
   line.appendChild(el("span", "log-name", label));
   if (payload !== undefined && payload !== null && payload !== "") {
     const details = document.createElement("details");
+    details.className = "log-details";
     const summary = document.createElement("summary");
     summary.textContent = preview(payload);
+    summary.setAttribute("aria-expanded", "false");
+    details.addEventListener("toggle", () => {
+      summary.setAttribute("aria-expanded", String(details.open));
+    });
     details.appendChild(summary);
     details.appendChild(el("pre", null, pretty(payload)));
     line.appendChild(details);
@@ -43,7 +79,7 @@ export function addLogEntry(bubble, kind, label, payload, isError = false) {
 export function createAgentBubble() {
   removeWelcome();
   const root = el("div", "msg agent");
-  root.appendChild(el("div", "avatar", "💘"));
+  root.appendChild(brandNode("avatar"));
 
   const body = el("div", "body");
 
@@ -148,6 +184,10 @@ export function createAgentBubble() {
     meta,
     setText(value) {
       cancelTyping();
+      root.classList.toggle(
+        "has-error",
+        typeof value === "string" && value.trimStart().startsWith("❌")
+      );
       finalizeText(value);
     },
     // Used by final_answer: let any queued characters finish first.
@@ -246,7 +286,7 @@ export function renderHistory(messages) {
       chat.appendChild(root);
     } else {
       const root = el("div", "msg agent");
-      root.appendChild(el("div", "avatar", "💘"));
+      root.appendChild(brandNode("avatar"));
       const body = el("div", "body");
       const text = el("div", "text");
       text.innerHTML = renderMarkdown(msg.content);
@@ -260,7 +300,7 @@ export function renderHistory(messages) {
 
 export function buildWelcome() {
   const welcome = el("div", "welcome");
-  welcome.appendChild(el("div", "welcome-mark", "💘"));
+  welcome.appendChild(brandNode("welcome-mark"));
   welcome.appendChild(el("h2", null, "วันนี้ให้ช่วยอะไรดีครับ"));
   welcome.appendChild(
     el("p", null, "พิมพ์คำสั่ง แล้ว agent จะคิด ใช้เครื่องมือ และตอบกลับให้")
@@ -268,14 +308,32 @@ export function buildWelcome() {
 
   const suggestions = el("div", "suggestions");
   const prompts = [
-    "ตอนนี้กี่โมงแล้ว",
-    "ช่วยคำนวณ 347 คูณ 29 ให้หน่อย",
-    "ช่วยดูว่ามีไฟล์อะไรในโฟลเดอร์นี้บ้าง",
+    { prompt: "ตอนนี้กี่โมงแล้ว", label: "ตอนนี้กี่โมงแล้ว", icon: "clock" },
+    {
+      prompt: "ช่วยคำนวณ 347 คูณ 29 ให้หน่อย",
+      label: "คำนวณ 347 × 29",
+      icon: "calc",
+    },
+    {
+      prompt: "ช่วยดูว่ามีไฟล์อะไรในโฟลเดอร์นี้บ้าง",
+      label: "ดูไฟล์ในโฟลเดอร์",
+      icon: "folder",
+    },
+    {
+      prompt: "ช่วยสรุปว่าโปรเจกต์นี้มีอะไรบ้าง",
+      label: "สรุปภาพรวมโปรเจกต์",
+      icon: "note",
+    },
   ];
-  for (const prompt of prompts) {
-    const button = el("button", null, prompt);
+  for (const item of prompts) {
+    const button = el("button");
     button.type = "button";
-    button.dataset.prompt = prompt;
+    button.dataset.prompt = item.prompt;
+    const icon = el("span", "suggestion-icon");
+    icon.setAttribute("aria-hidden", "true");
+    icon.innerHTML = SUGGESTION_ICONS[item.icon] || "";
+    const label = el("span", "suggestion-text", item.label);
+    button.append(icon, label);
     suggestions.appendChild(button);
   }
   welcome.appendChild(suggestions);
@@ -409,6 +467,7 @@ export function handleAgentEvent(bubble, eventName, payload) {
       bubble.finish();
       break;
     case "error":
+      bubble.root.classList.add("has-error");
       bubble.setText(`❌ เกิดข้อผิดพลาด: ${data.detail || "unknown error"}`);
       voice.abort();
       bubble.finish();

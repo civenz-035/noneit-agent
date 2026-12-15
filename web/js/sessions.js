@@ -13,42 +13,126 @@ import {
   state,
 } from "./core.js";
 
-export async function loadSessions() {
-  const response = await api("/api/agent/sessions");
-  const data = await response.json();
+const GROUP_DEFS = [
+  { key: "today", label: "วันนี้" },
+  { key: "yesterday", label: "เมื่อวาน" },
+  { key: "week", label: "7 วันก่อน" },
+  { key: "old", label: "เก่า" },
+];
+
+let cachedSessions = [];
+let searchBound = false;
+
+function startOfDay(date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function groupKey(value) {
+  if (!value) return "old";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "old";
+  const days = Math.round(
+    (startOfDay(new Date()) - startOfDay(date)) / 86400000
+  );
+  if (days <= 0) return "today";
+  if (days === 1) return "yesterday";
+  if (days <= 7) return "week";
+  return "old";
+}
+
+function sessionTimestamp(session) {
+  return session.updated_at || session.created_at || null;
+}
+
+function sessionMeta(session) {
+  return `${session.message_count || 0} ข้อความ · ${formatTime(
+    sessionTimestamp(session)
+  )}`;
+}
+
+function matchesQuery(session, query) {
+  if (!query) return true;
+  const haystack = [
+    session.title,
+    session.preview,
+    session.session_id,
+    shortId(session.session_id, 18),
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+  return haystack.includes(query);
+}
+
+function buildSessionItem(session) {
+  const item = el("li", "session-item");
+  if (session.session_id === state.sessionId) item.classList.add("active");
+
+  const open = el("button", "session-open");
+  open.type = "button";
+  open.appendChild(el("span", "sid", shortId(session.session_id, 18)));
+  open.appendChild(el("span", "meta", sessionMeta(session)));
+  open.addEventListener("click", () => openSession(session.session_id));
+
+  const remove = el("button", "delete-btn", "×");
+  remove.type = "button";
+  remove.title = "ลบเซสชัน";
+  remove.setAttribute(
+    "aria-label",
+    `ลบเซสชัน ${shortId(session.session_id, 18)}`
+  );
+  remove.addEventListener("click", () => deleteSession(session.session_id));
+
+  item.append(open, remove);
+  return item;
+}
+
+function renderSessions() {
   const list = $("#session-list");
+  if (!list) return;
+  const query = ($("#session-search")?.value || "").trim().toLowerCase();
   list.replaceChildren();
 
-  const sessions = data.sessions || [];
-  if (sessions.length === 0) {
+  if (cachedSessions.length === 0) {
     list.appendChild(el("li", "empty", "ยังไม่มีเซสชัน"));
     return;
   }
 
-  for (const session of sessions) {
-    const item = el("li", "session-item");
-    if (session.session_id === state.sessionId) item.classList.add("active");
-
-    const open = el("button", "session-open");
-    open.type = "button";
-    open.appendChild(el("span", "sid", shortId(session.session_id, 18)));
-    open.appendChild(
-      el(
-        "span",
-        "meta",
-        `${session.message_count || 0} ข้อความ · ${formatTime(session.updated_at)}`
-      )
-    );
-    open.addEventListener("click", () => openSession(session.session_id));
-
-    const remove = el("button", "delete-btn", "×");
-    remove.type = "button";
-    remove.title = "ลบเซสชัน";
-    remove.addEventListener("click", () => deleteSession(session.session_id));
-
-    item.append(open, remove);
-    list.appendChild(item);
+  const visible = cachedSessions.filter((session) =>
+    matchesQuery(session, query)
+  );
+  if (visible.length === 0) {
+    list.appendChild(el("li", "empty", "ไม่พบเซสชันที่ค้นหา"));
+    return;
   }
+
+  const grouped = new Map(GROUP_DEFS.map((group) => [group.key, []]));
+  for (const session of visible) {
+    grouped.get(groupKey(sessionTimestamp(session))).push(session);
+  }
+
+  for (const group of GROUP_DEFS) {
+    const items = grouped.get(group.key);
+    if (!items || items.length === 0) continue;
+    list.appendChild(el("li", "session-group-label", group.label));
+    for (const session of items) list.appendChild(buildSessionItem(session));
+  }
+}
+
+function bindSearch() {
+  const input = $("#session-search");
+  if (!input || searchBound) return;
+  searchBound = true;
+  input.addEventListener("input", renderSessions);
+  input.addEventListener("search", renderSessions);
+}
+
+export async function loadSessions() {
+  const response = await api("/api/agent/sessions");
+  const data = await response.json();
+  cachedSessions = Array.isArray(data.sessions) ? data.sessions : [];
+  bindSearch();
+  renderSessions();
 }
 
 export async function openSession(sessionId, silent = false) {
@@ -104,6 +188,11 @@ export function newSession() {
   $("#chat").replaceChildren(actions.buildWelcome());
   $("#prompt").value = "";
   $("#prompt").focus();
+  const search = $("#session-search");
+  if (search && search.value) {
+    search.value = "";
+    renderSessions();
+  }
   document
     .querySelectorAll(".session-item.active")
     .forEach((node) => node.classList.remove("active"));
