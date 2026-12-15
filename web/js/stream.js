@@ -324,7 +324,6 @@ export function handleAgentEvent(bubble, eventName, payload) {
       break;
     case "token":
       bubble.appendToken(data.text);
-      voice.feedToken(data.text);
       break;
     case "tool_call":
       bubble.commitStream();
