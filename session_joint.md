@@ -4,8 +4,8 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-15 18:20 · commit `dac41df` (master)
-> **ไฟล์ค้างแก้:** 0 · **commit ล่าสุด:** feat(voice): dedicated Voice Settings modal with speed & pitch controls
+> **อัปเดตล่าสุด:** 2026-12-15 19:29 · commit `16116fa` (master)
+> **ไฟล์ค้างแก้:** 0 · **commit ล่าสุด:** docs: update handoff (255 passed, Voice Settings modal)
 > **tests:** 255 passed
 <!-- HANDOFF:FACTS:END -->
 
@@ -43,9 +43,9 @@ python -m pytest -q                    # baseline ต้องเขียว
 - **Thinking mode:** `THINKING_MODE` (off/low/medium/high) ใน `app/config.py` ส่งเป็น `reasoning_effort` ที่ `app/providers/bedrock_mantle.py`; `/thinking <level>` ตั้งราย session (เก็บใน session store) และ web + channel ใช้ค่าเดียวกัน
 - **ตั้งค่าจากแชท:** `app/settings_store.py` + `app/commands/settings.py` — `/settings` ดูค่าทุกตัวพร้อม source, `/set KEY value` / `/set KEY reset` เขียน override ลง `data/settings.json` (0600, git-ignored) ทับ env ตอน `get_settings()`; secret แสดงแบบ mask และ key ที่ต้อง restart ถูกปฏิเสธ
 - **Slash menu ในกล่องพิมพ์:** `web/js/composer.js` — พิมพ์ `/` แล้วกรอง/เลือกด้วยลูกศร + Enter/Tab, Esc ปิด (คำสั่งชุดเดียวกับ channel)
-- **Voice chat ในเว็บ (Phase 1+2):** `web/js/voice.js` — ปุ่ม 🎤, STT `th-TH`, TTS แบ่งประโยคตาม `VOICE_GENDER`, barge-in, สถานะ listening/thinking/speaking พร้อม pulse/spinner/wave; error (`no-speech`, `not-allowed`, `audio-capture`, `network`) แสดง label สั้น + status แล้ว reset เป็น idle ใน 5 วิ และไม่ซ่อนปุ่มอีก; โหมดเสียงส่ง `voice_mode` → `app/core/voice_persona.py` เติม spoken-delivery layer (สั้น ไม่มี markdown/URL) โดยไม่แตะ `app/core/agent.py`; `/voice` (`app/commands/voice.py`), `GET/POST /api/settings/voice` (`app/api/routes/settings.py`); Phase 3: contract เพิ่มกฎปิดท้ายสุภาพ ครับ/ค่ะ ตาม `VOICE_GENDER`
-- **Server voice (Phase 3):** `app/voice/` (`stt.py` transcribe/whisper, `tts.py` edge-tts retry 3 ครั้ง, `audio.py` ffmpeg, `text_for_speech.py`, `limits.py`, `mime.py`), routes `POST /api/voice/stt` + `POST /api/voice/tts`; WhatsApp voice note เข้าทั้ง Cloud API และ Baileys (`audioBase64`, mime normalize ตัด `; codecs=opus`); `VOICE_WHATSAPP_REPLY=text|voice|both` — adapter/เน็ตพังแล้ว fallback เป็น text เสมอ, ไม่มี ffmpeg ก็ส่ง MP3 พร้อม mime จริง; `VOICE_WEB_ENGINE=server` ให้เว็บเรียก `/api/voice/tts`; tests `tests/test_voice_server.py` (33 เทสต์)
-- **Deploy:** `dice-lab` (LightSail) รันด้วย systemd, deploy คำสั่งเดียว (Windows: `253 passed`)
+- **Voice chat ในเว็บ (Phase 1–3+):** `web/js/voice.js` — ปุ่ม 🎤 + `Live` (คุยต่อเนื่อง) ย้ายไปด้านขวาข้างปุ่มส่ง, Wake Word (`cupid` / `คิวปิด`), พูดเฉพาะ `final_answer` (`web/js/stream.js`), หน้า **ตั้งค่าเสียง (Voice)** แยกเป็น modal (`web/index.html`, `web/js/settings.js`) ปรับความเร็ว/โทนเสียงทุ้ม-แหลม + ทดสอบเสียง; sync `/voice` อัตโนมัติ; `app/core/voice_persona.py` เติม spoken-delivery layer
+- **Server voice (Phase 3):** `app/voice/` (`stt.py` transcribe/whisper, `tts.py` edge-tts + gTTS fallback, `audio.py` ffmpeg convert & speed/pitch), `POST /api/voice/stt` + `POST /api/voice/tts`; WhatsApp voice note เข้า-ออก Cloud API & Baileys (`VOICE_WHATSAPP_REPLY=both` บน `dice-lab`, S3 `par-voice-906686778649-ap-southeast-2`); `tests/test_voice_server.py`
+- **Deploy:** `dice-lab` (LightSail) รันด้วย systemd, deploy คำสั่งเดียว (`255 passed` ทั้ง Windows และ Linux)
 
 ## บริการที่รันอยู่
 
@@ -56,7 +56,7 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 ## ต้องทำด่วน (ทำก่อนฟีเจอร์ใหม่)
 
-1. **ทดสอบ voice note เข้า-ออก WhatsApp จริงจากมือถือ** — server STT (Amazon Transcribe + S3 `par-voice-906686778649-ap-southeast-2`), TTS (`edge-tts`), `ffmpeg`, `whatsapp-gateway` (`dist/index.js`), และ `VOICE_WHATSAPP_REPLY=both` พร้อมบน `dice-lab` แล้ว รอส่ง voice note จริงจาก WhatsApp ทดสอบรอบสุดท้าย
+1. **ตรวจ UI หน้า `#voice-modal` และทดสอบ WhatsApp voice note จริง** — เช็ค slider ปรับความเร็ว/โทนทุ้มต่ำใน `web/index.html` + `web/js/settings.js` บน Chrome (`Ctrl+F5`) และส่ง voice note จริงจากมือถือเข้า WhatsApp (`app/channels/voice_notes.py`)
 2. **ยังไม่มี login** — ใครอยู่ใน tailnet เข้าได้และสั่ง agent รัน tool ได้ (ทั้ง 2 เครื่อง) → จำกัดด้วย Tailscale ACL หรือทำหน้าใส่ token ใน UI (`app/security/`)
 
 ## ปัญหา / ข้อจำกัดที่รู้อยู่
@@ -135,9 +135,11 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 ## Changelog (ใหม่ → เก่า)
 
-- `feat(voice): Live Mode, Wake Word (cupid/คิวปิด), right-side mic UI & gTTS fallback` — ย้ายปุ่มไมค์ + เพิ่มปุ่ม `Live` (คุยต่อเนื่องอัตโนมัติ) ไปด้านขวาข้างปุ่มส่ง (`web/index.html`, `web/css/app.css`, `web/js/voice.js`), เพิ่มโหมดรอคำเรียก (`cupid` / `คิวปิด`, แก้คำได้ใน **ตั้งค่า**) ใน `web/js/voice.js` + `web/js/settings.js` + `web/js/app.js`, เพิ่ม `gTTS` fallback ใน `app/voice/tts.py` + `app/config.py` (ลด TTS บน `dice-lab` จาก ~28 วิ เหลือ ~0.58 วิ) และแก้ `pickVoice()` ไม่ให้หยิบเสียงอังกฤษอ่านภาษาไทย (`254 passed`)
-
-- `feat(voice): sync & Settings UI + deploy Phase 3` — เพิ่ม Voice controls ในเมนูตั้งค่า (`web/index.html`, `web/css/app.css`, `web/js/settings.js`, `web/js/app.js`, `web/js/voice.js`) เลือกเปิด/ปิดเสียง, เพศ, เอนจินเว็บ (`browser`/`server`), และรูปแบบตอบกลับ WhatsApp (`text`/`voice`/`both`); sync `/voice` อัตโนมัติหลังรันคำสั่งและตอน focus; ตั้ง S3 (`par-voice-906686778649-ap-southeast-2`) + IAM (`personal-agent-voice-dicelab`) + `ffmpeg` + deploy + build `whatsapp-gateway` บน `dice-lab` (`253 passed`, TTS/STT HTTP 200)
+- `dac41df` feat(voice): แยกหน้า **ตั้งค่าเสียง (Voice)** เป็น modal (`web/index.html`, `web/js/settings.js`, `web/js/app.js`) พร้อม slider ปรับความเร็ว (`0.60x–1.60x`) และโทนเสียง (`0.65x–1.35x`) ผ่าน `ffmpeg` (`app/voice/audio.py`, `tts.py`, `app/api/routes/voice.py`, `settings.py`, `app/config.py`) — `255 passed`, TTS `HTTP 200` (1.45s) บน `dice-lab`
+- `10938d7` fix(voice): พูดเฉพาะ `final_answer` แทน token ระหว่างเรียก tool (`web/js/stream.js`) — ตรวจบน Chrome (`dice-lab`) ผ่าน, 0 console errors
+- `e22cbb0` feat(voice): Live Mode (`#voice-live-btn`), Wake Word (`cupid`/`คิวปิด`), ย้ายปุ่มไมค์มาด้านขวา (`web/index.html`, `web/css/app.css`, `web/js/voice.js`, `settings.js`, `app.js`) — ตรวจ Desktop & Mobile ผ่าน
+- `ccb4ba1`, `1133c02` fix(voice): เพิ่ม `gTTS` fallback สำหรับ `edge-tts` WS 1006 และตั้ง `VOICE_TTS_PROVIDER=gtts` บน `dice-lab` (TTS เร็วขึ้นจาก ~28 วิ เหลือ ~0.58 วิ) + แก้ `pickVoice()` ใน `web/js/voice.js`
+- `02426b7` feat(voice): sync `/voice` อัตโนมัติ, ตั้งค่า Voice ใน UI, สร้าง S3 `par-voice-906686778649-ap-southeast-2` + IAM `personal-agent-voice-dicelab` + `ffmpeg` + deploy & build `whatsapp-gateway` บน `dice-lab`
 
 - `docs: session summary 2026-12-15 (Phase 3 voice)` — server voice: `app/voice/` (`stt.py` transcribe/whisper, `tts.py` edge-tts retry 3, `audio.py` ffmpeg, `text_for_speech.py`, `limits.py`, `mime.py`), routes `POST /api/voice/stt` + `POST /api/voice/tts` (`app/api/routes/voice.py`), voice note เข้า-ออก WhatsApp/Baileys (`app/channels/voice_notes.py`, `base.py`, `whatsapp.py`, `baileys.py`, gateway `/send-audio`), `VOICE_WHATSAPP_REPLY=text|voice|both`, `VOICE_WEB_ENGINE=server` (`web/js/voice.js`), ปิดท้ายสุภาพ ครับ/ค่ะ ตาม `VOICE_GENDER` (`app/core/voice_persona.py:23`); QA fix P0-1..P2-6 ตาม `Phase3-QA-report.md`; `tests/test_voice_server.py` + `tests/test_voice_persona.py` — `253 passed`, ruff ผ่าน, gateway `tsc` ผ่าน, ยังไม่ deploy
 - `docs: session summary 2026-12-15` — Phase 2 voice persona + UI polish + QA fixes: `app/core/voice_persona.py` เติม spoken-delivery layer ผ่าน `AgentRunRequest.voice_mode` (`app/api/routes/agent_shared.py`, `agent_run.py`), UI state pulse/spinner/wave (`web/js/voice.js`, `web/css/app.css`), error ไมค์ recovery 5 วิ + label/ellipsis ไม่ให้ composer ล้น, ล้าง flag ซ่อนไมค์เก่า; `tests/test_voice_persona.py`; ตรวจ Chrome 390/1600 px, console 0, `219 passed`
