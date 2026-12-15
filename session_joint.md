@@ -4,8 +4,8 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-15 17:59 · commit `e22cbb0` (master)
-> **ไฟล์ค้างแก้:** 0 · **commit ล่าสุด:** feat(voice): add Live Mode, Wake Word (cupid/คิวปิด), and right-side controls
+> **อัปเดตล่าสุด:** 2026-12-15 18:09 · commit `10938d7` (master)
+> **ไฟล์ค้างแก้:** 0 · **commit ล่าสุด:** fix(voice): speak only final_answer instead of intermediate tool-call tokens
 > **tests:** 254 passed
 <!-- HANDOFF:FACTS:END -->
 
