@@ -139,7 +139,7 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 ## Changelog (ใหม่ → เก่า)
 
-- (ยังไม่ commit วันนี้) feat(ui): Files panel + เปิดโฟลเดอร์/ไฟล์เป็น workspace (`web/js/files.js`, `web/index.html`, `web/css/app.css`, `app/api/routes/workspace.py`, `app/settings_store.py`, `tests/test_workspace_tree.py`) — 277 passed, ruff ผ่าน, ยังไม่ deploy, ยังไม่เช็ค UI ในเบราว์เซอร์
+- `db3b94f` feat(ui): Files panel + เปิดโฟลเดอร์/ไฟล์เป็น workspace (`web/js/files.js`, `web/index.html`, `web/css/app.css`, `app/api/routes/workspace.py`, `app/settings_store.py`, `tests/test_workspace_tree.py`) — 277 passed, ruff ผ่าน, ยังไม่ deploy, ยังไม่เช็ค UI ในเบราว์เซอร์
 
 - `9c86066` feat(scheduler): `/remind` command (`app/commands/remind.py` — `in 30m`/`HH:MM`/`tomorrow`/`list`/`cancel` ส่งกลับ WhatsApp ผู้ส่ง), one-shot job รันครั้งเดียวแล้วปิดตัวเอง (`app/scheduler/{runner,models,store}.py`), drawer **Scheduled** ใน Settings (`web/js/scheduler.js`, `web/index.html`, `web/css/app.css`) + `channels.js` ย้ายไป `apiFetch` (`web/js/core.js`) — `267 passed`, ruff ผ่าน, ยังไม่ตรวจ UI ในเบราว์เซอร์, ยังไม่ deploy
 - `docs: session summary 2026-12-16` — ปิด session `/remind` + one-shot scheduler
