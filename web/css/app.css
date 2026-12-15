@@ -2142,3 +2142,67 @@ body.traces-open #traces-drawer {
     display: none;
   }
 }
+
+/* ---------- scheduler drawer ---------- */
+
+body.scheduler-open #scheduler-drawer {
+  transform: translateX(0);
+}
+
+.scheduler-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.scheduler-form .field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.scheduler-form textarea,
+.scheduler-form input,
+.scheduler-form select {
+  font: inherit;
+  color: inherit;
+  background: var(--bg, #14161a);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+
+.scheduler-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.scheduler-job {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.scheduler-job-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.scheduler-job-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}

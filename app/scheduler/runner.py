@@ -89,12 +89,17 @@ class SchedulerRunner:
         decision = check_day_budget(CostLedger())
         if not decision.allowed:
             self.store.finish_run(job.id, slot, status="budget_blocked", error=decision.reason)
+            retry_at = (
+                job.next_run_at
+                if job.one_shot or not reschedule
+                else self.compute_next(job)
+            )
             self.store.set_state(
                 job.id,
                 last_run_at=utc_now_iso(),
                 last_status="budget_blocked",
                 last_error=decision.reason,
-                next_run_at=self.compute_next(job) if reschedule else job.next_run_at,
+                next_run_at=retry_at,
             )
             return {"job_id": job.id, "slot": slot, "status": "budget_blocked"}
 
@@ -129,7 +134,12 @@ class SchedulerRunner:
                     pass
 
         finished = utc_now_iso()
-        next_run = self.compute_next(job) if reschedule else job.next_run_at
+        if reschedule and job.one_shot:
+            next_run = None
+        elif reschedule:
+            next_run = self.compute_next(job)
+        else:
+            next_run = job.next_run_at
         self.store.finish_run(
             job.id, slot, status=status, answer=answer, error=error, trace_id=trace_id
         )
@@ -140,6 +150,8 @@ class SchedulerRunner:
             last_error=error,
             next_run_at=next_run,
         )
+        if reschedule and job.one_shot:
+            self.store.update(job.id, {"enabled": False})
         return {
             "job_id": job.id,
             "slot": slot,

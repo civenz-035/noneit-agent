@@ -202,6 +202,7 @@ class ChannelGateway:
             session_id=session_id,
             channel_name=self.adapter.channel_name,
             model=session_model,
+            context={"chat_id": inbound.chat_id},
         )
         if cmd_result is not None:
             if cmd_result.handled:

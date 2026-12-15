@@ -313,6 +313,8 @@ async function init() {
 
   window.PARComposer.init({ fetchJson: api });
   if (window.PARTraces) window.PARTraces.init({ fetchJson: api });
+  if (window.PARChannels) window.PARChannels.init({ fetchJson: api });
+  if (window.PARScheduler) window.PARScheduler.init({ fetchJson: api });
 
   voice.onTranscript = (text) => {
     submitPrompt(text).catch(() => voice.abort());

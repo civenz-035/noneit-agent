@@ -102,6 +102,9 @@
               <button id="whatsapp-open" class="dropdown-action" type="button">
                 สถานะ WhatsApp / QR
               </button>
+              <button id="scheduler-open" class="dropdown-action" type="button">
+                ตารางงานอัตโนมัติ (Scheduler)
+              </button>
               <button id="traces-open" class="dropdown-action" type="button">
                 Traces ล่าสุด (debug)
               </button>
@@ -226,6 +229,53 @@
       </div>
       <div id="pending-approvals" class="approval-list">
         <p class="empty">ไม่มีรายการ</p>
+      </div>
+    </aside>
+
+    <aside class="drawer" id="scheduler-drawer" aria-label="ตารางงานอัตโนมัติ">
+      <div class="drawer-head">
+        <div>
+          <h2>ตารางงานอัตโนมัติ</h2>
+          <p class="muted tiny">agent รันตามเวลา แล้วสรุปเข้า WhatsApp ได้</p>
+        </div>
+        <div class="trace-head-actions">
+          <button id="scheduler-refresh" class="icon-btn ghost" type="button" title="รีเฟรช">↻</button>
+          <button id="scheduler-close" class="icon-btn ghost" type="button" title="ปิด">✕</button>
+        </div>
+      </div>
+      <form id="scheduler-form" class="scheduler-form">
+        <label class="field">
+          <span>ชื่องาน</span>
+          <input id="scheduler-name" type="text" maxlength="120" placeholder="สรุปข่าว AI เช้า" />
+        </label>
+        <label class="field">
+          <span>คำสั่ง (prompt)</span>
+          <textarea id="scheduler-prompt" rows="3" maxlength="2000" placeholder="สรุปข่าว AI เด่นวันนี้ 5 ข้อ"></textarea>
+        </label>
+        <label class="field">
+          <span>ความถี่</span>
+          <select id="scheduler-mode">
+            <option value="interval">ทุก ๆ กี่นาที</option>
+            <option value="cron">cron</option>
+          </select>
+        </label>
+        <label class="field" id="scheduler-interval-field">
+          <span>นาที (อย่างน้อย 1)</span>
+          <input id="scheduler-interval" type="number" min="1" value="60" />
+        </label>
+        <label class="field" id="scheduler-cron-field" hidden>
+          <span>cron เช่น 0 8 * * *</span>
+          <input id="scheduler-cron" type="text" placeholder="0 8 * * *" />
+        </label>
+        <label class="field">
+          <span>ส่งผลเข้า WhatsApp (เบอร์/chat id ปลายทาง, เว้นว่าง = เก็บไว้ในแชท)</span>
+          <input id="scheduler-recipient" type="text" placeholder="" />
+        </label>
+        <p id="scheduler-form-status" class="muted tiny" role="status"></p>
+        <button class="chip-btn" type="submit">เพิ่มงาน</button>
+      </form>
+      <div id="scheduler-list" class="scheduler-list">
+        <p class="empty">กำลังโหลด...</p>
       </div>
     </aside>
 
@@ -393,6 +443,7 @@
 
     <script src="/ui/js/composer.js"></script>
     <script src="/ui/js/channels.js"></script>
+    <script src="/ui/js/scheduler.js"></script>
     <script src="/ui/js/traces.js"></script>
     <script type="module" src="/ui/js/voice.js"></script>
     <script type="module" src="/ui/js/app.js"></script>

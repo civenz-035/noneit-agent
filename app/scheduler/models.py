@@ -14,6 +14,7 @@ class JobCreate(BaseModel):
     prompt: str = Field(..., min_length=1, max_length=8000)
     cron: Optional[str] = None
     interval_seconds: Optional[int] = Field(default=None, ge=60, le=2_592_000)
+    one_shot: bool = False
     enabled: bool = True
     channel: Optional[str] = None
     recipient: Optional[str] = None
@@ -29,6 +30,7 @@ class ScheduleJob(BaseModel):
     prompt: str
     cron: Optional[str] = None
     interval_seconds: Optional[int] = None
+    one_shot: bool = False
     enabled: bool = True
     channel: Optional[str] = None
     recipient: Optional[str] = None

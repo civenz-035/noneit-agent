@@ -8,6 +8,7 @@ from app.commands.approvals import resolve_chat_approval
 from app.commands.help import format_help
 from app.commands.model import handle_model_command, handle_reset_command
 from app.commands.policy import handle_policy_command
+from app.commands.remind import handle_remind_command
 from app.commands.settings import (
     handle_set_command,
     handle_settings_command,
@@ -57,6 +58,7 @@ BUILTIN_DESCRIPTIONS: Dict[str, str] = {
     "set": "Change one setting globally (`/set KEY value`, `/set KEY reset`)",
     "thinking": "Show or set thinking mode for this session (`/thinking off|low|medium|high`)",
     "voice": "Web voice chat: `/voice`, `/voice on|off`, `/voice female|male`, `/voice reset`",
+    "remind": "One-shot reminder via WhatsApp: `/remind in 30m <text>`, `/remind list`, `/remind cancel <id>`",
 }
 
 
@@ -177,6 +179,7 @@ class CommandRegistry:
         session_id: str,
         channel_name: str = "chat",
         model: Optional[str] = None,
+        context: Optional[Dict[str, str]] = None,
     ) -> Optional[CommandResult]:
         """Execute a builtin command or expand a markdown prompt command."""
         parsed = self.parse(text)
@@ -259,6 +262,17 @@ class CommandRegistry:
 
         if name == "voice":
             return CommandResult(handled=True, reply_text=handle_voice_command(args))
+
+        if name == "remind":
+            return CommandResult(
+                handled=True,
+                reply_text=handle_remind_command(
+                    args=args,
+                    session_id=session_id,
+                    channel_name=channel_name,
+                    context=context,
+                ),
+            )
 
         prompt_cmds = self.load_prompt_commands()
         cmd = prompt_cmds.get(name)

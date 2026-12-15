@@ -1,5 +1,9 @@
 /* WhatsApp Gateway (Baileys) status, QR viewer, and test-send modal. */
 (() => {
+  // api() from core.js (an ES module) is injected by app.js via init() so
+  // requests carry the bearer token; the default fallback is a plain fetch.
+  let apiFetch = (path, options = {}) => fetch(path, options);
+
   const openBtn = document.getElementById("whatsapp-open");
   const modal = document.getElementById("whatsapp-modal");
   const closeBtn = document.getElementById("wa-close");
@@ -19,6 +23,12 @@
   const toInput = document.getElementById("wa-to");
   const textInput = document.getElementById("wa-text");
   const sendMeta = document.getElementById("wa-send-meta");
+
+  window.PARChannels = {
+    init(options = {}) {
+      if (options.fetchJson) apiFetch = options.fetchJson;
+    },
+  };
 
   if (!openBtn || !modal) return;
 
@@ -52,7 +62,7 @@
     }
 
     try {
-      const resp = await fetch("/api/channels/baileys/status");
+      const resp = await apiFetch("/api/channels/baileys/status");
       const data = await resp.json();
       urlEl.textContent = data.gateway_url ? `Gateway: ${data.gateway_url}` : "";
 
@@ -125,7 +135,7 @@
     badgeEl.className = "wa-badge";
     errorEl.textContent = "";
     try {
-      const resp = await fetch("/api/channels/baileys/reset", { method: "POST" });
+      const resp = await apiFetch("/api/channels/baileys/reset", { method: "POST" });
       if (!resp.ok) {
         const err = await resp.json().catch(() => ({}));
         throw new Error(err.detail || resp.statusText);
@@ -153,7 +163,7 @@
 
     sendMeta.textContent = "กำลังส่ง...";
     try {
-      const resp = await fetch("/api/channels/baileys/send", {
+      const resp = await apiFetch("/api/channels/baileys/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ to, text }),

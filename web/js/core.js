@@ -320,6 +320,7 @@ export function syncBackdrop() {
     window.innerWidth < 900;
   const drawerOpen =
     document.body.classList.contains("approvals-open") ||
-    document.body.classList.contains("traces-open");
+    document.body.classList.contains("traces-open") ||
+    document.body.classList.contains("scheduler-open");
   $("#backdrop").hidden = !(shelfOpen || drawerOpen);
 }

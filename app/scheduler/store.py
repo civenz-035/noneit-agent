@@ -8,8 +8,8 @@ from app.config import get_settings
 from app.scheduler.models import JobCreate, ScheduleJob, utc_now_iso
 
 _JOB_FIELDS = (
-    "id", "name", "prompt", "cron", "interval_seconds", "enabled", "channel",
-    "recipient", "session_id", "max_steps", "created_at", "updated_at",
+    "id", "name", "prompt", "cron", "interval_seconds", "one_shot", "enabled",
+    "channel", "recipient", "session_id", "max_steps", "created_at", "updated_at",
     "last_run_at", "last_status", "last_error", "next_run_at",
 )
 
@@ -17,6 +17,7 @@ _JOB_FIELDS = (
 def _row_to_job(row: sqlite3.Row) -> ScheduleJob:
     data: Dict[str, Any] = {field: row[field] for field in _JOB_FIELDS}
     data["enabled"] = bool(data["enabled"])
+    data["one_shot"] = bool(data["one_shot"])
     return ScheduleJob(**data)
 
 
@@ -44,6 +45,7 @@ class SQLiteJobStore:
                     prompt TEXT NOT NULL,
                     cron TEXT,
                     interval_seconds INTEGER,
+                    one_shot INTEGER NOT NULL DEFAULT 0,
                     enabled INTEGER NOT NULL DEFAULT 1,
                     channel TEXT,
                     recipient TEXT,
@@ -74,6 +76,15 @@ class SQLiteJobStore:
                 """
             )
 
+            existing = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(scheduler_jobs)").fetchall()
+            }
+            if "one_shot" not in existing:
+                conn.execute(
+                    "ALTER TABLE scheduler_jobs ADD COLUMN one_shot INTEGER NOT NULL DEFAULT 0"
+                )
+
     def add(self, payload: JobCreate, *, next_run_at: Optional[str] = None) -> ScheduleJob:
         now = utc_now_iso()
         job_id = uuid4().hex
@@ -81,9 +92,10 @@ class SQLiteJobStore:
             conn.execute(
                 """
                 INSERT INTO scheduler_jobs (
-                    id, name, prompt, cron, interval_seconds, enabled, channel,
-                    recipient, session_id, max_steps, created_at, updated_at, next_run_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    id, name, prompt, cron, interval_seconds, one_shot, enabled,
+                    channel, recipient, session_id, max_steps, created_at,
+                    updated_at, next_run_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     job_id,
@@ -91,6 +103,7 @@ class SQLiteJobStore:
                     payload.prompt,
                     payload.cron,
                     payload.interval_seconds,
+                    int(payload.one_shot),
                     int(payload.enabled),
                     payload.channel,
                     payload.recipient,
