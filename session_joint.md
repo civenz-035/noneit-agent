@@ -4,9 +4,9 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-15 19:29 · commit `16116fa` (master)
-> **ไฟล์ค้างแก้:** 0 · **commit ล่าสุด:** docs: update handoff (255 passed, Voice Settings modal)
-> **tests:** 255 passed
+> **อัปเดตล่าสุด:** 2026-12-16 00:30 · commit `9c86066` (master)
+> **ไฟล์ค้างแก้:** 1 · **commit ล่าสุด:** feat(scheduler): /remind command + one-shot jobs + Scheduled drawer UI
+> **tests:** 267 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## เปิด session ใหม่ ทำ 4 อย่างนี้ (60 วินาที)
@@ -37,7 +37,8 @@ python -m pytest -q                    # baseline ต้องเขียว
 - **Web tools:** `web_search` + `fetch_page` (`app/tools/builtin/web_tools.py`) — Brave Search อัตโนมัติเมื่อมี `BRAVE_SEARCH_API_KEY`, ไม่งั้น DuckDuckGo (`WEB_SEARCH_PROVIDER` บังคับได้), กันเนื้อหา untrusted + cache หน้าเว็บ
 - **Hybrid memory:** `app/memory/hybrid.py` (RRF 0.6 keyword / 0.4 embedding, hashing embedder ทำงาน offline) + auto-extraction (`extraction.py`) — ใช้ใน agent recall และ `GET /api/memory?q=`
 - **Cost guard:** `app/observability/cost.py` — ledger รายวัน, `GET /api/agent/costs`, เกินงบตอบ 429; `MAX_RUN_COST_USD` / `MAX_DAY_COST_USD` (0 = ไม่จำกัด ค่าเริ่มต้น)
-- **Scheduler:** `app/scheduler/` (`cron.py`, `runner.py`, `store.py`) + `data/scheduler.db` — cron/interval jobs, slot กันรันซ้ำ, เก็บประวัติ, เริ่มจาก lifespan; API ที่ `app/api/routes/scheduler.py`
+- **Scheduler:** `app/scheduler/` (`cron.py`, `runner.py`, `store.py`) + `data/scheduler.db` — cron/interval jobs, **one-shot job** (รันครั้งเดียวแล้วปิดตัวเอง), slot กันรันซ้ำ, เก็บประวัติ, เริ่มจาก lifespan; API ที่ `app/api/routes/scheduler.py`
+- **`/remind` + drawer Scheduled:** `app/commands/remind.py` (`/remind in 30m`, `HH:MM`, `tomorrow`, `list`, `cancel`) สร้าง one-shot job ส่งกลับ WhatsApp ผู้ส่งอัตโนมัติ; UI จัดการ job จาก drawer ใน Settings (`web/js/scheduler.js`) และ `web/js/channels.js` ย้ายไปใช้ `apiFetch` (`web/js/core.js`) รับ token แล้ว
 - **Traces UI:** drawer `web/js/traces.js` เสียบ traces API ที่มีอยู่ (ไม่ใช่หน้าใหม่บน top bar)
 - **Process bridge:** `app/tools/process_bridge.py` — spawn child ผ่าน `subprocess` ใน thread แทน asyncio transport → แก้ `WinError 5` ที่เคยทำให้ shell / MCP สองตัวล้มบน Windows
 - **Thinking mode:** `THINKING_MODE` (off/low/medium/high) ใน `app/config.py` ส่งเป็น `reasoning_effort` ที่ `app/providers/bedrock_mantle.py`; `/thinking <level>` ตั้งราย session (เก็บใน session store) และ web + channel ใช้ค่าเดียวกัน
@@ -56,12 +57,13 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 ## ต้องทำด่วน (ทำก่อนฟีเจอร์ใหม่)
 
-1. **ตรวจ UI หน้า `#voice-modal` และทดสอบ WhatsApp voice note จริง** — เช็ค slider ปรับความเร็ว/โทนทุ้มต่ำใน `web/index.html` + `web/js/settings.js` บน Chrome (`Ctrl+F5`) และส่ง voice note จริงจากมือถือเข้า WhatsApp (`app/channels/voice_notes.py`)
-2. **ยังไม่มี login** — ใครอยู่ใน tailnet เข้าได้และสั่ง agent รัน tool ได้ (ทั้ง 2 เครื่อง) → จำกัดด้วย Tailscale ACL หรือทำหน้าใส่ token ใน UI (`app/security/`)
+1. **ตั้ง `PAR_API_TOKEN` ให้ตรงกันทั้ง 2 เครื่อง แล้ว deploy** — UI (`web/js/core.js` `apiFetch`) ส่ง Bearer token แล้ว แต่ถ้า dice-lab ยังไม่ตั้ง token จะ 401 ทั้งหน้า
+2. **ตรวจ UI drawer Scheduled + `/remind` ในเบราว์เซอร์จริง** — `web/js/scheduler.js`, `web/index.html`, `web/css/app.css` ยังไม่เคย render ตรวจ (ไม่มี browser tool ใน session ที่แก้)
+3. **ยังไม่มี login** — ใครอยู่ใน tailnet เข้าได้และสั่ง agent รัน tool ได้ (ทั้ง 2 เครื่อง) → จำกัดด้วย Tailscale ACL หรือทำหน้าใส่ token ใน UI (`app/security/`)
 
 ## ปัญหา / ข้อจำกัดที่รู้อยู่
 
-- **baseline test บน Windows ไม่มี failure แล้ว:** `253 passed` (เดิม 3 ตัวล้มด้วย `WinError 5` เพราะ asyncio transport สร้าง named pipe ไม่ได้ — แก้แล้วด้วย `app/tools/process_bridge.py` ที่ spawn ผ่าน `subprocess` + thread) ถ้าเจอ `WinError 5` ใหม่ให้ดูที่ bridge ก่อน ไม่ใช่ลด test
+- **baseline test บน Windows ไม่มี failure แล้ว:** `267 passed` (เดิม 3 ตัวล้มด้วย `WinError 5` เพราะ asyncio transport สร้าง named pipe ไม่ได้ — แก้แล้วด้วย `app/tools/process_bridge.py` ที่ spawn ผ่าน `subprocess` + thread) ถ้าเจอ `WinError 5` ใหม่ให้ดูที่ bridge ก่อน ไม่ใช่ลด test
 - **Brave ต้องมี key บนเครื่องนั้น:** Windows อ่าน `~/.env.secret` ผ่าน `run.ps1`, dice-lab ผ่าน systemd unit — ไม่มีไฟล์นี้ก็ไม่พัง แต่ `web_search` จะใช้ DuckDuckGo
 - **`app/evals/` ยิงโมเดลจริง:** `scripts/eval_run.py` ต้องมี proxy ที่ใช้ได้ และกิน token/เงินจริง (ตั้ง `MAX_DAY_COST_USD` ถ้าอยากกันงบ)
 - **WhatsApp Baileys 401 error:** Session ถูก revoke หรือ banned → ต้องสแกน QR ใหม่ หรืออาจต้องใช้เบอร์ใหม่ (Unofficial API risk)
@@ -134,6 +136,9 @@ python -m pytest -q                    # baseline ต้องเขียว
 > เป้าหมาย: session ใหม่เปิดมาแล้วทำงานต่อได้ทันที โดยไม่ต้องถามพี่โจว่า "เมื่อวานทำถึงไหน"
 
 ## Changelog (ใหม่ → เก่า)
+
+- `9c86066` feat(scheduler): `/remind` command (`app/commands/remind.py` — `in 30m`/`HH:MM`/`tomorrow`/`list`/`cancel` ส่งกลับ WhatsApp ผู้ส่ง), one-shot job รันครั้งเดียวแล้วปิดตัวเอง (`app/scheduler/{runner,models,store}.py`), drawer **Scheduled** ใน Settings (`web/js/scheduler.js`, `web/index.html`, `web/css/app.css`) + `channels.js` ย้ายไป `apiFetch` (`web/js/core.js`) — `267 passed`, ruff ผ่าน, ยังไม่ตรวจ UI ในเบราว์เซอร์, ยังไม่ deploy
+- `docs: session summary 2026-12-16` — ปิด session `/remind` + one-shot scheduler
 
 - `dac41df` feat(voice): แยกหน้า **ตั้งค่าเสียง (Voice)** เป็น modal (`web/index.html`, `web/js/settings.js`, `web/js/app.js`) พร้อม slider ปรับความเร็ว (`0.60x–1.60x`) และโทนเสียง (`0.65x–1.35x`) ผ่าน `ffmpeg` (`app/voice/audio.py`, `tts.py`, `app/api/routes/voice.py`, `settings.py`, `app/config.py`) — `255 passed`, TTS `HTTP 200` (1.45s) บน `dice-lab`
 - `10938d7` fix(voice): พูดเฉพาะ `final_answer` แทน token ระหว่างเรียก tool (`web/js/stream.js`) — ตรวจบน Chrome (`dice-lab`) ผ่าน, 0 console errors
