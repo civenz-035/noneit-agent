@@ -4,8 +4,8 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-15 17:14 · commit `ccb4ba1` (master)
-> **ไฟล์ค้างแก้:** 0 · **commit ล่าสุด:** fix(voice): add gTTS fallback for edge-tts 1006 and fix browser pickVoice
+> **อัปเดตล่าสุด:** 2026-12-15 17:59 · commit `e22cbb0` (master)
+> **ไฟล์ค้างแก้:** 0 · **commit ล่าสุด:** feat(voice): add Live Mode, Wake Word (cupid/คิวปิด), and right-side controls
 > **tests:** 254 passed
 <!-- HANDOFF:FACTS:END -->
 
@@ -134,6 +134,8 @@ python -m pytest -q                    # baseline ต้องเขียว
 > เป้าหมาย: session ใหม่เปิดมาแล้วทำงานต่อได้ทันที โดยไม่ต้องถามพี่โจว่า "เมื่อวานทำถึงไหน"
 
 ## Changelog (ใหม่ → เก่า)
+
+- `feat(voice): Live Mode, Wake Word (cupid/คิวปิด), right-side mic UI & gTTS fallback` — ย้ายปุ่มไมค์ + เพิ่มปุ่ม `Live` (คุยต่อเนื่องอัตโนมัติ) ไปด้านขวาข้างปุ่มส่ง (`web/index.html`, `web/css/app.css`, `web/js/voice.js`), เพิ่มโหมดรอคำเรียก (`cupid` / `คิวปิด`, แก้คำได้ใน **ตั้งค่า**) ใน `web/js/voice.js` + `web/js/settings.js` + `web/js/app.js`, เพิ่ม `gTTS` fallback ใน `app/voice/tts.py` + `app/config.py` (ลด TTS บน `dice-lab` จาก ~28 วิ เหลือ ~0.58 วิ) และแก้ `pickVoice()` ไม่ให้หยิบเสียงอังกฤษอ่านภาษาไทย (`254 passed`)
 
 - `feat(voice): sync & Settings UI + deploy Phase 3` — เพิ่ม Voice controls ในเมนูตั้งค่า (`web/index.html`, `web/css/app.css`, `web/js/settings.js`, `web/js/app.js`, `web/js/voice.js`) เลือกเปิด/ปิดเสียง, เพศ, เอนจินเว็บ (`browser`/`server`), และรูปแบบตอบกลับ WhatsApp (`text`/`voice`/`both`); sync `/voice` อัตโนมัติหลังรันคำสั่งและตอน focus; ตั้ง S3 (`par-voice-906686778649-ap-southeast-2`) + IAM (`personal-agent-voice-dicelab`) + `ffmpeg` + deploy + build `whatsapp-gateway` บน `dice-lab` (`253 passed`, TTS/STT HTTP 200)
 
