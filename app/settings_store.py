@@ -94,7 +94,7 @@ CATALOG: List[SettingSpec] = [
     SettingSpec("WHATSAPP_APP_SECRET", "whatsapp_app_secret", "secret", "ช่องทาง", "Cloud API app secret", secret=True),
     SettingSpec("WHATSAPP_API_VERSION", "whatsapp_api_version", "text", "ช่องทาง", "Graph API version"),
     SettingSpec("WHATSAPP_ALLOWED_SENDERS", "whatsapp_allowed_senders", "text", "ช่องทาง", "JID ที่อนุญาต (คั่นด้วย ,)"),
-    SettingSpec("WORKSPACE_ROOT", "workspace_root", "path", "พาธ", "รากของ workspace", restart=True),
+    SettingSpec("WORKSPACE_ROOT", "workspace_root", "path", "พาธ", "รากของ workspace (เปลี่ยนได้จาก UI ผ่าน /api/agent/workspace/root)"),
     SettingSpec("SESSIONS_DB_PATH", "sessions_db_path", "path", "พาธ", "ฐานข้อมูล sessions", restart=True),
     SettingSpec("MEMORY_DB_PATH", "memory_db_path", "path", "พาธ", "ฐานข้อมูล memory", restart=True),
     SettingSpec("APPROVALS_DB_PATH", "approvals_db_path", "path", "พาธ", "ฐานข้อมูล approvals", restart=True),

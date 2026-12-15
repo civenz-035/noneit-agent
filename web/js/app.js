@@ -58,9 +58,15 @@ import {
   renderHistory,
   streamRun,
 } from "./stream.js";
+import { renderMarkdown } from "./core.js";
 import voice from "./voice.js";
 
 let activeStream = null;
+
+function updateStopButton() {
+  const stop = $("#stop-run");
+  if (stop) stop.classList.toggle("hidden", !state.busy);
+}
 
 async function submitPrompt(text) {
   const prompt = (text || "").trim();
@@ -98,6 +104,7 @@ async function submitPrompt(text) {
   state.pendingBubble = null;
   const bubble = createAgentBubble();
   setBusy(true);
+  updateStopButton();
   voice.beginThinking();
 
   const selectedModel = window.PARComposer.getModel();
@@ -133,6 +140,7 @@ async function submitPrompt(text) {
       voice.loadSettings().catch(() => {});
     }
     setBusy(false);
+    updateStopButton();
     loadSessions().catch(() => {});
   }
 }
@@ -194,6 +202,32 @@ function bind() {
     closeMenus();
     closeApprovals();
     closeSidebar();
+    if (window.PARFiles) window.PARFiles.close();
+  });
+
+  $("#view-tab-chat").addEventListener("click", () => {
+    if (window.PARFiles) window.PARFiles.close();
+  });
+
+  $("#stop-run").addEventListener("click", async () => {
+    try {
+      let runId = state.runId;
+      if (!runId) {
+        const res = await api("/api/agent/runs");
+        const data = await res.json();
+        runId = (data.runs || [])[0]?.run_id;
+      }
+      if (!runId) {
+        setStatus("ไม่พบ run ที่กำลังทำงาน", "error");
+        return;
+      }
+      await api(`/api/agent/runs/${encodeURIComponent(runId)}/cancel`, {
+        method: "POST",
+      });
+      setStatus("กำลังหยุด…", "busy");
+    } catch (error) {
+      setStatus(`หยุดไม่สำเร็จ: ${error.message}`, "error");
+    }
   });
 
   document.addEventListener("click", (event) => {
@@ -211,6 +245,7 @@ function bind() {
     closeVoiceModal();
     closeMenus();
     closeApprovals();
+    if (window.PARFiles) window.PARFiles.close();
     if (window.innerWidth < 900) closeSidebar();
   });
 
@@ -329,6 +364,8 @@ async function init() {
   }
 
   window.PARComposer.init({ fetchJson: api });
+  window.renderMarkdownSimple = renderMarkdown;
+  if (window.PARFiles) window.PARFiles.init();
   if (window.PARTraces) window.PARTraces.init({ fetchJson: api });
   if (window.PARChannels) window.PARChannels.init({ fetchJson: api });
   if (window.PARScheduler) window.PARScheduler.init({ fetchJson: api });

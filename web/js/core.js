@@ -7,6 +7,7 @@ export const state = {
   busy: false,
   tools: [],
   pendingBubble: null,
+  runId: null,
 };
 
 // Cross-module callbacks registered during init() to keep module imports acyclic.
@@ -190,6 +191,8 @@ export function setStatus(text, kind = "idle") {
 
 export function setBusy(value) {
   state.busy = value;
+  if (!value) state.runId = null;
+  state.busy = value;
   $("#send").disabled = value;
   $("#prompt").disabled = value;
   setStatus(value ? "กำลังทำงาน..." : "พร้อม", value ? "busy" : "idle");
@@ -322,6 +325,7 @@ export function syncBackdrop() {
   const drawerOpen =
     document.body.classList.contains("approvals-open") ||
     document.body.classList.contains("traces-open") ||
-    document.body.classList.contains("scheduler-open");
+    document.body.classList.contains("scheduler-open") ||
+    document.body.classList.contains("files-open");
   $("#backdrop").hidden = !(shelfOpen || drawerOpen);
 }

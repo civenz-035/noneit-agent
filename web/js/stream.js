@@ -59,8 +59,22 @@ export function createAgentBubble() {
   text.appendChild(el("span", null, " กำลังคิด..."));
 
   const meta = el("div", "msg-meta hidden");
+  const copyBtn = el("button", "msg-copy", "⧉ คัดลอก");
+  copyBtn.type = "button";
+  copyBtn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(rawText);
+      copyBtn.textContent = "✓ คัดลอกแล้ว";
+    } catch {
+      copyBtn.textContent = "คัดลอกไม่ได้";
+    }
+    window.setTimeout(() => {
+      copyBtn.textContent = "⧉ คัดลอก";
+    }, 1200);
+  });
+  copyBtn.hidden = true;
 
-  body.append(details, text, meta);
+  body.append(details, text, meta, copyBtn);
   root.appendChild(body);
   $("#chat").appendChild(root);
   scrollChat(true);
@@ -91,6 +105,7 @@ export function createAgentBubble() {
     rawText = value === undefined || value === null ? "" : String(value);
     text.className = "text";
     paint();
+    copyBtn.hidden = !rawText.trim();
     scrollChat();
   };
 
@@ -315,6 +330,7 @@ export function handleAgentEvent(bubble, eventName, payload) {
   switch (eventName) {
     case "run_started":
       voice.setRunId(data.run_id);
+      state.runId = data.run_id;
       bubble.setModel(data.model);
       addLogEntry(bubble, "run", `▶ เริ่มทำงาน (${data.model || "model"})`);
       break;

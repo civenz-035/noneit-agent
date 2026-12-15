@@ -53,6 +53,15 @@
           </div>
         </div>
 
+        <nav class="view-tabs" aria-label="มุมมองหลัก">
+          <button id="view-tab-chat" class="view-tab is-active" type="button">
+            💬 <span class="view-tab-label">แชท</span>
+          </button>
+          <button id="view-tab-files" class="view-tab" type="button" aria-haspopup="true">
+            📁 <span class="view-tab-label">ไฟล์</span>
+          </button>
+        </nav>
+
         <div class="topbar-right">
           <span id="status" class="status idle">พร้อม</span>
 
@@ -173,6 +182,13 @@
                   <button id="attach-file" class="dropdown-action" type="button">
                     แนบไฟล์จาก workspace
                   </button>
+                  <hr class="dropdown-sep" />
+                  <button id="attach-open-folder" class="dropdown-action" type="button">
+                    📂 เปิดโฟลเดอร์เป็น workspace…
+                  </button>
+                  <button id="attach-open-file" class="dropdown-action" type="button">
+                    📄 เปิดไฟล์…
+                  </button>
                   <p class="dropdown-note">ไฟล์จะถูกส่งเป็น context ของข้อความถัดไป (สูงสุด 64KB)</p>
                 </div>
               </div>
@@ -215,6 +231,9 @@
                 hidden
               >
                 <span class="voice-label">🎤</span>
+              </button>
+              <button id="stop-run" class="send-btn stop-btn hidden" type="button" title="หยุดการทำงาน">
+                ■
               </button>
               <button id="send" class="send-btn" type="submit" title="ส่ง (Enter)">↑</button>
             </div>
@@ -474,8 +493,65 @@
     </div>
 
     <script src="/ui/js/composer.js"></script>
+    <script src="/ui/js/files.js"></script>
     <script src="/ui/js/channels.js"></script>
     <script src="/ui/js/scheduler.js"></script>
+    <aside class="drawer files-drawer" id="files-drawer" aria-label="ไฟล์ใน workspace">
+      <div class="drawer-head">
+        <div class="files-head-text">
+          <h2>ไฟล์</h2>
+          <p class="muted tiny" id="files-root-label" title="workspace root">—</p>
+        </div>
+        <div class="drawer-head-actions">
+          <button id="files-open-folder" class="icon-btn ghost" type="button" title="เปิดโฟลเดอร์อื่นเป็น workspace">📂</button>
+          <button id="files-refresh" class="icon-btn ghost" type="button" title="รีเฟรช">↻</button>
+          <button id="files-close" class="icon-btn ghost" type="button" title="ปิด">✕</button>
+        </div>
+      </div>
+      <div class="files-toolbar">
+        <input id="files-search" type="search" placeholder="ค้นหาไฟล์…" autocomplete="off" />
+      </div>
+      <div id="files-tree" class="files-tree" role="tree"></div>
+      <div id="files-viewer" class="files-viewer" hidden>
+        <div class="files-viewer-head">
+          <button id="files-back" class="chip-btn" type="button">← กลับ</button>
+          <span id="files-viewer-name" class="files-viewer-name"></span>
+          <span id="files-viewer-meta" class="muted tiny"></span>
+          <div class="drawer-head-actions">
+            <button id="files-attach" class="chip-btn" type="button" title="แนบไฟล์นี้เป็น context">แนบเป็น context</button>
+            <button id="files-copy" class="icon-btn ghost" type="button" title="คัดลอกเนื้อหา">⧉</button>
+          </div>
+        </div>
+        <div id="files-viewer-md" class="files-viewer-body markdown-body" hidden></div>
+        <pre id="files-viewer-raw" class="files-viewer-body" hidden></pre>
+      </div>
+    </aside>
+
+    <div class="modal" id="ws-picker-modal" hidden>
+      <div class="modal-card ws-picker-card" role="dialog" aria-modal="true" aria-labelledby="ws-picker-title">
+        <div class="modal-head">
+          <div>
+            <h2 id="ws-picker-title">เปิดโฟลเดอร์ / ไฟล์</h2>
+            <p class="muted tiny" id="ws-picker-hint">เลือกโฟลเดอร์เพื่อตั้งเป็น workspace ของเอเจนต์</p>
+          </div>
+          <button id="ws-picker-close" class="icon-btn ghost" type="button" title="ปิด">✕</button>
+        </div>
+        <div class="ws-path-row">
+          <input id="ws-picker-path" type="text" placeholder="พาธ เช่น C:\projects หรือ ~" autocomplete="off" />
+          <button id="ws-picker-go" class="chip-btn" type="button">ไป</button>
+          <button id="ws-picker-up" class="chip-btn" type="button">↑ ขึ้น</button>
+        </div>
+        <div id="ws-picker-list" class="ws-picker-list"></div>
+        <div class="ws-picker-foot">
+          <span id="ws-picker-error" class="muted tiny" role="alert"></span>
+          <div class="modal-actions">
+            <button id="ws-picker-home" class="chip-btn" type="button">🏠 โฮม</button>
+            <button id="ws-picker-confirm" class="chip-btn btn-primary" type="button">เปิดโฟลเดอร์นี้</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <script src="/ui/js/traces.js"></script>
     <script type="module" src="/ui/js/voice.js"></script>
     <script type="module" src="/ui/js/app.js"></script>

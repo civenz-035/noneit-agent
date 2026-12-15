@@ -2246,3 +2246,264 @@ body.scheduler-open #scheduler-drawer {
   gap: 8px;
   padding: 4px 2px;
 }
+
+/* ---------- view tabs (ML AI Code-style centered top tabs) ---------- */
+
+.view-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 auto;
+  padding: 3px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.view-tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.view-tab:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.view-tab.is-active {
+  color: var(--text);
+  background: var(--surface-3);
+}
+
+@media (max-width: 560px) {
+  .view-tab-label {
+    display: none;
+  }
+}
+
+.dropdown-sep {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 6px 0;
+  width: 100%;
+}
+
+.dropdown-note {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+/* ---------- stop button ---------- */
+
+.stop-btn {
+  background: #7f1d1d;
+  color: #fecaca;
+}
+
+.stop-btn:hover {
+  background: #991b1b;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ---------- files drawer ---------- */
+
+.files-drawer {
+  width: min(460px, 100vw);
+  gap: 10px;
+  padding: 14px;
+  overflow: hidden;
+}
+
+body.files-open .files-drawer {
+  transform: translateX(0);
+}
+
+.files-head-text {
+  min-width: 0;
+}
+
+.files-head-text h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.files-head-text p {
+  margin: 2px 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 320px;
+}
+
+.files-toolbar input {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 10px;
+}
+
+.files-tree,
+.ws-picker-list {
+  flex: 1;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 4px;
+}
+
+.tree-row {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 8px;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tree-row:hover {
+  background: var(--surface-3);
+}
+
+.tree-row.tree-up {
+  color: var(--muted);
+}
+
+.tree-row.is-disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.files-empty {
+  color: var(--muted);
+  font-size: 13px;
+  padding: 10px 8px;
+}
+
+.files-viewer {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.files-viewer-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.files-viewer-name {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+
+.files-viewer-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.files-viewer-body.markdown-body {
+  white-space: normal;
+}
+
+/* ---------- workspace picker modal ---------- */
+
+.ws-picker-card {
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(640px, calc(100dvh - 48px));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ws-path-row {
+  display: flex;
+  gap: 8px;
+}
+
+.ws-path-row input {
+  flex: 1;
+  font: inherit;
+  font-size: 13px;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 10px;
+  min-width: 0;
+}
+
+.ws-picker-list {
+  min-height: 220px;
+}
+
+.ws-picker-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* ---------- message copy button ---------- */
+
+.msg-copy {
+  align-self: flex-start;
+  margin-top: 4px;
+  font: inherit;
+  font-size: 11px;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+
+.msg-copy:hover {
+  color: var(--text);
+  background: var(--surface-3);
+}

@@ -379,6 +379,21 @@
     const attachFile = $("#attach-file");
     if (attachFile) attachFile.addEventListener("click", showAttachRow);
 
+    const openFolder = $("#attach-open-folder");
+    if (openFolder) {
+      openFolder.addEventListener("click", () => {
+        closeMenus();
+        if (window.PARFiles) window.PARFiles.openPicker("folder");
+      });
+    }
+    const openFile = $("#attach-open-file");
+    if (openFile) {
+      openFile.addEventListener("click", () => {
+        closeMenus();
+        if (window.PARFiles) window.PARFiles.openPicker("file");
+      });
+    }
+
     const submit = $("#attach-submit");
     if (submit) {
       submit.addEventListener("click", () => {
@@ -440,6 +455,10 @@
       renderModelMenu();
     },
     setModels,
+    attachPath,
+    setWorkspaceRoot(root) {
+      state.workspaceRoot = root || "";
+    },
     getModel() {
       return state.model;
     },

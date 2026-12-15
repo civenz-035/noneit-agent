@@ -4,9 +4,9 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-16 00:30 · commit `9c86066` (master)
-> **ไฟล์ค้างแก้:** 1 · **commit ล่าสุด:** feat(scheduler): /remind command + one-shot jobs + Scheduled drawer UI
-> **tests:** 267 passed
+> **อัปเดตล่าสุด:** 2026-12-16 03:05 · commit `1693f63` (master)
+> **ไฟล์ค้างแก้:** 24 · **commit ล่าสุด:** feat(auth): HttpOnly cookie login modal, rate limit, and setup_auth.py
+> **tests:** 277 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## เปิด session ใหม่ ทำ 4 อย่างนี้ (60 วินาที)
@@ -32,6 +32,7 @@ python -m pytest -q                    # baseline ต้องเขียว
 - **WhatsApp Gateway:** Node.js gateway (`whatsapp-gateway/`) รันบน dice-lab ด้วย systemd, Auto-start เมื่อ boot, เบอร์ 66918758443, ส่ง `typing...` ระหว่างรอตอบ, รองรับ `GATEWAY_TOKEN` / `BAILEYS_GATEWAY_TOKEN`
 - **Persona:** `SOUL.md` + `AGENTS.md` ใน `data/prompts/` แก้จาก UI ได้ (hot reload, เพดาน 8,000 ตัวอักษร) และเชื่อมเข้า `ChannelGateway` แล้ว
 - **UI:** ธีมเทา OpenCode, ไม่มี page scroll, stream token, markdown, approval drawer, composer มี `+` แนบไฟล์ workspace + model picker, prompt editor, หน้าสถานะ WhatsApp / QR & ทดสอบส่งใน Settings (`web/js/channels.js`)
+- **Files panel + เปิดโฟลเดอร์เป็น workspace:** แถบแท็บกลาง (แชท/ไฟล์) + แผง `ไฟล์` ด้านขวา (`web/js/files.js`) — ค้นหา, file tree, viewer (.md เรนเดอร์ / อื่น raw); ปุ่ม `+` มี "เปิดโฟลเดอร์เป็น workspace…" (browse ทั้งเครื่อง, ตั้ง `WORKSPACE_ROOT` ระหว่างรันผ่าน `POST /api/agent/workspace/root` — `app/api/routes/workspace.py`, `app/settings_store.py` ไม่ต้อง restart แล้ว) และ "เปิดไฟล์…" แนบเป็น context; เพิ่มปุ่ม ■ หยุด run และปุ่มคัดลอกข้อความ (`web/js/app.js`, `web/js/stream.js`, `web/js/core.js`)
 - **ความจำฝั่ง UI:** เปิดกลับมาที่ session ล่าสุด + จำ model / step / mesh / sidebar (`localStorage`)
 - **Eval harness:** `app/evals/` + `scripts/eval_run.py` + `evals/smoke.yaml` (24 เคส) — รายงาน pass rate / latency / tokens ต่อเคส ใช้เป็น safety net ก่อนแก้ prompt
 - **Web tools:** `web_search` + `fetch_page` (`app/tools/builtin/web_tools.py`) — Brave Search อัตโนมัติเมื่อมี `BRAVE_SEARCH_API_KEY`, ไม่งั้น DuckDuckGo (`WEB_SEARCH_PROVIDER` บังคับได้), กันเนื้อหา untrusted + cache หน้าเว็บ
@@ -58,7 +59,7 @@ python -m pytest -q                    # baseline ต้องเขียว
 ## ต้องทำด่วน (ทำก่อนฟีเจอร์ใหม่)
 
 1. **ตั้ง `PAR_API_TOKEN` ให้ตรงกันทั้ง 2 เครื่อง แล้ว deploy** — UI (`web/js/core.js` `apiFetch`) ส่ง Bearer token แล้ว แต่ถ้า dice-lab ยังไม่ตั้ง token จะ 401 ทั้งหน้า
-2. **ตรวจ UI drawer Scheduled + `/remind` ในเบราว์เซอร์จริง** — `web/js/scheduler.js`, `web/index.html`, `web/css/app.css` ยังไม่เคย render ตรวจ (ไม่มี browser tool ใน session ที่แก้)
+2. **ตรวจ UI ใหม่ในเบราว์เซอร์จริง (390/1280px)** — แผงไฟล์/picker/แถบแท็บ (`web/js/files.js`, `web/index.html`, `web/css/app.css`) ตรวจแค่ wiring + syntax ยังไม่เคย render ตรวจ (ไม่มี browser tool ใน session ที่แก้); รวม drawer Scheduled เดิมด้วย
 3. **ยังไม่มี login** — ใครอยู่ใน tailnet เข้าได้และสั่ง agent รัน tool ได้ (ทั้ง 2 เครื่อง) → จำกัดด้วย Tailscale ACL หรือทำหน้าใส่ token ใน UI (`app/security/`)
 
 ## ปัญหา / ข้อจำกัดที่รู้อยู่
@@ -74,6 +75,7 @@ python -m pytest -q                    # baseline ต้องเขียว
 - **localStorage ผูกกับ origin:** `100.69.181.45:8000` กับ `100.119.5.0:8000` คนละที่เก็บ การตั้งค่าไม่ sync
 - **Windows Python 3.9.13:** ใช้ `Optional[...]`, `List[...]` เท่านั้น ห้าม `X | None`
 - **Static cache:** แก้ JS/CSS แล้วต้อง `Ctrl+F5`
+- **picker เปิดโฟลเดอร์เป็น API browse ไม่ใช่ native dialog:** เบราว์เซอร์ส่งพาธเครื่องขึ้นเซิร์ฟเวอร์ตรง ๆ ไม่ได้ → พิมพ์พาธ/คลิกเลื่อยลง; `browse`/`set root` เป็น ADMIN เท่านั้น และเปลี่ยน root ขยายขอบเขต file/shell tool ได้ — เปิดโฟลเดอร์ใหม่แล้ว run ถัดไปอ่านโฟลเดอร์นั้นทันที
 - **แนบไฟล์จำกัดใน `WORKSPACE_ROOT`:** Windows = โฟลเดอร์โปรเจกต์, dice-lab = `/home/ubuntu` (คนละที่) → path ที่พิมพ์ต้องอยู่ใต้ root ของเครื่องนั้น ( repo dice-lab ย้ายมาอยู่ `/home/ubuntu/personal-agent` แล้ว)
 - **badge `Free`:** ขึ้นเฉพาะ model id ที่มีคำว่า `free` — proxy ปัจจุบันยังไม่มีโมเดล چنینชื่อ
 
@@ -87,7 +89,7 @@ python -m pytest -q                    # baseline ต้องเขียว
 ## Backlog (เรียงตามลำดับที่ควรทำ)
 
 1. Draft persistence + rename session + export แชท (JSON/MD)
-2. Composer: เปลี่ยนจากการพิมพ์ path เป็นตัวเลือกไฟล์ (list จาก workspace) + drag & drop
+2. Composer: drag & drop ไฟล์เข้ากล่องพิมพ์ (เลือกไฟล์จาก workspace เสร็จแล้วผ่านแผงไฟล์ / ปุ่ม +)
 3. หน้า Settings: จัดการ token, ดู path/DB, health ของ proxy
 4. Auth แบบจริงจัง (ถ้าจะเปิดนอก tailnet)
 5. เพิ่ม Discord / Telegram adapter ใน `app/channels/` (โครงสร้าง `ChannelRegistry` + `ChannelPolicyStore` พร้อมแล้ว)
@@ -136,6 +138,8 @@ python -m pytest -q                    # baseline ต้องเขียว
 > เป้าหมาย: session ใหม่เปิดมาแล้วทำงานต่อได้ทันที โดยไม่ต้องถามพี่โจว่า "เมื่อวานทำถึงไหน"
 
 ## Changelog (ใหม่ → เก่า)
+
+- (ยังไม่ commit วันนี้) feat(ui): Files panel + เปิดโฟลเดอร์/ไฟล์เป็น workspace (`web/js/files.js`, `web/index.html`, `web/css/app.css`, `app/api/routes/workspace.py`, `app/settings_store.py`, `tests/test_workspace_tree.py`) — 277 passed, ruff ผ่าน, ยังไม่ deploy, ยังไม่เช็ค UI ในเบราว์เซอร์
 
 - `9c86066` feat(scheduler): `/remind` command (`app/commands/remind.py` — `in 30m`/`HH:MM`/`tomorrow`/`list`/`cancel` ส่งกลับ WhatsApp ผู้ส่ง), one-shot job รันครั้งเดียวแล้วปิดตัวเอง (`app/scheduler/{runner,models,store}.py`), drawer **Scheduled** ใน Settings (`web/js/scheduler.js`, `web/index.html`, `web/css/app.css`) + `channels.js` ย้ายไป `apiFetch` (`web/js/core.js`) — `267 passed`, ruff ผ่าน, ยังไม่ตรวจ UI ในเบราว์เซอร์, ยังไม่ deploy
 - `docs: session summary 2026-12-16` — ปิด session `/remind` + one-shot scheduler
