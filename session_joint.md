@@ -4,8 +4,8 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-15 13:40 · commit `e48802b` (master)
-> **ไฟล์ค้างแก้:** 0 · **commit ล่าสุด:** feat(voice): phase 3 — server STT/TTS, WhatsApp voice notes, QA fixes
+> **อัปเดตล่าสุด:** 2026-12-15 14:18 · commit `02426b7` (master)
+> **ไฟล์ค้างแก้:** 0 · **commit ล่าสุด:** feat(voice): sync /voice settings and add Voice controls in Settings UI
 > **tests:** 253 passed
 <!-- HANDOFF:FACTS:END -->
 
@@ -56,9 +56,8 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 ## ต้องทำด่วน (ทำก่อนฟีเจอร์ใหม่)
 
-1. **Voice Phase 3 ยังไม่ขึ้น production** — dice-lab ต้อง `sudo apt install -y ffmpeg` + IAM (transcribe + S3 put/delete) และใส่ `VOICE_TRANSCRIBE_BUCKET` / `VOICE_AWS_REGION` ใน `.env` ก่อน แล้ว `ssh dice-lab 'cd /home/ubuntu/personal-agent && ./deploy/deploy_lightsail.sh'` (`deploy/deploy_lightsail.sh`) + restart gateway (`deploy/whatsapp-gateway.service`) แล้วทดสอบ voice note เข้า-ออก WhatsApp จริง
+1. **ทดสอบ voice note เข้า-ออก WhatsApp จริงจากมือถือ** — server STT (Amazon Transcribe + S3 `par-voice-906686778649-ap-southeast-2`), TTS (`edge-tts`), `ffmpeg`, `whatsapp-gateway` (`dist/index.js`), และ `VOICE_WHATSAPP_REPLY=both` พร้อมบน `dice-lab` แล้ว รอส่ง voice note จริงจาก WhatsApp ทดสอบรอบสุดท้าย
 2. **ยังไม่มี login** — ใครอยู่ใน tailnet เข้าได้และสั่ง agent รัน tool ได้ (ทั้ง 2 เครื่อง) → จำกัดด้วย Tailscale ACL หรือทำหน้าใส่ token ใน UI (`app/security/`)
-3. **ค่าเสียงเปลี่ยนกลาง session ยังไม่ sync** — `/voice on|off|female|male` เขียน server แล้วแต่หน้าเว็บอ่านค่าตอนโหลดเท่านั้น → เรียก `loadSettings()` หลังคำสั่งหรือตอน window focus (`web/js/voice.js`, `app/api/routes/settings.py`)
 
 ## ปัญหา / ข้อจำกัดที่รู้อยู่
 
@@ -79,7 +78,7 @@ python -m pytest -q                    # baseline ต้องเขียว
 - **Thinking mode ขึ้นกับ proxy:** ค่าส่งเป็น `reasoning_effort`; ถ้า proxy/โมเดลไม่รับฟิลด์นี้จะถูกเมิน (ไม่ error) — ต้องยิงจริงเทียบก่อนสรุปว่าโมเดลคิดมากขึ้น
 - **`data/settings.json` ไม่ถูก sync ข้ามเครื่อง:** override จาก `/set` อยู่ต่อเครื่อง (เหมือน `data/prompts/`) — ต้องตั้งซ้ำบน dice-lab, ไฟล์ต้องคง permission 0600 และห้าม commit
 - **Voice ใช้ API ของเบราว์เซอร์ ไม่ใช่เซิร์ฟเวอร์:** STT = Web Speech API (มีใน Chrome/Edge, Firefox ไม่มี — ปุ่มจะซ่อน), TTS = `speechSynthesis` ของเครื่อง เสียงจึงขึ้นกับ OS และการเลือก female/male เป็น heuristic จากชื่อ voice (Windows มี Thai voice เดียว → male fallback + pitch 0.9); ตรวจ UI แล้วที่ 390/1600 px console error = 0 แต่ยังไม่ได้ทดสอบไมค์ผ่าน `100.69.181.45:8000` — ถ้าเจอ error `network` ให้ลอง `http://localhost:8137/ui/` (Chrome มักไม่ให้ Web Speech API บน origin ที่ไม่ใช่ secure context)
-- **สถานะเสียงไม่ sync ข้ามแท็บ/คำสั่ง:** `/voice` เปลี่ยนค่า server แต่ `web/js/voice.js` อ่าน `GET /api/settings/voice` ตอนโหลดเท่านั้น — ต้องรีเฟรช (หรือเรียก `loadSettings()` เอง) ก่อนค่ามีผล
+- **สถานะเสียง sync อัตโนมัติ:** `/voice` และหน้า Settings (`web/js/settings.js`, `web/js/voice.js`) sync ทันทีหลังสั่งคำสั่ง, เปิดเมนูตั้งค่า, หรือกลับเข้าหน้าต่าง (ยังเหลือแค่กรณีเปิดหลายแท็บพร้อมกันโดยไม่สลับโฟกัส)
 - **Voice Phase 3 ต้องมีของบนเครื่องที่รัน:** provider `transcribe` (`app/voice/stt.py`) ต้องมี AWS credentials + S3 bucket ที่ put/delete ได้ + `VOICE_TRANSCRIBE_BUCKET`/`VOICE_AWS_REGION` (ffmpeg ใช้เฉพาะตอนแปลง/ตัดเสียง); `edge-tts` (`app/voice/tts.py`) ต้องต่ออินเทอร์เน็ต ไม่งั้น `/api/voice/tts` ตอบ 503; whisper ใช้ `VOICE_STT_URL`/`VOICE_STT_API_KEY`
 - **ขีดจำกัด voice note:** 10 MB / 2 นาที / 4,000 ตัวอักษร (`app/voice/limits.py`) — clip ใหญ่กว่านี้ถูกปฏิเสธ ไม่ถูกย่อ; ตอบเป็นเสียงพลาดแล้ว fallback เป็นข้อความเสมอ (`app/channels/base.py`)
 
@@ -90,7 +89,6 @@ python -m pytest -q                    # baseline ต้องเขียว
 3. หน้า Settings: จัดการ token, ดู path/DB, health ของ proxy
 4. Auth แบบจริงจัง (ถ้าจะเปิดนอก tailnet)
 5. เพิ่ม Discord / Telegram adapter ใน `app/channels/` (โครงสร้าง `ChannelRegistry` + `ChannelPolicyStore` พร้อมแล้ว)
-6. Voice settings ในหน้า Settings (ตอนนี้ตั้งได้ผ่าน `/voice` เท่านั้น) — `web/js/settings.js`, `app/api/routes/settings.py`
 
 ## แผนที่ไฟล์สำคัญ
 
@@ -136,6 +134,8 @@ python -m pytest -q                    # baseline ต้องเขียว
 > เป้าหมาย: session ใหม่เปิดมาแล้วทำงานต่อได้ทันที โดยไม่ต้องถามพี่โจว่า "เมื่อวานทำถึงไหน"
 
 ## Changelog (ใหม่ → เก่า)
+
+- `feat(voice): sync & Settings UI + deploy Phase 3` — เพิ่ม Voice controls ในเมนูตั้งค่า (`web/index.html`, `web/css/app.css`, `web/js/settings.js`, `web/js/app.js`, `web/js/voice.js`) เลือกเปิด/ปิดเสียง, เพศ, เอนจินเว็บ (`browser`/`server`), และรูปแบบตอบกลับ WhatsApp (`text`/`voice`/`both`); sync `/voice` อัตโนมัติหลังรันคำสั่งและตอน focus; ตั้ง S3 (`par-voice-906686778649-ap-southeast-2`) + IAM (`personal-agent-voice-dicelab`) + `ffmpeg` + deploy + build `whatsapp-gateway` บน `dice-lab` (`253 passed`, TTS/STT HTTP 200)
 
 - `docs: session summary 2026-12-15 (Phase 3 voice)` — server voice: `app/voice/` (`stt.py` transcribe/whisper, `tts.py` edge-tts retry 3, `audio.py` ffmpeg, `text_for_speech.py`, `limits.py`, `mime.py`), routes `POST /api/voice/stt` + `POST /api/voice/tts` (`app/api/routes/voice.py`), voice note เข้า-ออก WhatsApp/Baileys (`app/channels/voice_notes.py`, `base.py`, `whatsapp.py`, `baileys.py`, gateway `/send-audio`), `VOICE_WHATSAPP_REPLY=text|voice|both`, `VOICE_WEB_ENGINE=server` (`web/js/voice.js`), ปิดท้ายสุภาพ ครับ/ค่ะ ตาม `VOICE_GENDER` (`app/core/voice_persona.py:23`); QA fix P0-1..P2-6 ตาม `Phase3-QA-report.md`; `tests/test_voice_server.py` + `tests/test_voice_persona.py` — `253 passed`, ruff ผ่าน, gateway `tsc` ผ่าน, ยังไม่ deploy
 - `docs: session summary 2026-12-15` — Phase 2 voice persona + UI polish + QA fixes: `app/core/voice_persona.py` เติม spoken-delivery layer ผ่าน `AgentRunRequest.voice_mode` (`app/api/routes/agent_shared.py`, `agent_run.py`), UI state pulse/spinner/wave (`web/js/voice.js`, `web/css/app.css`), error ไมค์ recovery 5 วิ + label/ellipsis ไม่ให้ composer ล้น, ล้าง flag ซ่อนไมค์เก่า; `tests/test_voice_persona.py`; ตรวจ Chrome 390/1600 px, console 0, `219 passed`
