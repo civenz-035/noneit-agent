@@ -92,6 +92,34 @@
                 <span>เปิด agent mesh</span>
               </label>
               <p class="dropdown-note">mesh = ให้หัวหน้า agent เรียก specialist ช่วยงาน</p>
+              <hr class="dropdown-sep" />
+              <label class="switch">
+                <input id="voice-enabled" type="checkbox" checked />
+                <span>เปิดโหมดเสียง (Voice)</span>
+              </label>
+              <label class="field">
+                <span>เสียงพูด</span>
+                <select id="voice-gender">
+                  <option value="female">ผู้หญิง</option>
+                  <option value="male">ผู้ชาย</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>เสียงบนเว็บ</span>
+                <select id="voice-engine">
+                  <option value="browser">เบราว์เซอร์</option>
+                  <option value="server">เซิร์ฟเวอร์</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>ตอบกลับ WhatsApp</span>
+                <select id="voice-whatsapp-reply">
+                  <option value="text">ข้อความ</option>
+                  <option value="voice">เสียง</option>
+                  <option value="both">ทั้งคู่</option>
+                </select>
+              </label>
+              <hr class="dropdown-sep" />
               <button id="prompt-open" class="dropdown-action" type="button">
                 แก้ system prompt (SOUL / AGENTS)
               </button>

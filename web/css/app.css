@@ -484,6 +484,12 @@ body.sidebar-open .sidebar {
   color: var(--faint);
 }
 
+.dropdown-sep {
+  border: none;
+  border-top: 1px solid var(--border-soft);
+  margin: 6px 0;
+}
+
 /* ---------- chat ---------- */
 
 .chat {

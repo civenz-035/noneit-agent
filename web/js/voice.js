@@ -171,6 +171,21 @@ class VoiceController extends EventTarget {
     }
     this.applyButton();
     this.loadSettings();
+    window.addEventListener("focus", () => this.loadSettings());
+  }
+
+  applySettings(data) {
+    if (!data) return;
+    this.enabled = data.enabled !== false;
+    const nextGender = data.gender === "male" ? "male" : "female";
+    if (nextGender !== this.gender) this.voice = null;
+    this.gender = nextGender;
+    this.engine = data.engine === "server" ? "server" : "browser";
+    if (!this.enabled) {
+      this.stopListening();
+      this.stopSpeech();
+    }
+    this.applyButton();
   }
 
   async loadSettings() {
@@ -180,10 +195,8 @@ class VoiceController extends EventTarget {
         headers: authHeaders(),
       });
       if (response.ok) {
-        const data = await response.json();
-        this.enabled = data.enabled !== false;
-        this.gender = data.gender === "male" ? "male" : "female";
-        this.engine = data.engine === "server" ? "server" : "browser";
+        this.applySettings(await response.json());
+        return;
       }
     } catch (error) {
       // Keep the defaults; voice simply stays on.

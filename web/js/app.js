@@ -39,9 +39,11 @@ import {
   loadModels,
   loadPromptFiles,
   loadTools,
+  loadVoiceSettings,
   openPromptModal,
   promptMeta,
   savePromptFile,
+  saveVoiceSetting,
   selectPromptFile,
 } from "./settings.js";
 import {
@@ -123,6 +125,9 @@ async function submitPrompt(text) {
   } finally {
     activeStream = null;
     voice.finish();
+    if (prompt.startsWith("/")) {
+      voice.loadSettings().catch(() => {});
+    }
     setBusy(false);
     loadSessions().catch(() => {});
   }
@@ -176,9 +181,10 @@ function bind() {
   $("#tools-btn").addEventListener("click", () =>
     toggleMenu("#tools-btn", "#tools-menu")
   );
-  $("#settings-btn").addEventListener("click", () =>
-    toggleMenu("#settings-btn", "#settings-menu")
-  );
+  $("#settings-btn").addEventListener("click", () => {
+    toggleMenu("#settings-btn", "#settings-menu");
+    if (!$("#settings-menu").hidden) loadVoiceSettings();
+  });
 
   $("#backdrop").addEventListener("click", () => {
     closeMenus();
@@ -253,6 +259,18 @@ function bind() {
   $("#enable-mesh").addEventListener("change", (event) => {
     savePref("mesh", event.target.checked);
   });
+  $("#voice-enabled").addEventListener("change", (event) => {
+    saveVoiceSetting({ enabled: event.target.checked });
+  });
+  $("#voice-gender").addEventListener("change", (event) => {
+    saveVoiceSetting({ gender: event.target.value });
+  });
+  $("#voice-engine").addEventListener("change", (event) => {
+    saveVoiceSetting({ engine: event.target.value });
+  });
+  $("#voice-whatsapp-reply").addEventListener("change", (event) => {
+    saveVoiceSetting({ whatsapp_reply: event.target.value });
+  });
 }
 
 async function init() {
@@ -275,7 +293,13 @@ async function init() {
   applyPrefs();
   syncBackdrop();
   setStatus("พร้อม", "idle");
-  await Promise.all([loadModels(), loadTools(), loadSessions(), loadApprovals()]);
+  await Promise.all([
+    loadModels(),
+    loadTools(),
+    loadSessions(),
+    loadApprovals(),
+    loadVoiceSettings(),
+  ]);
   await restoreLastSession();
   autoGrow($("#prompt"));
   updateScrollHint();

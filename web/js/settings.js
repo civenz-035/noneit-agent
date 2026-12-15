@@ -1,5 +1,6 @@
-/* Tools menu, model loading, and System prompt (SOUL.md / AGENTS.md) modal. */
-import { $, api, closeMenus, el, state } from "./core.js";
+/* Tools menu, model loading, voice preferences, and System prompt modal. */
+import { $, api, closeMenus, el, setStatus, state } from "./core.js";
+import voice from "./voice.js";
 
 const RISK_LABEL = {
   read_only: "อ่านอย่างเดียว",
@@ -165,5 +166,46 @@ export async function savePromptFile() {
     $("#prompt-meta").textContent = `บันทึกไม่ได้: ${error.message}`;
   } finally {
     button.disabled = false;
+  }
+}
+
+// --------------------------------------------------------- voice settings
+
+export function applyVoiceSettings(data) {
+  if (!data) return;
+  const enabled = $("#voice-enabled");
+  const gender = $("#voice-gender");
+  const engine = $("#voice-engine");
+  const waReply = $("#voice-whatsapp-reply");
+  if (enabled) enabled.checked = data.enabled !== false;
+  if (gender && data.gender) gender.value = data.gender;
+  if (engine && data.engine) engine.value = data.engine;
+  if (waReply && data.whatsapp_reply) waReply.value = data.whatsapp_reply;
+}
+
+export async function loadVoiceSettings() {
+  try {
+    const response = await api("/api/settings/voice");
+    const data = await response.json();
+    applyVoiceSettings(data);
+    voice.applySettings(data);
+  } catch {
+    // Keep existing UI state if settings endpoint is temporarily unreachable.
+  }
+}
+
+export async function saveVoiceSetting(patch) {
+  try {
+    const response = await api("/api/settings/voice", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    const data = await response.json();
+    applyVoiceSettings(data);
+    voice.applySettings(data);
+  } catch (error) {
+    setStatus(`บันทึกค่าเสียงไม่ได้: ${error.message}`, "error");
+    loadVoiceSettings();
   }
 }
