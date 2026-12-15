@@ -4,9 +4,9 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-15 18:09 · commit `10938d7` (master)
-> **ไฟล์ค้างแก้:** 0 · **commit ล่าสุด:** fix(voice): speak only final_answer instead of intermediate tool-call tokens
-> **tests:** 254 passed
+> **อัปเดตล่าสุด:** 2026-12-15 18:20 · commit `dac41df` (master)
+> **ไฟล์ค้างแก้:** 0 · **commit ล่าสุด:** feat(voice): dedicated Voice Settings modal with speed & pitch controls
+> **tests:** 255 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## เปิด session ใหม่ ทำ 4 อย่างนี้ (60 วินาที)
