@@ -139,11 +139,18 @@
       const res = await api(`/api/agent/workspace/file?path=${encodeURIComponent(relPath)}`);
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+      const content = data.content || "";
+      const lineCount = content
+        ? content.split(/\r?\n/).length - (content.endsWith("\n") ? 1 : 0)
+        : 0;
       files.view = {
         path: data.path,
-        content: data.content,
+        content,
+        size: data.size ?? content.length,
+        lines: lineCount,
         truncated: data.truncated,
         isMd: data.path.toLowerCase().endsWith(".md"),
+        mode: "rendered",
       };
       renderViewer();
       viewer.hidden = false;
@@ -153,14 +160,37 @@
     }
   }
 
+  function formatBytes(bytes) {
+    const value = Number(bytes) || 0;
+    if (value < 1024) return `${value} B`;
+    return `${(value / 1024).toFixed(1)} KB`;
+  }
+
   function renderViewer() {
     const view = files.view;
     if (!view) return;
     const mdBox = $("#files-viewer-md");
     const rawBox = $("#files-viewer-raw");
+    const modeBox = $("#files-viewer-mode");
     $("#files-viewer-name").textContent = view.path;
-    $("#files-viewer-meta").textContent = view.truncated ? "ตัดที่ 64KB" : "";
-    if (view.isMd && window.renderMarkdownSimple) {
+    $("#files-viewer-meta").textContent = [
+      `${view.lines} บรรทัด`,
+      formatBytes(view.size),
+      view.truncated ? "ตัดที่ 64KB" : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+
+    if (modeBox) {
+      modeBox.hidden = !view.isMd;
+      $("#files-mode-rendered")?.classList.toggle(
+        "is-active",
+        view.mode !== "raw"
+      );
+      $("#files-mode-raw")?.classList.toggle("is-active", view.mode === "raw");
+    }
+
+    if (view.isMd && view.mode !== "raw" && window.renderMarkdownSimple) {
       mdBox.innerHTML = window.renderMarkdownSimple(view.content);
       mdBox.hidden = false;
       rawBox.hidden = true;
@@ -179,14 +209,22 @@
 
   // ------------------------------------------------------------ panel
 
+  function syncActiveTab(activeId) {
+    document.querySelectorAll(".view-tab").forEach((tab) => {
+      tab.classList.toggle("is-active", tab.id === activeId);
+    });
+  }
+
   function openPanel() {
     document.body.classList.add("files-open");
+    syncActiveTab("view-tab-files");
     syncBackdrop();
     if (!files.entries.length) loadTree(files.path);
   }
 
   function closePanel() {
     document.body.classList.remove("files-open");
+    syncActiveTab("view-tab-chat");
     syncBackdrop();
   }
 
@@ -309,6 +347,25 @@
       loadRoot().then(() => loadTree("."));
     });
     $("#files-open-folder")?.addEventListener("click", () => openPicker("folder"));
+    $("#files-expand")?.addEventListener("click", () => {
+      const wide = document.body.classList.toggle("files-wide");
+      const btn = $("#files-expand");
+      if (btn) {
+        btn.textContent = wide ? "⤡" : "⤢";
+        btn.title = wide ? "ย่อแผงไฟล์" : "ขยายแผงไฟล์";
+        btn.setAttribute("aria-pressed", wide ? "true" : "false");
+      }
+    });
+    $("#files-mode-rendered")?.addEventListener("click", () => {
+      if (!files.view) return;
+      files.view.mode = "rendered";
+      renderViewer();
+    });
+    $("#files-mode-raw")?.addEventListener("click", () => {
+      if (!files.view) return;
+      files.view.mode = "raw";
+      renderViewer();
+    });
     $("#files-back")?.addEventListener("click", closeViewer);
     $("#files-search")?.addEventListener("input", (event) => {
       files.query = event.target.value.trim();

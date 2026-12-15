@@ -239,6 +239,24 @@ function bind() {
     }
   });
 
+  document.addEventListener("click", async (event) => {
+    const codeBtn = event.target.closest
+      ? event.target.closest(".code-copy")
+      : null;
+    if (!codeBtn) return;
+    const codeEl = codeBtn.closest(".code-block")?.querySelector("code");
+    if (!codeEl) return;
+    try {
+      await navigator.clipboard.writeText(codeEl.textContent || "");
+      codeBtn.textContent = "✓";
+    } catch {
+      codeBtn.textContent = "✕";
+    }
+    window.setTimeout(() => {
+      if (codeBtn.isConnected) codeBtn.textContent = "⧉";
+    }, 1200);
+  });
+
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
     closePromptModal();

@@ -203,6 +203,19 @@ export function createAgentBubble() {
       details.open = false;
       details.classList.toggle("hidden", log.children.length === 0);
     },
+    cancel(value) {
+      cancelTyping();
+      streaming = false;
+      const partial = rawText.trim();
+      const content = partial
+        ? `${rawText.trimEnd()}\n\n_หยุดโดยผู้ใช้_`
+        : value || "_หยุดโดยผู้ใช้_";
+      finalizeText(content);
+      meta.textContent = "หยุดโดยผู้ใช้";
+      meta.classList.remove("hidden");
+      details.open = false;
+      details.classList.toggle("hidden", log.children.length === 0);
+    },
     get model() {
       return model;
     },
@@ -383,6 +396,16 @@ export function handleAgentEvent(bubble, eventName, payload) {
       bubble.setText(data.answer || "หยุดเพราะใช้ครบจำนวน step ที่กำหนด");
       bubble.setMeta(usageLine(data.usage, payload.step_number));
       voice.finish(data.answer);
+      bubble.finish();
+      break;
+    case "cancelled":
+      bubble.cancel(data.answer);
+      voice.abort();
+      break;
+    case "timeout":
+      bubble.setText(data.answer || "หมดเวลา");
+      bubble.setMeta("หมดเวลา");
+      voice.abort();
       bubble.finish();
       break;
     case "error":

@@ -115,3 +115,20 @@ def test_ui_remembers_settings_and_last_session():
     assert "par_last_session" in core_js
     assert "restoreLastSession" in js
     assert "savePref" in js
+
+
+def test_ui_files_viewer_controls_and_cancel_hook_are_present():
+    html = client.get("/ui/").text
+    files_js = client.get("/ui/js/files.js").text
+    stream_js = client.get("/ui/js/stream.js").text
+    core_js = client.get("/ui/js/core.js").text
+    app_js = client.get("/ui/js/app.js").text
+    assert 'id="files-viewer-mode"' in html
+    assert 'id="files-mode-raw"' in html
+    assert 'id="files-expand"' in html
+    assert "syncActiveTab" in files_js
+    assert "view.mode" in files_js
+    assert 'case "cancelled"' in stream_js
+    assert "bubble.cancel" in stream_js
+    assert "code-copy" in core_js
+    assert "code-copy" in app_js

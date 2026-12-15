@@ -505,6 +505,7 @@
         <div class="drawer-head-actions">
           <button id="files-open-folder" class="icon-btn ghost" type="button" title="เปิดโฟลเดอร์อื่นเป็น workspace">📂</button>
           <button id="files-refresh" class="icon-btn ghost" type="button" title="รีเฟรช">↻</button>
+          <button id="files-expand" class="icon-btn ghost" type="button" title="ขยายแผงไฟล์" aria-pressed="false">⤢</button>
           <button id="files-close" class="icon-btn ghost" type="button" title="ปิด">✕</button>
         </div>
       </div>
@@ -514,13 +515,19 @@
       <div id="files-tree" class="files-tree" role="tree"></div>
       <div id="files-viewer" class="files-viewer" hidden>
         <div class="files-viewer-head">
-          <button id="files-back" class="chip-btn" type="button">← กลับ</button>
-          <span id="files-viewer-name" class="files-viewer-name"></span>
-          <span id="files-viewer-meta" class="muted tiny"></span>
-          <div class="drawer-head-actions">
-            <button id="files-attach" class="chip-btn" type="button" title="แนบไฟล์นี้เป็น context">แนบเป็น context</button>
-            <button id="files-copy" class="icon-btn ghost" type="button" title="คัดลอกเนื้อหา">⧉</button>
+          <button id="files-back" class="icon-btn ghost" type="button" title="กลับไปรายการไฟล์">←</button>
+          <div class="files-viewer-title">
+            <span id="files-viewer-name" class="files-viewer-name"></span>
+            <span id="files-viewer-meta" class="muted tiny files-viewer-meta"></span>
           </div>
+          <button id="files-copy" class="icon-btn ghost" type="button" title="คัดลอกเนื้อหา">⧉</button>
+        </div>
+        <div class="files-viewer-tools">
+          <div id="files-viewer-mode" class="segmented" role="group" aria-label="โหมดแสดงผล" hidden>
+            <button id="files-mode-rendered" class="segment is-active" type="button">Rendered</button>
+            <button id="files-mode-raw" class="segment" type="button">Raw</button>
+          </div>
+          <button id="files-attach" class="chip-btn" type="button" title="แนบไฟล์นี้เป็น context">แนบเป็น context</button>
         </div>
         <div id="files-viewer-md" class="files-viewer-body markdown-body" hidden></div>
         <pre id="files-viewer-raw" class="files-viewer-body" hidden></pre>

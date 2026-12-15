@@ -112,10 +112,10 @@ function renderInline(text) {
   html = html.replace(/`([^`\n]+)`/g, "<code>$1</code>");
   html = html.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
   html = html.replace(/(^|[\s(])\*([^*\n]+)\*/g, "$1<em>$2</em>");
-  html = html.replace(/^\s{0,3}#{1,6}\s+(.*)$/gm, "<strong>$1</strong>");
   return html;
 }
 
+const HEADING_RE = /^\s{0,3}(#{1,6})\s+(.*)$/;
 const BULLET_RE = /^\s{0,3}[-*+]\s+(.*)$/;
 const NUMBER_RE = /^\s{0,3}\d+[.)]\s+(.*)$/;
 
@@ -129,6 +129,14 @@ function renderBlocks(text) {
   let i = 0;
 
   while (i < lines.length) {
+    const heading = lines[i].match(HEADING_RE);
+    if (heading) {
+      const level = heading[1].length;
+      out.push(`<h${level}>${renderInline(heading[2].trim())}</h${level}>`);
+      i += 1;
+      continue;
+    }
+
     const ordered = NUMBER_RE.test(lines[i]) && !BULLET_RE.test(lines[i]);
     const matcher = ordered ? NUMBER_RE : BULLET_RE;
 
@@ -175,7 +183,7 @@ export function renderMarkdown(raw) {
       // Odd segments are fenced code; an unclosed fence while streaming is
       // still shown as code so the text never jumps around.
       const body = segment.replace(/^[\w+#-]*\n?/, "").replace(/\n$/, "");
-      html += `<pre><code>${escapeHtml(body)}</code></pre>`;
+      html += `<div class="code-block"><button class="code-copy" type="button" title="คัดลอกโค้ด" aria-label="คัดลอกโค้ด">⧉</button><pre><code>${escapeHtml(body)}</code></pre></div>`;
     } else {
       html += renderBlocks(segment);
     }
@@ -192,7 +200,6 @@ export function setStatus(text, kind = "idle") {
 export function setBusy(value) {
   state.busy = value;
   if (!value) state.runId = null;
-  state.busy = value;
   $("#send").disabled = value;
   $("#prompt").disabled = value;
   setStatus(value ? "กำลังทำงาน..." : "พร้อม", value ? "busy" : "idle");
