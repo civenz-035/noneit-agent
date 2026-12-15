@@ -11,6 +11,7 @@ import {
   setStatus,
   shortId,
   state,
+  t,
 } from "./core.js";
 import { createAgentBubble, usageLine } from "./stream.js";
 
@@ -23,17 +24,17 @@ function approvalCard(approval) {
     card.appendChild(el("pre", null, pretty(call.arguments)));
   }
   if (calls.length === 0) {
-    card.appendChild(el("div", "tool-name", "รายการรออนุมัติ"));
+    card.appendChild(el("div", "tool-name", t("รายการรออนุมัติ")));
   }
   card.appendChild(el("div", "run-id", `run ${shortId(approval.run_id, 16)}`));
 
   const cardActions = el("div", "approval-actions");
 
-  const approve = el("button", "approve", "อนุมัติ");
+  const approve = el("button", "approve", t("อนุมัติ"));
   approve.type = "button";
   approve.addEventListener("click", () => decideApproval(approval.run_id, true));
 
-  const reject = el("button", "reject", "ปฏิเสธ");
+  const reject = el("button", "reject", t("ปฏิเสธ"));
   reject.type = "button";
   reject.addEventListener("click", () => decideApproval(approval.run_id, false));
 
@@ -54,7 +55,7 @@ export async function loadApprovals() {
     $("#approvals-btn").classList.toggle("hidden", approvals.length === 0);
 
     if (approvals.length === 0) {
-      container.appendChild(el("p", "empty", "ไม่มีรายการ"));
+      container.appendChild(el("p", "empty", t("ไม่มีรายการ")));
       if (document.body.classList.contains("approvals-open")) closeApprovals();
       return;
     }
@@ -63,7 +64,11 @@ export async function loadApprovals() {
     }
   } catch (error) {
     $("#pending-approvals").replaceChildren(
-      el("p", "empty", `โหลดรายการไม่ได้: ${error.message}`)
+      el(
+        "p",
+        "empty",
+        t("โหลดรายการไม่ได้: {message}", { message: error.message })
+      )
     );
   }
 }
@@ -91,9 +96,9 @@ function renderResultSteps(bubble, result) {
 
 function resultText(result) {
   if (result.stop_reason === "max_steps") {
-    return "⏹ หยุดเพราะใช้ครบจำนวน step ที่กำหนด — ลองเพิ่ม max step ในเมนูตั้งค่า";
+    return t("⏹ หยุดเพราะใช้ครบจำนวน step ที่กำหนด — ลองเพิ่ม max step ในเมนูตั้งค่า");
   }
-  return result.answer || "(ไม่มีคำตอบ)";
+  return result.answer || t("(ไม่มีคำตอบ)");
 }
 
 export async function decideApproval(runId, approved) {
@@ -105,11 +110,11 @@ export async function decideApproval(runId, approved) {
   const bubble = state.pendingBubble || createAgentBubble();
   state.pendingBubble = bubble;
   bubble.addLog(
-    approved ? "✅ อนุมัติแล้ว" : "⛔ ปฏิเสธแล้ว",
+    t(approved ? "✅ อนุมัติแล้ว" : "⛔ ปฏิเสธแล้ว"),
     approved ? "run" : "error"
   );
   bubble.setText(
-    approved ? "▶ กำลังทำต่อหลังอนุมัติ..." : "⛔ ปฏิเสธคำสั่งแล้ว กำลังสรุปผล..."
+    t(approved ? "▶ กำลังทำต่อหลังอนุมัติ..." : "⛔ ปฏิเสธคำสั่งแล้ว กำลังสรุปผล...")
   );
   bubble.setMeta("");
 
@@ -120,7 +125,7 @@ export async function decideApproval(runId, approved) {
         method: "POST",
         body: JSON.stringify({
           approved,
-          reason: approved ? null : "ผู้ใช้ปฏิเสธจาก Web UI",
+          reason: approved ? null : t("ผู้ใช้ปฏิเสธจาก Web UI"),
         }),
       }
     );
@@ -128,8 +133,8 @@ export async function decideApproval(runId, approved) {
     renderResultSteps(bubble, result);
 
     if (result.stop_reason === "awaiting_approval") {
-      bubble.setText("⏸ ยังมีรายการรออนุมัติอีกรอบ — ยืนยันในแผงด้านขวา");
-      bubble.setMeta("รอการอนุมัติจากพี่โจ");
+      bubble.setText(t("⏸ ยังมีรายการรออนุมัติอีกรอบ — ยืนยันในแผงด้านขวา"));
+      bubble.setMeta(t("รอการอนุมัติจากพี่โจ"));
       bubble.finish();
       openApprovals();
     } else {
@@ -144,10 +149,10 @@ export async function decideApproval(runId, approved) {
     }
     await Promise.all([loadApprovals(), actions.loadSessions()]);
   } catch (error) {
-    bubble.setText(`❌ อนุมัติไม่สำเร็จ: ${error.message}`);
+    bubble.setText(t("❌ อนุมัติไม่สำเร็จ: {message}", { message: error.message }));
     bubble.finish();
     state.pendingBubble = null;
-    setStatus("อนุมัติไม่สำเร็จ", "error");
+    setStatus(t("อนุมัติไม่สำเร็จ"), "error");
   } finally {
     setBusy(false);
   }

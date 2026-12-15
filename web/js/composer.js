@@ -17,6 +17,7 @@
   };
 
   const $ = (sel) => document.querySelector(sel);
+  const t = (text, vars) => (window.PARI18n ? window.PARI18n.t(text, vars) : text);
 
   // ------------------------------------------------------------- menus
 
@@ -129,7 +130,7 @@
     for (const file of state.attachments) {
       const chip = document.createElement("span");
       chip.className = "attach-chip";
-      chip.title = file.truncated ? "แนบแล้ว (ตัดที่ 64KB)" : "แนบเป็น context";
+      chip.title = t(file.truncated ? "แนบแล้ว (ตัดที่ 64KB)" : "แนบเป็น context");
 
       const name = document.createElement("span");
       name.textContent = file.path;
@@ -139,7 +140,7 @@
       remove.type = "button";
       remove.className = "attach-remove";
       remove.textContent = "×";
-      remove.title = "เอาไฟล์ออก";
+      remove.title = t("เอาไฟล์ออก");
       remove.addEventListener("click", () => {
         state.attachments = state.attachments.filter((item) => item !== file);
         renderAttachments();
@@ -155,10 +156,10 @@
 
   function getWorkspaceContext() {
     if (state.attachments.length === 0) return "";
-    const parts = ["ไฟล์ที่แนบจาก workspace:"];
+    const parts = [t("ไฟล์ที่แนบจาก workspace:")];
     for (const file of state.attachments) {
       const fence = fenceFor(file.content);
-      const note = file.truncated ? " (ตัดเนื้อหาที่เกิน 64KB)" : "";
+      const note = file.truncated ? t(" (ตัดเนื้อหาที่เกิน 64KB)") : "";
       parts.push(
         "### " + file.path + note + "\n" + fence + "\n" + file.content + "\n" + fence
       );
@@ -172,15 +173,16 @@
     const meta = $("#attach-meta");
 
     if (state.attachments.length >= MAX_FILES) {
-      if (meta) meta.textContent = `แนบได้สูงสุด ${MAX_FILES} ไฟล์`;
+      if (meta)
+        meta.textContent = t("แนบได้สูงสุด {max} ไฟล์", { max: MAX_FILES });
       return;
     }
     if (state.attachments.some((file) => file.path === path)) {
-      if (meta) meta.textContent = "แนบไฟล์นี้แล้ว";
+      if (meta) meta.textContent = t("แนบไฟล์นี้แล้ว");
       return;
     }
 
-    if (meta) meta.textContent = "กำลังโหลด...";
+    if (meta) meta.textContent = t("กำลังโหลด...");
     try {
       const response = await state.fetchJson(
         `/api/agent/workspace/file?path=${encodeURIComponent(path)}`
@@ -196,11 +198,14 @@
       if (row) row.hidden = true;
       if (meta) {
         meta.textContent = data.truncated
-          ? `แนบแล้ว · ${data.path} (ตัดที่ 64KB)`
-          : `แนบแล้ว · ${data.path}`;
+          ? t("แนบแล้ว · {path} (ตัดที่ 64KB)", { path: data.path })
+          : t("แนบแล้ว · {path}", { path: data.path });
       }
     } catch (error) {
-      if (meta) meta.textContent = `แนบไม่ได้: ${error.message}`;
+      if (meta)
+        meta.textContent = t("แนบไม่ได้: {message}", {
+          message: error.message,
+        });
     }
   }
 

@@ -5,6 +5,8 @@
   "use strict";
 
   const $ = (sel) => document.querySelector(sel);
+  const t = (text, vars) => (window.PARI18n ? window.PARI18n.t(text, vars) : text);
+  const locale = () => (window.PARI18n ? window.PARI18n.locale() : "th-TH");
 
   let fetchJson = null;
   let selected = null;
@@ -23,7 +25,7 @@
     if (!value) return "";
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return "";
-    return date.toLocaleString("th-TH", {
+    return date.toLocaleString(locale(), {
       day: "2-digit",
       month: "short",
       hour: "2-digit",
@@ -67,20 +69,22 @@
 
   async function load() {
     const list = $("#trace-list");
-    list.replaceChildren(empty("กำลังโหลด..."));
+    list.replaceChildren(empty(t("กำลังโหลด...")));
     try {
       const response = await fetchJson("/api/agent/traces?limit=30");
       const payload = await response.json();
       renderList(payload.traces || []);
     } catch (error) {
-      list.replaceChildren(empty(`โหลด traces ไม่ได้: ${error.message}`));
+      list.replaceChildren(
+        empty(t("โหลด traces ไม่ได้: {message}", { message: error.message }))
+      );
     }
   }
 
   function renderList(traces) {
     const list = $("#trace-list");
     if (!traces.length) {
-      list.replaceChildren(empty("ยังไม่มี run — ส่งข้อความให้ agent ก่อน"));
+      list.replaceChildren(empty(t("ยังไม่มี run — ส่งข้อความให้ agent ก่อน")));
       return;
     }
     list.replaceChildren();
@@ -113,7 +117,7 @@
     selected = traceId;
     const detail = $("#trace-detail");
     const steps = $("#trace-steps");
-    steps.replaceChildren(empty("กำลังโหลด..."));
+    steps.replaceChildren(empty(t("กำลังโหลด...")));
     detail.hidden = false;
     $("#trace-list").hidden = true;
     $("#trace-detail-title").textContent = traceId;
@@ -121,7 +125,9 @@
       const response = await fetchJson(`/api/agent/traces/${encodeURIComponent(traceId)}`);
       renderTrace(await response.json());
     } catch (error) {
-      steps.replaceChildren(empty(`โหลด trace ไม่ได้: ${error.message}`));
+      steps.replaceChildren(
+        empty(t("โหลด trace ไม่ได้: {message}", { message: error.message }))
+      );
     }
   }
 
@@ -179,10 +185,11 @@
       steps.append(card);
     }
 
-    if (!(trace.steps || []).length) steps.append(empty("trace นี้ไม่มี step"));
+    if (!(trace.steps || []).length)
+      steps.append(empty(t("trace นี้ไม่มี step")));
 
     const raw = el("details", "trace-raw");
-    raw.append(el("summary", "", "JSON ดิบ"));
+    raw.append(el("summary", "", t("JSON ดิบ")));
     raw.append(el("pre", "", JSON.stringify(trace, null, 2)));
     steps.append(raw);
   }
@@ -217,4 +224,9 @@
     open,
     close,
   };
+
+  document.addEventListener("par:langchange", () => {
+    if (selected) showTrace(selected);
+    else if (document.body.classList.contains("traces-open")) load();
+  });
 })();

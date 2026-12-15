@@ -6,6 +6,8 @@
  * aloud; clicking the button during speech stops it and cancels the active run.
  */
 
+import { t } from "./core.js";
+
 const SETTINGS_URL = "/api/settings/voice";
 const TTS_URL = "/api/voice/tts";
 // Older builds hid the mic for good after a permission denial; clear that flag
@@ -28,14 +30,41 @@ export const VoiceState = Object.freeze({
   ERROR: "error",
 });
 
-const LABELS = {
-  [VoiceState.IDLE]: { icon: "🎤", text: "", hint: "พูดกับ agent (กดแล้วพูดได้เลย)" },
-  [VoiceState.STANDBY]: { icon: "👂", text: "รอคำเรียก", hint: "รอคำเรียก (cupid / คิวปิด) — กดเพื่อพูดเลย" },
-  [VoiceState.LISTENING]: { icon: "🔴", text: "กำลังฟัง…", hint: "กำลังฟัง — กดอีกครั้งเพื่อหยุด" },
-  [VoiceState.THINKING]: { icon: "💭", text: "กำลังคิด…", hint: "agent กำลังทำงาน" },
-  [VoiceState.SPEAKING]: { icon: "🔊", text: "กำลังพูด…", hint: "กดเพื่อหยุดเสียงและยกเลิก run" },
-  [VoiceState.ERROR]: { icon: "⚠️", text: "ลองใหม่", hint: "ฟังไม่สำเร็จ — กดเพื่อลองอีกครั้ง" },
-};
+// Built on demand so a language switch is picked up by the next repaint.
+function labels() {
+  return {
+    [VoiceState.IDLE]: {
+      icon: "🎤",
+      text: "",
+      hint: t("พูดกับ agent (กดแล้วพูดได้เลย)"),
+    },
+    [VoiceState.STANDBY]: {
+      icon: "👂",
+      text: t("รอคำเรียก"),
+      hint: t("รอคำเรียก (cupid / คิวปิด) — กดเพื่อพูดเลย"),
+    },
+    [VoiceState.LISTENING]: {
+      icon: "🔴",
+      text: t("กำลังฟัง…"),
+      hint: t("กำลังฟัง — กดอีกครั้งเพื่อหยุด"),
+    },
+    [VoiceState.THINKING]: {
+      icon: "💭",
+      text: t("กำลังคิด…"),
+      hint: t("agent กำลังทำงาน"),
+    },
+    [VoiceState.SPEAKING]: {
+      icon: "🔊",
+      text: t("กำลังพูด…"),
+      hint: t("กดเพื่อหยุดเสียงและยกเลิก run"),
+    },
+    [VoiceState.ERROR]: {
+      icon: "⚠️",
+      text: t("ลองใหม่"),
+      hint: t("ฟังไม่สำเร็จ — กดเพื่อลองอีกครั้ง"),
+    },
+  };
+}
 
 export function parseWakeWords(raw) {
   const list = String(raw || DEFAULT_WAKE_WORDS)
@@ -335,7 +364,8 @@ class VoiceController extends EventTarget {
     button.hidden = hidden;
     if (hidden) return;
 
-    const info = LABELS[this.state] || LABELS[VoiceState.IDLE];
+    const all = labels();
+    const info = all[this.state] || all[VoiceState.IDLE];
     const label = info.text ? `${info.icon} ${info.text}` : info.icon;
     button.dataset.state = this.state;
     button.disabled = this.state === VoiceState.THINKING;
@@ -443,7 +473,7 @@ class VoiceController extends EventTarget {
           this.finishSpeech(text);
           return;
         }
-        this.notify("เสียงจากเซิร์ฟเวอร์ใช้ไม่ได้ — ใช้เสียงเบราว์เซอร์แทน");
+        this.notify(t("เสียงจากเซิร์ฟเวอร์ใช้ไม่ได้ — ใช้เสียงเบราว์เซอร์แทน"));
         if (this.supportedTts) this.speakBrowser(text);
         else this.finishSpeech(text);
       });
@@ -625,20 +655,20 @@ class VoiceController extends EventTarget {
       if (code === "not-allowed" || code === "service-not-allowed") {
         this.liveMode = false;
         this.setWakeConfig({ enabled: false });
-        this.setState(VoiceState.ERROR, "⚠️ ยังไม่ได้อนุญาตไมโครโฟน");
+        this.setState(VoiceState.ERROR, `⚠️ ${t("ยังไม่ได้อนุญาตไมโครโฟน")}`);
         this.notify(
-          "เบราว์เซอร์ไม่อนุญาตไมโครโฟน — เปิดสิทธิ์จากไอคอนไมค์ของเบราว์เซอร์ แล้วกดปุ่มอีกครั้ง"
+          t("เบราว์เซอร์ไม่อนุญาตไมโครโฟน — เปิดสิทธิ์จากไอคอนไมค์ของเบราว์เซอร์ แล้วกดปุ่มอีกครั้ง")
         );
         return;
       }
       const message =
         code === "no-speech"
-          ? "ไม่ได้ยินเสียง ลองอีกครั้ง"
+          ? t("ไม่ได้ยินเสียง ลองอีกครั้ง")
           : code === "audio-capture"
-            ? "ไม่พบไมโครโฟน"
+            ? t("ไม่พบไมโครโฟน")
             : code === "network"
-              ? "เครือข่ายขัดข้องตอนฟัง"
-              : `ฟังไม่สำเร็จ (${code})`;
+              ? t("เครือข่ายขัดข้องตอนฟัง")
+              : t("ฟังไม่สำเร็จ ({code})", { code });
       this.setState(VoiceState.ERROR, `⚠️ ${message}`);
       this.notify(message);
     };
@@ -670,7 +700,7 @@ class VoiceController extends EventTarget {
       if (this.state === VoiceState.LISTENING) {
         this.stopListening();
         this.setState(VoiceState.IDLE);
-        this.notify("ไม่ได้ยินเสียง — กดไมค์แล้วพูดอีกครั้ง");
+        this.notify(t("ไม่ได้ยินเสียง — กดไมค์แล้วพูดอีกครั้ง"));
       }
     }, NO_SPEECH_MS);
   }
@@ -817,6 +847,9 @@ export const voice = new VoiceController();
 
 // Exposed for the classic scripts and for debugging from the console.
 window.PARVoice = voice;
+
+// Repaint the mic label/hint in the new language.
+document.addEventListener("par:langchange", () => voice.applyButton());
 
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", () => voice.init());

@@ -14,12 +14,17 @@
     }
   }
 
+  function label(theme) {
+    const text = theme === "light" ? "☀️ ธีมสว่าง" : "🌙 ธีมมืด";
+    return window.PARI18n ? window.PARI18n.t(text) : text;
+  }
+
   function apply(theme) {
     const next = theme === "light" ? "light" : "dark";
     root.dataset.theme = next;
     const btn = document.getElementById("theme-toggle");
     if (btn) {
-      btn.textContent = next === "light" ? "☀️ ธีมสว่าง" : "🌙 ธีมมืด";
+      btn.textContent = label(next);
       btn.setAttribute("aria-pressed", String(next === "light"));
     }
     return next;
@@ -51,4 +56,7 @@
     apply(readTheme());
     btn.addEventListener("click", () => window.PARTheme.toggle());
   });
+
+  // Relabel the toggle when the UI language changes.
+  document.addEventListener("par:langchange", () => apply(readTheme()));
 })();

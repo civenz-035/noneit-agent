@@ -577,6 +577,26 @@ body.sidebar-open .sidebar {
   margin: 6px 0;
 }
 
+/* Language selector row inside the settings dropdown */
+.dropdown-lang {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 2px 8px;
+}
+
+.dropdown-lang-label {
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.dropdown-lang .segment {
+  font-size: 11px;
+  padding: 3px 9px;
+}
+
 /* ---------- chat ---------- */
 
 .chat {
@@ -2837,7 +2857,6 @@ body.files-wide .files-drawer {
   color: var(--code-text);
 }
 
-:root[data-theme="light"] .send-btn,
 :root[data-theme="light"] .chip-btn.btn-primary {
   color: var(--accent-ink);
 }

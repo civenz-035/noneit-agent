@@ -1,5 +1,5 @@
 /* Tools menu, model loading, voice preferences, and System prompt modal. */
-import { $, api, closeMenus, el, setStatus, state } from "./core.js";
+import { $, api, closeMenus, el, setStatus, state, t } from "./core.js";
 import voice from "./voice.js";
 
 const RISK_LABEL = {
@@ -38,13 +38,12 @@ export function renderTools(payload) {
     if (tool.description) {
       meta.appendChild(el("span", "tool-desc", tool.description));
     }
-    meta.appendChild(
-      el(
-        "span",
-        `risk ${tool.risk_level}`,
-        RISK_LABEL[tool.risk_level] || tool.risk_level
-      )
-    );
+    // data-i18n lets a language switch retranslate the badge without
+    // re-rendering the list (which would reset the user's checkboxes).
+    const riskKey = RISK_LABEL[tool.risk_level] || tool.risk_level;
+    const risk = el("span", `risk ${tool.risk_level}`, t(riskKey));
+    risk.dataset.i18n = riskKey;
+    meta.appendChild(risk);
     item.appendChild(meta);
     list.appendChild(item);
   }
@@ -56,7 +55,11 @@ export async function loadTools() {
     renderTools(await response.json());
   } catch (error) {
     $("#tool-list").replaceChildren(
-      el("p", "empty", `โหลดเครื่องมือไม่ได้: ${error.message}`)
+      el(
+        "p",
+        "empty",
+        t("โหลดเครื่องมือไม่ได้: {message}", { message: error.message })
+      )
     );
   }
 }
@@ -89,7 +92,11 @@ export function promptMeta() {
   const text = $("#prompt-editor") ? $("#prompt-editor").value : "";
   const limit = promptState.maxChars || 8000;
   const mark = promptState.dirty[promptState.file] ? " · ยังไม่บันทึก" : "";
-  $("#prompt-meta").textContent = `${text.length} / ${limit} ตัวอักษร${mark}`;
+  $("#prompt-meta").textContent = t("{len} / {limit} ตัวอักษร{mark}", {
+    len: text.length,
+    limit,
+    mark: mark ? t(mark) : "",
+  });
 }
 
 export function selectPromptFile(name) {
@@ -119,7 +126,7 @@ export function closePromptModal() {
 }
 
 export async function loadPromptFiles() {
-  $("#prompt-meta").textContent = "กำลังโหลด...";
+  $("#prompt-meta").textContent = t("กำลังโหลด...");
   const response = await api("/api/agent/prompt");
   const data = await response.json();
   const keep = promptState.file || "SOUL.md";
@@ -139,7 +146,9 @@ export async function openPromptModal() {
   try {
     await loadPromptFiles();
   } catch (error) {
-    $("#prompt-meta").textContent = `โหลดไม่ได้: ${error.message}`;
+    $("#prompt-meta").textContent = t("โหลดไม่ได้: {message}", {
+      message: error.message,
+    });
   }
 }
 
@@ -149,7 +158,7 @@ export async function savePromptFile() {
   const file = promptState.file;
   const content = editor.value;
   button.disabled = true;
-  $("#prompt-meta").textContent = "กำลังบันทึก...";
+  $("#prompt-meta").textContent = t("กำลังบันทึก...");
   try {
     const response = await api("/api/agent/prompt", {
       method: "PUT",
@@ -161,9 +170,13 @@ export async function savePromptFile() {
     promptState.dirty[file] = false;
     promptState.maxChars = data.max_chars || promptState.maxChars;
     promptMeta();
-    $("#prompt-meta").textContent = `บันทึก ${file} แล้ว · มีผลกับ run ถัดไป`;
+    $("#prompt-meta").textContent = t("บันทึก {file} แล้ว · มีผลกับ run ถัดไป", {
+      file,
+    });
   } catch (error) {
-    $("#prompt-meta").textContent = `บันทึกไม่ได้: ${error.message}`;
+    $("#prompt-meta").textContent = t("บันทึกไม่ได้: {message}", {
+      message: error.message,
+    });
   } finally {
     button.disabled = false;
   }
@@ -200,7 +213,10 @@ export function updateVoiceLabels() {
   if (rateLabel) rateLabel.textContent = `${rate.toFixed(2)}x`;
   if (pitchLabel) {
     const tone = pitch <= 0.85 ? "ทุ้มต่ำ" : pitch >= 1.15 ? "แหลมใส" : "ปกติ";
-    pitchLabel.textContent = `${pitch.toFixed(2)}x · ${tone}`;
+    pitchLabel.textContent = t("{pitch}x · {tone}", {
+      pitch: pitch.toFixed(2),
+      tone: t(tone),
+    });
   }
 }
 
@@ -242,7 +258,7 @@ export async function saveVoiceSetting(patch) {
     applyVoiceSettings(data);
     voice.applySettings(data);
   } catch (error) {
-    setStatus(`บันทึกค่าเสียงไม่ได้: ${error.message}`, "error");
+    setStatus(t("บันทึกค่าเสียงไม่ได้: {message}", { message: error.message }), "error");
     loadVoiceSettings();
   }
 }

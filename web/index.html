@@ -12,38 +12,42 @@
     <link rel="stylesheet" href="/ui/css/chat.css" />
     <link rel="stylesheet" href="/ui/css/composer.css" />
     <link rel="stylesheet" href="/ui/css/sidebar.css" />
+    <script src="/ui/js/locales/en.js"></script>
+    <script src="/ui/js/i18n.js"></script>
     <script src="/ui/js/theme.js"></script>
   </head>
   <body>
     <div class="backdrop" id="backdrop" hidden></div>
 
-    <aside class="sidebar" id="sidebar" aria-label="แถบด้านข้าง">
+    <aside class="sidebar" id="sidebar" data-i18n-aria-label="แถบด้านข้าง" aria-label="แถบด้านข้าง">
       <div class="sidebar-top">
         <div class="brand">
           <span class="brand-mark">💘</span>
           <span class="brand-name">PAR</span>
         </div>
-        <button id="sidebar-close" class="icon-btn ghost" type="button" title="ปิดแถบ">✕</button>
+        <button id="sidebar-close" class="icon-btn ghost" type="button" data-i18n-title="ปิดแถบ" title="ปิดแถบ">✕</button>
       </div>
 
       <button id="new-session" class="new-chat" type="button">
-        <span class="plus">+</span> แชทใหม่
+        <span class="plus">+</span> <span data-i18n="แชทใหม่">แชทใหม่</span>
       </button>
 
       <div class="side-label">
-        <span>เซสชัน</span>
-        <button id="refresh-sessions" class="icon-btn ghost tiny" type="button" title="รีเฟรช">↻</button>
+        <span data-i18n="เซสชัน">เซสชัน</span>
+        <button id="refresh-sessions" class="icon-btn ghost tiny" type="button" data-i18n-title="รีเฟรช" title="รีเฟรช">↻</button>
       </div>
       <input
         id="session-search"
         class="session-search"
         type="search"
+        data-i18n-placeholder="ค้นหาเซสชัน…"
         placeholder="ค้นหาเซสชัน…"
+        data-i18n-aria-label="ค้นหาเซสชัน"
         aria-label="ค้นหาเซสชัน"
         autocomplete="off"
       />
       <ul id="session-list" class="session-list">
-        <li class="empty">ยังไม่มีเซสชัน</li>
+        <li class="empty" data-i18n="ยังไม่มีเซสชัน">ยังไม่มีเซสชัน</li>
       </ul>
 
       <div class="sidebar-foot">
@@ -58,84 +62,91 @@
     <main class="main">
       <header class="topbar">
         <div class="topbar-left">
-          <button id="sidebar-toggle" class="icon-btn" type="button" title="เมนู">☰</button>
+          <button id="sidebar-toggle" class="icon-btn" type="button" data-i18n-title="เมนู" title="เมนู">☰</button>
           <div class="title-block">
-            <h1 id="session-title">แชทใหม่</h1>
-            <span id="session-id-label" class="muted">ยังไม่ได้ระบุ session</span>
+            <h1 id="session-title" data-i18n="แชทใหม่">แชทใหม่</h1>
+            <span id="session-id-label" class="muted" data-i18n="ยังไม่ได้ระบุ session">ยังไม่ได้ระบุ session</span>
           </div>
         </div>
 
-        <nav class="view-tabs" aria-label="มุมมองหลัก">
+        <nav class="view-tabs" data-i18n-aria-label="มุมมองหลัก" aria-label="มุมมองหลัก">
           <button id="view-tab-chat" class="view-tab is-active" type="button">
-            💬 <span class="view-tab-label">แชท</span>
+            💬 <span class="view-tab-label" data-i18n="แชท">แชท</span>
           </button>
           <button id="view-tab-files" class="view-tab" type="button" aria-haspopup="true">
-            📁 <span class="view-tab-label">ไฟล์</span>
+            📁 <span class="view-tab-label" data-i18n="ไฟล์">ไฟล์</span>
           </button>
         </nav>
 
         <div class="topbar-right">
-          <span id="status" class="status idle">พร้อม</span>
+          <span id="status" class="status idle" data-i18n="พร้อม">พร้อม</span>
 
-          <button id="approvals-btn" class="chip-btn warn hidden" type="button" title="รายการรออนุมัติ">
+          <button id="approvals-btn" class="chip-btn warn hidden" type="button" data-i18n-title="รายการรออนุมัติ" title="รายการรออนุมัติ">
             <span class="dot"></span>
-            <span>รออนุมัติ</span>
+            <span data-i18n="รออนุมัติ">รออนุมัติ</span>
             <span id="approval-count" class="pill">0</span>
           </button>
 
           <div class="menu-wrap">
             <button id="tools-btn" class="chip-btn" type="button" aria-haspopup="true" aria-expanded="false">
-              เครื่องมือ <span id="tool-count" class="pill">0</span>
+              <span data-i18n="เครื่องมือ">เครื่องมือ</span> <span id="tool-count" class="pill">0</span>
             </button>
             <div id="tools-menu" class="dropdown" hidden>
               <div class="dropdown-head">
-                <span>เครื่องมือที่เปิดใช้</span>
-                <span class="muted tiny">ป้ายสี = ระดับความเสี่ยง</span>
+                <span data-i18n="เครื่องมือที่เปิดใช้">เครื่องมือที่เปิดใช้</span>
+                <span class="muted tiny" data-i18n="ป้ายสี = ระดับความเสี่ยง">ป้ายสี = ระดับความเสี่ยง</span>
               </div>
               <div id="tool-list" class="tool-list">
-                <p class="empty">กำลังโหลด...</p>
+                <p class="empty" data-i18n="กำลังโหลด...">กำลังโหลด...</p>
               </div>
-              <p class="dropdown-note">งานเขียนไฟล์/คำสั่งอันตรายจะหยุดรออนุมัติเสมอ</p>
+              <p class="dropdown-note" data-i18n="งานเขียนไฟล์/คำสั่งอันตรายจะหยุดรออนุมัติเสมอ">งานเขียนไฟล์/คำสั่งอันตรายจะหยุดรออนุมัติเสมอ</p>
             </div>
           </div>
 
           <div class="menu-wrap">
             <button id="settings-btn" class="chip-btn" type="button" aria-haspopup="true" aria-expanded="false">
-              ตั้งค่า
+              <span data-i18n="ตั้งค่า">ตั้งค่า</span>
             </button>
             <div id="settings-menu" class="dropdown narrow" hidden>
               <label class="field">
-                <span>จำนวน step สูงสุด</span>
+                <span data-i18n="จำนวน step สูงสุด">จำนวน step สูงสุด</span>
                 <input id="max-steps" type="number" min="1" max="20" value="5" />
               </label>
               <label class="switch">
                 <input id="enable-mesh" type="checkbox" />
-                <span>เปิด agent mesh</span>
+                <span data-i18n="เปิด agent mesh">เปิด agent mesh</span>
               </label>
-              <p class="dropdown-note">mesh = ให้หัวหน้า agent เรียก specialist ช่วยงาน</p>
+              <p class="dropdown-note" data-i18n="mesh = ให้หัวหน้า agent เรียก specialist ช่วยงาน">mesh = ให้หัวหน้า agent เรียก specialist ช่วยงาน</p>
               <hr class="dropdown-sep" />
+              <div class="dropdown-lang">
+                <span class="dropdown-lang-label" data-i18n="ภาษา / Language">ภาษา / Language</span>
+                <div id="lang-select" class="segmented" role="group" data-i18n-aria-label="ภาษา / Language" aria-label="ภาษา / Language">
+                  <button class="segment is-active" type="button" data-lang="th" aria-pressed="true">ไทย</button>
+                  <button class="segment" type="button" data-lang="en" aria-pressed="false">English</button>
+                </div>
+              </div>
               <button id="theme-toggle" class="dropdown-action" type="button" aria-pressed="false">
                 🌙 ธีมมืด
               </button>
-              <button id="voice-settings-open" class="dropdown-action" type="button">
+              <button id="voice-settings-open" class="dropdown-action" type="button" data-i18n="ตั้งค่าเสียง (Voice)">
                 ตั้งค่าเสียง (Voice)
               </button>
-              <button id="prompt-open" class="dropdown-action" type="button">
+              <button id="prompt-open" class="dropdown-action" type="button" data-i18n="แก้ system prompt (SOUL / AGENTS)">
                 แก้ system prompt (SOUL / AGENTS)
               </button>
-              <button id="whatsapp-open" class="dropdown-action" type="button">
+              <button id="whatsapp-open" class="dropdown-action" type="button" data-i18n="สถานะ WhatsApp / QR">
                 สถานะ WhatsApp / QR
               </button>
-              <button id="scheduler-open" class="dropdown-action" type="button">
+              <button id="scheduler-open" class="dropdown-action" type="button" data-i18n="ตารางงานอัตโนมัติ (Scheduler)">
                 ตารางงานอัตโนมัติ (Scheduler)
               </button>
-              <button id="traces-open" class="dropdown-action" type="button">
+              <button id="traces-open" class="dropdown-action" type="button" data-i18n="Traces ล่าสุด (debug)">
                 Traces ล่าสุด (debug)
               </button>
               <hr class="dropdown-sep" />
               <div id="auth-status-row" class="auth-status-row">
-                <span class="muted tiny">สิทธิ์: <strong id="auth-role-badge">Local Dev</strong></span>
-                <button id="auth-logout-btn" class="chip-btn" type="button" hidden>ออกจากระบบ</button>
+                <span class="muted tiny"><span data-i18n="สิทธิ์:">สิทธิ์:</span> <strong id="auth-role-badge">Local Dev</strong></span>
+                <button id="auth-logout-btn" class="chip-btn" type="button" data-i18n="ออกจากระบบ" hidden>ออกจากระบบ</button>
               </div>
             </div>
           </div>
@@ -145,51 +156,53 @@
       <div id="chat" class="chat">
         <div class="welcome">
           <div class="welcome-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 7.5v9L12 21l7.5-4.5v-9L12 3Z"/><path d="m8.5 12 2.4 2.4 4.6-4.8"/></svg></div>
-          <h2>วันนี้ให้ช่วยอะไรดีครับ</h2>
-          <p>พิมพ์คำสั่ง แล้ว agent จะคิด ใช้เครื่องมือ และตอบกลับให้</p>
+          <h2 data-i18n="วันนี้ให้ช่วยอะไรดีครับ">วันนี้ให้ช่วยอะไรดีครับ</h2>
+          <p data-i18n="พิมพ์คำสั่ง แล้ว agent จะคิด ใช้เครื่องมือ และตอบกลับให้">พิมพ์คำสั่ง แล้ว agent จะคิด ใช้เครื่องมือ และตอบกลับให้</p>
           <div class="suggestions">
             <button type="button" data-prompt="ตอนนี้กี่โมงแล้ว">
               <span class="suggestion-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>
-              <span class="suggestion-text">ตอนนี้กี่โมงแล้ว</span>
+              <span class="suggestion-text" data-i18n="ตอนนี้กี่โมงแล้ว">ตอนนี้กี่โมงแล้ว</span>
             </button>
             <button type="button" data-prompt="ช่วยคำนวณ 347 คูณ 29 ให้หน่อย">
               <span class="suggestion-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M8.5 8h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 15.5h.01M12 15.5h.01M15.5 15.5h.01"/></svg></span>
-              <span class="suggestion-text">คำนวณ 347 × 29</span>
+              <span class="suggestion-text" data-i18n="คำนวณ 347 × 29">คำนวณ 347 × 29</span>
             </button>
             <button type="button" data-prompt="ช่วยดูว่ามีไฟล์อะไรในโฟลเดอร์นี้บ้าง">
               <span class="suggestion-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h4l2 2h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-9Z"/></svg></span>
-              <span class="suggestion-text">ดูไฟล์ในโฟลเดอร์</span>
+              <span class="suggestion-text" data-i18n="ดูไฟล์ในโฟลเดอร์">ดูไฟล์ในโฟลเดอร์</span>
             </button>
             <button type="button" data-prompt="ช่วยสรุปว่าโปรเจกต์นี้มีอะไรบ้าง">
               <span class="suggestion-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h9l3.5 3.5v13.5H6V3.5Z"/><path d="M9 10h6M9 13.5h6M9 17h4"/></svg></span>
-              <span class="suggestion-text">สรุปภาพรวมโปรเจกต์</span>
+              <span class="suggestion-text" data-i18n="สรุปภาพรวมโปรเจกต์">สรุปภาพรวมโปรเจกต์</span>
             </button>
           </div>
         </div>
       </div>
 
-      <button id="scroll-bottom" class="scroll-bottom hidden" type="button" title="ไปข้อความล่าสุด">
+      <button id="scroll-bottom" class="scroll-bottom hidden" type="button" data-i18n-title="ไปข้อความล่าสุด" title="ไปข้อความล่าสุด">
         ↓
       </button>
 
       <div class="composer-wrap">
         <form id="composer" class="composer">
-          <div id="slash-menu" class="slash-menu" role="listbox" aria-label="คำสั่ง" hidden></div>
+          <div id="slash-menu" class="slash-menu" role="listbox" data-i18n-aria-label="คำสั่ง" aria-label="คำสั่ง" hidden></div>
           <div id="attachments" class="attachments" hidden></div>
           <div id="attach-row" class="attach-row" hidden>
             <input
               id="attach-path"
               type="text"
+              data-i18n-placeholder="path ใน workspace เช่น README.md"
               placeholder="path ใน workspace เช่น README.md"
               autocomplete="off"
             />
-            <button id="attach-submit" class="chip-btn" type="button">แนบ</button>
-            <button id="attach-cancel" class="chip-btn ghost" type="button">ยกเลิก</button>
+            <button id="attach-submit" class="chip-btn" type="button" data-i18n="แนบ">แนบ</button>
+            <button id="attach-cancel" class="chip-btn ghost" type="button" data-i18n="ยกเลิก">ยกเลิก</button>
             <span id="attach-meta" class="muted tiny"></span>
           </div>
           <textarea
             id="prompt"
             rows="1"
+            data-i18n-placeholder="พิมพ์คำสั่ง..."
             placeholder="พิมพ์คำสั่ง..."
             autocomplete="off"
           ></textarea>
@@ -202,22 +215,23 @@
                   type="button"
                   aria-haspopup="true"
                   aria-expanded="false"
+                  data-i18n-title="แนบไฟล์เป็น context"
                   title="แนบไฟล์เป็น context"
                 >
                   +
                 </button>
                 <div id="attach-menu" class="dropdown up attach-menu" hidden>
-                  <button id="attach-file" class="dropdown-action" type="button">
+                  <button id="attach-file" class="dropdown-action" type="button" data-i18n="แนบไฟล์จาก workspace">
                     แนบไฟล์จาก workspace
                   </button>
                   <hr class="dropdown-sep" />
-                  <button id="attach-open-folder" class="dropdown-action" type="button">
+                  <button id="attach-open-folder" class="dropdown-action" type="button" data-i18n="📂 เปิดโฟลเดอร์เป็น workspace…">
                     📂 เปิดโฟลเดอร์เป็น workspace…
                   </button>
-                  <button id="attach-open-file" class="dropdown-action" type="button">
+                  <button id="attach-open-file" class="dropdown-action" type="button" data-i18n="📄 เปิดไฟล์…">
                     📄 เปิดไฟล์…
                   </button>
-                  <p class="dropdown-note">ไฟล์จะถูกส่งเป็น context ของข้อความถัดไป (สูงสุด 64KB)</p>
+                  <p class="dropdown-note" data-i18n="ไฟล์จะถูกส่งเป็น context ของข้อความถัดไป (สูงสุด 64KB)">ไฟล์จะถูกส่งเป็น context ของข้อความถัดไป (สูงสุด 64KB)</p>
                 </div>
               </div>
               <div class="menu-wrap">
@@ -227,6 +241,7 @@
                   type="button"
                   aria-haspopup="listbox"
                   aria-expanded="false"
+                  data-i18n-title="เลือกโมเดล"
                   title="เลือกโมเดล"
                 >
                   <span id="model-label">default</span>
@@ -242,6 +257,7 @@
                 class="voice-live-btn"
                 type="button"
                 aria-pressed="false"
+                data-i18n-title="Live Mode: คุยด้วยเสียงต่อเนื่องจนกว่าจะกดปิด"
                 title="Live Mode: คุยด้วยเสียงต่อเนื่องจนกว่าจะกดปิด"
                 hidden
               >
@@ -255,99 +271,100 @@
                 data-state="idle"
                 aria-pressed="false"
                 aria-label="🎤 Voice"
+                data-i18n-title="พูดกับ agent (กดแล้วพูดได้เลย)"
                 title="พูดกับ agent (กดแล้วพูดได้เลย)"
                 hidden
               >
                 <span class="voice-label">🎤</span>
               </button>
-              <button id="stop-run" class="send-btn stop-btn hidden" type="button" title="หยุดการทำงาน">
+              <button id="stop-run" class="send-btn stop-btn hidden" type="button" data-i18n-title="หยุดการทำงาน" title="หยุดการทำงาน">
                 ■
               </button>
-              <button id="send" class="send-btn" type="submit" title="ส่ง (Enter)">↑</button>
+              <button id="send" class="send-btn" type="submit" data-i18n-title="ส่ง (Enter)" title="ส่ง (Enter)">↑</button>
             </div>
           </div>
         </form>
-        <p class="composer-hint">Enter ส่ง · Shift+Enter ขึ้นบรรทัดใหม่ · + แนบไฟล์</p>
+        <p class="composer-hint" data-i18n="Enter ส่ง · Shift+Enter ขึ้นบรรทัดใหม่ · + แนบไฟล์">Enter ส่ง · Shift+Enter ขึ้นบรรทัดใหม่ · + แนบไฟล์</p>
       </div>
     </main>
 
-    <aside class="drawer" id="approvals-drawer" aria-label="รายการรออนุมัติ">
+    <aside class="drawer" id="approvals-drawer" data-i18n-aria-label="รายการรออนุมัติ" aria-label="รายการรออนุมัติ">
       <div class="drawer-head">
         <div>
-          <h2>รออนุมัติ</h2>
-          <p class="muted tiny">agent หยุดรอ เพราะจะทำงานที่ต้องให้พี่โจยืนยัน</p>
+          <h2 data-i18n="รออนุมัติ">รออนุมัติ</h2>
+          <p class="muted tiny" data-i18n="agent หยุดรอ เพราะต้องได้รับการยืนยันจากคุณ">agent หยุดรอ เพราะต้องได้รับการยืนยันจากคุณ</p>
         </div>
-        <button id="drawer-close" class="icon-btn ghost" type="button" title="ปิด">✕</button>
+        <button id="drawer-close" class="icon-btn ghost" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
       </div>
       <div id="pending-approvals" class="approval-list">
-        <p class="empty">ไม่มีรายการ</p>
+        <p class="empty" data-i18n="ไม่มีรายการ">ไม่มีรายการ</p>
       </div>
     </aside>
 
-    <aside class="drawer" id="scheduler-drawer" aria-label="ตารางงานอัตโนมัติ">
+    <aside class="drawer" id="scheduler-drawer" data-i18n-aria-label="ตารางงานอัตโนมัติ" aria-label="ตารางงานอัตโนมัติ">
       <div class="drawer-head">
         <div>
-          <h2>ตารางงานอัตโนมัติ</h2>
-          <p class="muted tiny">agent รันตามเวลา แล้วสรุปเข้า WhatsApp ได้</p>
+          <h2 data-i18n="ตารางงานอัตโนมัติ">ตารางงานอัตโนมัติ</h2>
+          <p class="muted tiny" data-i18n="agent รันตามเวลา แล้วสรุปเข้า WhatsApp ได้">agent รันตามเวลา แล้วสรุปเข้า WhatsApp ได้</p>
         </div>
         <div class="trace-head-actions">
-          <button id="scheduler-refresh" class="icon-btn ghost" type="button" title="รีเฟรช">↻</button>
-          <button id="scheduler-close" class="icon-btn ghost" type="button" title="ปิด">✕</button>
+          <button id="scheduler-refresh" class="icon-btn ghost" type="button" data-i18n-title="รีเฟรช" title="รีเฟรช">↻</button>
+          <button id="scheduler-close" class="icon-btn ghost" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
         </div>
       </div>
       <form id="scheduler-form" class="scheduler-form">
         <label class="field">
-          <span>ชื่องาน</span>
-          <input id="scheduler-name" type="text" maxlength="120" placeholder="สรุปข่าว AI เช้า" />
+          <span data-i18n="ชื่องาน">ชื่องาน</span>
+          <input id="scheduler-name" type="text" maxlength="120" data-i18n-placeholder="สรุปข่าว AI เช้า" placeholder="สรุปข่าว AI เช้า" />
         </label>
         <label class="field">
-          <span>คำสั่ง (prompt)</span>
-          <textarea id="scheduler-prompt" rows="3" maxlength="2000" placeholder="สรุปข่าว AI เด่นวันนี้ 5 ข้อ"></textarea>
+          <span data-i18n="คำสั่ง (prompt)">คำสั่ง (prompt)</span>
+          <textarea id="scheduler-prompt" rows="3" maxlength="2000" data-i18n-placeholder="สรุปข่าว AI เด่นวันนี้ 5 ข้อ" placeholder="สรุปข่าว AI เด่นวันนี้ 5 ข้อ"></textarea>
         </label>
         <label class="field">
-          <span>ความถี่</span>
+          <span data-i18n="ความถี่">ความถี่</span>
           <select id="scheduler-mode">
-            <option value="interval">ทุก ๆ กี่นาที</option>
+            <option value="interval" data-i18n="ทุก ๆ กี่นาที">ทุก ๆ กี่นาที</option>
             <option value="cron">cron</option>
           </select>
         </label>
         <label class="field" id="scheduler-interval-field">
-          <span>นาที (อย่างน้อย 1)</span>
+          <span data-i18n="นาที (อย่างน้อย 1)">นาที (อย่างน้อย 1)</span>
           <input id="scheduler-interval" type="number" min="1" value="60" />
         </label>
         <label class="field" id="scheduler-cron-field" hidden>
-          <span>cron เช่น 0 8 * * *</span>
+          <span data-i18n="cron เช่น 0 8 * * *">cron เช่น 0 8 * * *</span>
           <input id="scheduler-cron" type="text" placeholder="0 8 * * *" />
         </label>
         <label class="field">
-          <span>ส่งผลเข้า WhatsApp (เบอร์/chat id ปลายทาง, เว้นว่าง = เก็บไว้ในแชท)</span>
+          <span data-i18n="ส่งผลเข้า WhatsApp (เบอร์/chat id ปลายทาง, เว้นว่าง = เก็บไว้ในแชท)">ส่งผลเข้า WhatsApp (เบอร์/chat id ปลายทาง, เว้นว่าง = เก็บไว้ในแชท)</span>
           <input id="scheduler-recipient" type="text" placeholder="" />
         </label>
         <p id="scheduler-form-status" class="muted tiny" role="status"></p>
-        <button class="chip-btn" type="submit">เพิ่มงาน</button>
+        <button class="chip-btn" type="submit" data-i18n="เพิ่มงาน">เพิ่มงาน</button>
       </form>
       <div id="scheduler-list" class="scheduler-list">
-        <p class="empty">กำลังโหลด...</p>
+        <p class="empty" data-i18n="กำลังโหลด...">กำลังโหลด...</p>
       </div>
     </aside>
 
-    <aside class="drawer" id="traces-drawer" aria-label="Traces">
+    <aside class="drawer" id="traces-drawer" data-i18n-aria-label="Traces" aria-label="Traces">
       <div class="drawer-head">
         <div>
           <h2>Traces</h2>
-          <p class="muted tiny">ทุก run: step, tool, latency, tokens, error</p>
+          <p class="muted tiny" data-i18n="ทุก run: step, tool, latency, tokens, error">ทุก run: step, tool, latency, tokens, error</p>
         </div>
         <div class="trace-head-actions">
-          <button id="traces-refresh" class="icon-btn ghost" type="button" title="รีเฟรช">↻</button>
-          <button id="traces-close" class="icon-btn ghost" type="button" title="ปิด">✕</button>
+          <button id="traces-refresh" class="icon-btn ghost" type="button" data-i18n-title="รีเฟรช" title="รีเฟรช">↻</button>
+          <button id="traces-close" class="icon-btn ghost" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
         </div>
       </div>
       <div id="trace-list" class="trace-list">
-        <p class="empty">กำลังโหลด...</p>
+        <p class="empty" data-i18n="กำลังโหลด...">กำลังโหลด...</p>
       </div>
       <div id="trace-detail" class="trace-detail" hidden>
         <div class="trace-detail-head">
-          <button id="trace-back" class="chip-btn" type="button">← กลับ</button>
+          <button id="trace-back" class="chip-btn" type="button" data-i18n="← กลับ">← กลับ</button>
           <span id="trace-detail-title" class="muted tiny trace-id"></span>
         </div>
         <div id="trace-steps" class="trace-steps"></div>
@@ -359,20 +376,20 @@
         <div class="modal-head">
           <div>
             <h2 id="prompt-title">System prompt</h2>
-            <p class="muted tiny">SOUL.md = ตัวตน/ภาษา/โทน · AGENTS.md = กติกาการทำงาน · มีผลกับ run ถัดไปทันที</p>
+            <p class="muted tiny" data-i18n="SOUL.md = ตัวตน/ภาษา/โทน · AGENTS.md = กติกาการทำงาน · มีผลกับ run ถัดไปทันที">SOUL.md = ตัวตน/ภาษา/โทน · AGENTS.md = กติกาการทำงาน · มีผลกับ run ถัดไปทันที</p>
           </div>
-          <button id="prompt-close" class="icon-btn ghost" type="button" title="ปิด">✕</button>
+          <button id="prompt-close" class="icon-btn ghost" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
         </div>
         <div class="prompt-tabs" role="tablist">
           <button class="prompt-tab is-active" data-file="SOUL.md" type="button" role="tab">SOUL.md</button>
           <button class="prompt-tab" data-file="AGENTS.md" type="button" role="tab">AGENTS.md</button>
         </div>
-        <textarea id="prompt-editor" class="prompt-editor" spellcheck="false" aria-label="แก้ไข prompt"></textarea>
+        <textarea id="prompt-editor" class="prompt-editor" spellcheck="false" data-i18n-aria-label="แก้ไข prompt" aria-label="แก้ไข prompt"></textarea>
         <div class="modal-foot">
-          <span id="prompt-meta" class="muted tiny">0 / 8000 ตัวอักษร</span>
+          <span id="prompt-meta" class="muted tiny" data-i18n="0 / 8000 ตัวอักษร">0 / 8000 ตัวอักษร</span>
           <div class="modal-actions">
-            <button id="prompt-reload" class="chip-btn" type="button">โหลดใหม่</button>
-            <button id="prompt-save" class="chip-btn btn-primary" type="button">บันทึก</button>
+            <button id="prompt-reload" class="chip-btn" type="button" data-i18n="โหลดใหม่">โหลดใหม่</button>
+            <button id="prompt-save" class="chip-btn btn-primary" type="button" data-i18n="บันทึก">บันทึก</button>
           </div>
         </div>
       </div>
@@ -383,40 +400,40 @@
         <div class="modal-head">
           <div>
             <h2 id="wa-title">WhatsApp Gateway (Baileys)</h2>
-            <p class="muted tiny">ตรวจสถานะการเชื่อมต่อ สแกน QR Code และทดสอบส่งข้อความ</p>
+            <p class="muted tiny" data-i18n="ตรวจสถานะการเชื่อมต่อ สแกน QR Code และทดสอบส่งข้อความ">ตรวจสถานะการเชื่อมต่อ สแกน QR Code และทดสอบส่งข้อความ</p>
           </div>
-          <button id="wa-close" class="icon-btn ghost" type="button" title="ปิด">✕</button>
+          <button id="wa-close" class="icon-btn ghost" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
         </div>
         <div class="wa-panel">
           <div class="wa-status-row">
-            <span id="wa-badge" class="wa-badge">กำลังตรวจสอบ...</span>
+            <span id="wa-badge" class="wa-badge" data-i18n="กำลังตรวจสอบ...">กำลังตรวจสอบ...</span>
             <span id="wa-phone" class="muted tiny"></span>
           </div>
           <p id="wa-gateway-url" class="muted tiny"></p>
           <div id="wa-qr-wrap" class="wa-qr-box" hidden>
-            <p class="tiny">สแกน QR Code นี้ด้วย WhatsApp → Linked Devices</p>
+            <p class="tiny" data-i18n="สแกน QR Code นี้ด้วย WhatsApp → Linked Devices">สแกน QR Code นี้ด้วย WhatsApp → Linked Devices</p>
             <img id="wa-qr-img" alt="WhatsApp QR Code" />
           </div>
           <form id="wa-test-form" class="wa-test-form">
             <label class="field">
-              <span>ส่งข้อความทดสอบ (เบอร์/JID เช่น 66812345678)</span>
+              <span data-i18n="ส่งข้อความทดสอบ (เบอร์/JID เช่น 66812345678)">ส่งข้อความทดสอบ (เบอร์/JID เช่น 66812345678)</span>
               <input id="wa-to" type="text" placeholder="66812345678" autocomplete="off" />
             </label>
             <label class="field">
-              <span>ข้อความ</span>
-              <input id="wa-text" type="text" placeholder="สวัสดีจาก Personal Agent" autocomplete="off" />
+              <span data-i18n="ข้อความ">ข้อความ</span>
+              <input id="wa-text" type="text" data-i18n-placeholder="สวัสดีจาก Personal Agent" placeholder="สวัสดีจาก Personal Agent" autocomplete="off" />
             </label>
             <div class="wa-test-actions">
               <span id="wa-send-meta" class="muted tiny"></span>
-              <button id="wa-send-btn" class="chip-btn btn-primary" type="submit">ส่งทดสอบ</button>
+              <button id="wa-send-btn" class="chip-btn btn-primary" type="submit" data-i18n="ส่งทดสอบ">ส่งทดสอบ</button>
             </div>
           </form>
         </div>
         <div class="modal-foot">
           <span id="wa-error" class="muted tiny"></span>
           <div class="modal-actions">
-            <button id="wa-reset" class="chip-btn" type="button">ขอ QR ใหม่</button>
-            <button id="wa-refresh" class="chip-btn" type="button">รีเฟรชสถานะ</button>
+            <button id="wa-reset" class="chip-btn" type="button" data-i18n="ขอ QR ใหม่">ขอ QR ใหม่</button>
+            <button id="wa-refresh" class="chip-btn" type="button" data-i18n="รีเฟรชสถานะ">รีเฟรชสถานะ</button>
           </div>
         </div>
       </div>
@@ -426,68 +443,68 @@
       <div class="modal-card voice-modal-card" role="dialog" aria-modal="true" aria-labelledby="voice-modal-title">
         <div class="modal-head">
           <div>
-            <h2 id="voice-modal-title">ตั้งค่าเสียง (Voice)</h2>
-            <p class="muted tiny">ปรับรูปแบบเสียง ความเร็ว โทนเสียงทุ้ม-แหลม และคำเรียก</p>
+            <h2 id="voice-modal-title" data-i18n="ตั้งค่าเสียง (Voice)">ตั้งค่าเสียง (Voice)</h2>
+            <p class="muted tiny" data-i18n="ปรับรูปแบบเสียง ความเร็ว โทนเสียงทุ้ม-แหลม และคำเรียก">ปรับรูปแบบเสียง ความเร็ว โทนเสียงทุ้ม-แหลม และคำเรียก</p>
           </div>
-          <button id="voice-close" class="icon-btn ghost" type="button" title="ปิด">✕</button>
+          <button id="voice-close" class="icon-btn ghost" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
         </div>
         <div class="voice-panel">
           <label class="switch">
             <input id="voice-enabled" type="checkbox" checked />
-            <span>เปิดโหมดเสียง (Voice)</span>
+            <span data-i18n="เปิดโหมดเสียง (Voice)">เปิดโหมดเสียง (Voice)</span>
           </label>
           <div class="voice-grid">
             <label class="field">
-              <span>เสียงพูด</span>
+              <span data-i18n="เสียงพูด">เสียงพูด</span>
               <select id="voice-gender">
-                <option value="female">ผู้หญิง</option>
-                <option value="male">ผู้ชาย</option>
+                <option value="female" data-i18n="ผู้หญิง">ผู้หญิง</option>
+                <option value="male" data-i18n="ผู้ชาย">ผู้ชาย</option>
               </select>
             </label>
             <label class="field">
-              <span>เสียงบนเว็บ</span>
+              <span data-i18n="เสียงบนเว็บ">เสียงบนเว็บ</span>
               <select id="voice-engine">
-                <option value="browser">เบราว์เซอร์</option>
-                <option value="server">เซิร์ฟเวอร์</option>
+                <option value="browser" data-i18n="เบราว์เซอร์">เบราว์เซอร์</option>
+                <option value="server" data-i18n="เซิร์ฟเวอร์">เซิร์ฟเวอร์</option>
               </select>
             </label>
             <label class="field">
-              <span>ตอบกลับ WhatsApp</span>
+              <span data-i18n="ตอบกลับ WhatsApp">ตอบกลับ WhatsApp</span>
               <select id="voice-whatsapp-reply">
-                <option value="text">ข้อความ</option>
-                <option value="voice">เสียง</option>
-                <option value="both">ทั้งคู่</option>
+                <option value="text" data-i18n="ข้อความ">ข้อความ</option>
+                <option value="voice" data-i18n="เสียง">เสียง</option>
+                <option value="both" data-i18n="ทั้งคู่">ทั้งคู่</option>
               </select>
             </label>
             <label class="field">
-              <span>คำเรียก (คั่นด้วย ,)</span>
+              <span data-i18n="คำเรียก (คั่นด้วย ,)">คำเรียก (คั่นด้วย ,)</span>
               <input id="voice-wake-word" class="wide" type="text" value="cupid, คิวปิด" placeholder="cupid, คิวปิด" />
             </label>
           </div>
           <label class="range-field">
             <div class="range-head">
-              <span>ความเร็วเสียงพูด</span>
+              <span data-i18n="ความเร็วเสียงพูด">ความเร็วเสียงพูด</span>
               <span id="voice-rate-val" class="muted tiny">1.00x</span>
             </div>
             <input id="voice-rate" type="range" min="0.6" max="1.6" step="0.05" value="1" />
           </label>
           <label class="range-field">
             <div class="range-head">
-              <span>โทนเสียง (ทุ้มต่ำ ↔ แหลมใส)</span>
-              <span id="voice-pitch-val" class="muted tiny">1.00x · ปกติ</span>
+              <span data-i18n="โทนเสียง (ทุ้มต่ำ ↔ แหลมใส)">โทนเสียง (ทุ้มต่ำ ↔ แหลมใส)</span>
+              <span id="voice-pitch-val" class="muted tiny" data-i18n="1.00x · ปกติ">1.00x · ปกติ</span>
             </div>
             <input id="voice-pitch" type="range" min="0.65" max="1.35" step="0.05" value="1" />
           </label>
           <label class="switch">
             <input id="voice-wake-enabled" type="checkbox" />
-            <span>เปิดโหมดรอคำเรียก (Wake word)</span>
+            <span data-i18n="เปิดโหมดรอคำเรียก (Wake word)">เปิดโหมดรอคำเรียก (Wake word)</span>
           </label>
         </div>
         <div class="modal-foot">
-          <span id="voice-meta" class="muted tiny">บันทึกอัตโนมัติ</span>
+          <span id="voice-meta" class="muted tiny" data-i18n="บันทึกอัตโนมัติ">บันทึกอัตโนมัติ</span>
           <div class="modal-actions">
-            <button id="voice-reset-btn" class="chip-btn" type="button">ค่าเริ่มต้น</button>
-            <button id="voice-test-btn" class="chip-btn btn-primary" type="button">🔊 ทดสอบเสียง</button>
+            <button id="voice-reset-btn" class="chip-btn" type="button" data-i18n="ค่าเริ่มต้น">ค่าเริ่มต้น</button>
+            <button id="voice-test-btn" class="chip-btn btn-primary" type="button" data-i18n="🔊 ทดสอบเสียง">🔊 ทดสอบเสียง</button>
           </div>
         </div>
       </div>
@@ -497,23 +514,23 @@
       <div class="modal-card auth-modal-card" role="dialog" aria-modal="true" aria-labelledby="auth-title">
         <div class="modal-head">
           <div>
-            <h2 id="auth-title">เข้าสู่ระบบ Personal Agent</h2>
-            <p class="muted tiny">กรอก API Token / Passcode เพื่อเริ่มใช้งาน</p>
+            <h2 id="auth-title" data-i18n="เข้าสู่ระบบ Personal Agent">เข้าสู่ระบบ Personal Agent</h2>
+            <p class="muted tiny" data-i18n="กรอก API Token / Passcode เพื่อเริ่มใช้งาน">กรอก API Token / Passcode เพื่อเริ่มใช้งาน</p>
           </div>
         </div>
         <form id="auth-form" class="auth-form">
           <label class="field">
             <span>Token / Passcode</span>
             <div class="auth-input-row">
-              <input id="auth-token" type="password" autocomplete="current-password" placeholder="กรอก PAR_API_TOKEN" />
-              <button id="auth-toggle-vis" class="chip-btn" type="button">แสดง</button>
+              <input id="auth-token" type="password" autocomplete="current-password" data-i18n-placeholder="กรอก PAR_API_TOKEN" placeholder="กรอก PAR_API_TOKEN" />
+              <button id="auth-toggle-vis" class="chip-btn" type="button" data-i18n="แสดง">แสดง</button>
             </div>
           </label>
           <p id="auth-error" class="auth-error tiny" role="alert" hidden></p>
           <div class="modal-foot">
-            <span class="muted tiny">บันทึก session เป็น HttpOnly Cookie (7 วัน)</span>
+            <span class="muted tiny" data-i18n="บันทึก session เป็น HttpOnly Cookie (7 วัน)">บันทึก session เป็น HttpOnly Cookie (7 วัน)</span>
             <div class="modal-actions">
-              <button id="auth-submit" class="chip-btn btn-primary" type="submit">เข้าสู่ระบบ</button>
+              <button id="auth-submit" class="chip-btn btn-primary" type="submit" data-i18n="เข้าสู่ระบบ">เข้าสู่ระบบ</button>
             </div>
           </div>
         </form>
@@ -524,38 +541,38 @@
     <script src="/ui/js/files.js"></script>
     <script src="/ui/js/channels.js"></script>
     <script src="/ui/js/scheduler.js"></script>
-    <aside class="drawer files-drawer" id="files-drawer" aria-label="ไฟล์ใน workspace">
+    <aside class="drawer files-drawer" id="files-drawer" data-i18n-aria-label="ไฟล์ใน workspace" aria-label="ไฟล์ใน workspace">
       <div class="drawer-head">
         <div class="files-head-text">
-          <h2>ไฟล์</h2>
+          <h2 data-i18n="ไฟล์">ไฟล์</h2>
           <p class="muted tiny" id="files-root-label" title="workspace root">—</p>
         </div>
         <div class="drawer-head-actions">
-          <button id="files-open-folder" class="icon-btn ghost" type="button" title="เปิดโฟลเดอร์อื่นเป็น workspace">📂</button>
-          <button id="files-refresh" class="icon-btn ghost" type="button" title="รีเฟรช">↻</button>
-          <button id="files-expand" class="icon-btn ghost" type="button" title="ขยายแผงไฟล์" aria-pressed="false">⤢</button>
-          <button id="files-close" class="icon-btn ghost" type="button" title="ปิด">✕</button>
+          <button id="files-open-folder" class="icon-btn ghost" type="button" data-i18n-title="เปิดโฟลเดอร์อื่นเป็น workspace" title="เปิดโฟลเดอร์อื่นเป็น workspace">📂</button>
+          <button id="files-refresh" class="icon-btn ghost" type="button" data-i18n-title="รีเฟรช" title="รีเฟรช">↻</button>
+          <button id="files-expand" class="icon-btn ghost" type="button" data-i18n-title="ขยายแผงไฟล์" title="ขยายแผงไฟล์" aria-pressed="false">⤢</button>
+          <button id="files-close" class="icon-btn ghost" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
         </div>
       </div>
       <div class="files-toolbar">
-        <input id="files-search" type="search" placeholder="ค้นหาไฟล์…" autocomplete="off" />
+        <input id="files-search" type="search" data-i18n-placeholder="ค้นหาไฟล์…" placeholder="ค้นหาไฟล์…" autocomplete="off" />
       </div>
       <div id="files-tree" class="files-tree" role="tree"></div>
       <div id="files-viewer" class="files-viewer" hidden>
         <div class="files-viewer-head">
-          <button id="files-back" class="icon-btn ghost" type="button" title="กลับไปรายการไฟล์">←</button>
+          <button id="files-back" class="icon-btn ghost" type="button" data-i18n-title="กลับไปรายการไฟล์" title="กลับไปรายการไฟล์">←</button>
           <div class="files-viewer-title">
             <span id="files-viewer-name" class="files-viewer-name"></span>
             <span id="files-viewer-meta" class="muted tiny files-viewer-meta"></span>
           </div>
-          <button id="files-copy" class="icon-btn ghost" type="button" title="คัดลอกเนื้อหา">⧉</button>
+          <button id="files-copy" class="icon-btn ghost" type="button" data-i18n-title="คัดลอกเนื้อหา" title="คัดลอกเนื้อหา">⧉</button>
         </div>
         <div class="files-viewer-tools">
-          <div id="files-viewer-mode" class="segmented" role="group" aria-label="โหมดแสดงผล" hidden>
+          <div id="files-viewer-mode" class="segmented" role="group" data-i18n-aria-label="โหมดแสดงผล" aria-label="โหมดแสดงผล" hidden>
             <button id="files-mode-rendered" class="segment is-active" type="button">Rendered</button>
             <button id="files-mode-raw" class="segment" type="button">Raw</button>
           </div>
-          <button id="files-attach" class="chip-btn" type="button" title="แนบไฟล์นี้เป็น context">แนบเป็น context</button>
+          <button id="files-attach" class="chip-btn" type="button" data-i18n-title="แนบไฟล์นี้เป็น context" title="แนบไฟล์นี้เป็น context" data-i18n="แนบเป็น context">แนบเป็น context</button>
         </div>
         <div id="files-viewer-md" class="files-viewer-body markdown-body" hidden></div>
         <pre id="files-viewer-raw" class="files-viewer-body" hidden></pre>
@@ -566,22 +583,22 @@
       <div class="modal-card ws-picker-card" role="dialog" aria-modal="true" aria-labelledby="ws-picker-title">
         <div class="modal-head">
           <div>
-            <h2 id="ws-picker-title">เปิดโฟลเดอร์ / ไฟล์</h2>
-            <p class="muted tiny" id="ws-picker-hint">เลือกโฟลเดอร์เพื่อตั้งเป็น workspace ของเอเจนต์</p>
+            <h2 id="ws-picker-title" data-i18n="เปิดโฟลเดอร์ / ไฟล์">เปิดโฟลเดอร์ / ไฟล์</h2>
+            <p class="muted tiny" id="ws-picker-hint" data-i18n="เลือกโฟลเดอร์เพื่อตั้งเป็น workspace ของเอเจนต์">เลือกโฟลเดอร์เพื่อตั้งเป็น workspace ของเอเจนต์</p>
           </div>
-          <button id="ws-picker-close" class="icon-btn ghost" type="button" title="ปิด">✕</button>
+          <button id="ws-picker-close" class="icon-btn ghost" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
         </div>
         <div class="ws-path-row">
-          <input id="ws-picker-path" type="text" placeholder="พาธ เช่น C:\projects หรือ ~" autocomplete="off" />
-          <button id="ws-picker-go" class="chip-btn" type="button">ไป</button>
-          <button id="ws-picker-up" class="chip-btn" type="button">↑ ขึ้น</button>
+          <input id="ws-picker-path" type="text" data-i18n-placeholder="พาธ เช่น C:\projects หรือ ~" placeholder="พาธ เช่น C:\projects หรือ ~" autocomplete="off" />
+          <button id="ws-picker-go" class="chip-btn" type="button" data-i18n="ไป">ไป</button>
+          <button id="ws-picker-up" class="chip-btn" type="button" data-i18n="↑ ขึ้น">↑ ขึ้น</button>
         </div>
         <div id="ws-picker-list" class="ws-picker-list"></div>
         <div class="ws-picker-foot">
           <span id="ws-picker-error" class="muted tiny" role="alert"></span>
           <div class="modal-actions">
-            <button id="ws-picker-home" class="chip-btn" type="button">🏠 โฮม</button>
-            <button id="ws-picker-confirm" class="chip-btn btn-primary" type="button">เปิดโฟลเดอร์นี้</button>
+            <button id="ws-picker-home" class="chip-btn" type="button" data-i18n="🏠 โฮม">🏠 โฮม</button>
+            <button id="ws-picker-confirm" class="chip-btn btn-primary" type="button" data-i18n="เปิดโฟลเดอร์นี้">เปิดโฟลเดอร์นี้</button>
           </div>
         </div>
       </div>

@@ -10,6 +10,8 @@ import {
   renderMarkdown,
   scrollChat,
   state,
+  t,
+  uiLocale,
 } from "./core.js";
 
 const BRAND_MARK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 7.5v9L12 21l7.5-4.5v-9L12 3Z"/><path d="m8.5 12 2.4 2.4 4.6-4.8"/></svg>`;
@@ -86,26 +88,26 @@ export function createAgentBubble() {
   const details = document.createElement("details");
   details.className = "worklog";
   details.open = true;
-  const summary = el("summary", null, "กำลังทำงาน...");
+  const summary = el("summary", null, t("กำลังทำงาน..."));
   const log = el("div", "worklog-body");
   details.append(summary, log);
 
   const text = el("div", "text thinking");
   for (let i = 0; i < 3; i += 1) text.appendChild(el("i"));
-  text.appendChild(el("span", null, " กำลังคิด..."));
+  text.appendChild(el("span", null, ` ${t("กำลังคิด...")}`));
 
   const meta = el("div", "msg-meta hidden");
-  const copyBtn = el("button", "msg-copy", "⧉ คัดลอก");
+  const copyBtn = el("button", "msg-copy", t("⧉ คัดลอก"));
   copyBtn.type = "button";
   copyBtn.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(rawText);
-      copyBtn.textContent = "✓ คัดลอกแล้ว";
+      copyBtn.textContent = t("✓ คัดลอกแล้ว");
     } catch {
-      copyBtn.textContent = "คัดลอกไม่ได้";
+      copyBtn.textContent = t("คัดลอกไม่ได้");
     }
     window.setTimeout(() => {
-      copyBtn.textContent = "⧉ คัดลอก";
+      copyBtn.textContent = t("⧉ คัดลอก");
     }, 1200);
   });
   copyBtn.hidden = true;
@@ -133,7 +135,7 @@ export function createAgentBubble() {
   let rawText = "";
 
   const paint = () => {
-    text.innerHTML = renderMarkdown(rawText) || "(ไม่มีคำตอบ)";
+    text.innerHTML = renderMarkdown(rawText) || t("(ไม่มีคำตอบ)");
   };
 
   const finalizeText = (value) => {
@@ -172,7 +174,7 @@ export function createAgentBubble() {
     text.className = "text thinking";
     text.replaceChildren();
     for (let i = 0; i < 3; i += 1) text.appendChild(el("i"));
-    text.appendChild(el("span", null, " กำลังคิด..."));
+    text.appendChild(el("span", null, ` ${t("กำลังคิด...")}`));
     scrollChat();
   };
 
@@ -217,7 +219,7 @@ export function createAgentBubble() {
     commitStream() {
       const content = (rawText + queue).trim();
       if (streaming && content) {
-        addLogEntry(bubble, "note", "💬 ข้อความระหว่างทำงาน", content);
+        addLogEntry(bubble, "note", t("💬 ข้อความระหว่างทำงาน"), content);
       }
       rawText = "";
       showThinking();
@@ -237,7 +239,9 @@ export function createAgentBubble() {
       const count = log.children.length;
       details.classList.remove("hidden");
       summary.textContent =
-        count === 0 ? "กำลังทำงาน..." : `รายละเอียดการทำงาน · ${count} รายการ`;
+        count === 0
+          ? t("กำลังทำงาน...")
+          : t("รายละเอียดการทำงาน · {count} รายการ", { count });
     },
     finish() {
       details.open = false;
@@ -248,10 +252,10 @@ export function createAgentBubble() {
       streaming = false;
       const partial = rawText.trim();
       const content = partial
-        ? `${rawText.trimEnd()}\n\n_หยุดโดยผู้ใช้_`
-        : value || "_หยุดโดยผู้ใช้_";
+        ? `${rawText.trimEnd()}\n\n${t("_หยุดโดยผู้ใช้_")}`
+        : value || t("_หยุดโดยผู้ใช้_");
       finalizeText(content);
-      meta.textContent = "หยุดโดยผู้ใช้";
+      meta.textContent = t("หยุดโดยผู้ใช้");
       meta.classList.remove("hidden");
       details.open = false;
       details.classList.toggle("hidden", log.children.length === 0);
@@ -301,14 +305,14 @@ export function renderHistory(messages) {
 export function buildWelcome() {
   const welcome = el("div", "welcome");
   welcome.appendChild(brandNode("welcome-mark"));
-  welcome.appendChild(el("h2", null, "วันนี้ให้ช่วยอะไรดีครับ"));
+  welcome.appendChild(el("h2", null, t("วันนี้ให้ช่วยอะไรดีครับ")));
   welcome.appendChild(
-    el("p", null, "พิมพ์คำสั่ง แล้ว agent จะคิด ใช้เครื่องมือ และตอบกลับให้")
+    el("p", null, t("พิมพ์คำสั่ง แล้ว agent จะคิด ใช้เครื่องมือ และตอบกลับให้"))
   );
 
   const suggestions = el("div", "suggestions");
   const prompts = [
-    { prompt: "ตอนนี้กี่โมงแล้ว", label: "ตอนนี้กี่โมงแล้ว", icon: "clock" },
+    { prompt: "ตอนนี้กี่โมงแล้ว", icon: "clock" },
     {
       prompt: "ช่วยคำนวณ 347 คูณ 29 ให้หน่อย",
       label: "คำนวณ 347 × 29",
@@ -332,7 +336,7 @@ export function buildWelcome() {
     const icon = el("span", "suggestion-icon");
     icon.setAttribute("aria-hidden", "true");
     icon.innerHTML = SUGGESTION_ICONS[item.icon] || "";
-    const label = el("span", "suggestion-text", item.label);
+    const label = el("span", "suggestion-text", t(item.label || item.prompt));
     button.append(icon, label);
     suggestions.appendChild(button);
   }
@@ -390,7 +394,7 @@ export function usageLine(usage, steps) {
   if (!usage) return "";
   const total = usage.total_tokens || 0;
   const stepText = steps ? `${steps} step` : "";
-  const tokenText = total ? `${total.toLocaleString("th-TH")} tokens` : "";
+  const tokenText = total ? `${total.toLocaleString(uiLocale())} tokens` : "";
   return [stepText, tokenText].filter(Boolean).join(" · ");
 }
 
@@ -403,7 +407,11 @@ export function handleAgentEvent(bubble, eventName, payload) {
       voice.setRunId(data.run_id);
       state.runId = data.run_id;
       bubble.setModel(data.model);
-      addLogEntry(bubble, "run", `▶ เริ่มทำงาน (${data.model || "model"})`);
+      addLogEntry(
+        bubble,
+        "run",
+        t("▶ เริ่มทำงาน ({model})", { model: data.model || "model" })
+      );
       break;
     case "step_started":
       bubble.showThinking();
@@ -432,11 +440,11 @@ export function handleAgentEvent(bubble, eventName, payload) {
       addLogEntry(
         bubble,
         "wait",
-        "⏸ รออนุมัติ",
+        t("⏸ รออนุมัติ"),
         (data.pending_tool_calls || []).map((c) => c.name).join(", ") || ""
       );
-      bubble.setText("⏸ หยุดรออนุมัติ — เปิดแผงด้านขวาเพื่อยืนยัน");
-      bubble.setMeta("รอการอนุมัติจากพี่โจ");
+      bubble.setText(t("⏸ หยุดรออนุมัติ — เปิดแผงด้านขวาเพื่อยืนยัน"));
+      bubble.setMeta(t("รอการอนุมัติจากพี่โจ"));
       bubble.finish();
       openApprovals();
       break;
@@ -451,7 +459,7 @@ export function handleAgentEvent(bubble, eventName, payload) {
       bubble.finish();
       break;
     case "max_steps":
-      bubble.setText(data.answer || "หยุดเพราะใช้ครบจำนวน step ที่กำหนด");
+      bubble.setText(data.answer || t("หยุดเพราะใช้ครบจำนวน step ที่กำหนด"));
       bubble.setMeta(usageLine(data.usage, payload.step_number));
       voice.finish(data.answer);
       bubble.finish();
@@ -461,14 +469,16 @@ export function handleAgentEvent(bubble, eventName, payload) {
       voice.abort();
       break;
     case "timeout":
-      bubble.setText(data.answer || "หมดเวลา");
-      bubble.setMeta("หมดเวลา");
+      bubble.setText(data.answer || t("หมดเวลา"));
+      bubble.setMeta(t("หมดเวลา"));
       voice.abort();
       bubble.finish();
       break;
     case "error":
       bubble.root.classList.add("has-error");
-      bubble.setText(`❌ เกิดข้อผิดพลาด: ${data.detail || "unknown error"}`);
+      bubble.setText(
+        t("❌ เกิดข้อผิดพลาด: {detail}", { detail: data.detail || "unknown error" })
+      );
       voice.abort();
       bubble.finish();
       break;

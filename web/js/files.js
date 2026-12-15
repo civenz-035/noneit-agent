@@ -5,6 +5,7 @@
  */
 (() => {
   const $ = (sel) => document.querySelector(sel);
+  const t = (text, vars) => (window.PARI18n ? window.PARI18n.t(text, vars) : text);
 
   const files = {
     root: "",
@@ -32,7 +33,10 @@
       const label = $("#files-root-label");
       if (label) {
         label.textContent = files.root;
-        label.title = `${files.root} (มาจาก${files.rootSource === "override" ? " UI" : " .env"})`;
+        label.title = t("{root} (มาจาก {source})", {
+          root: files.root,
+          source: files.rootSource === "override" ? "UI" : ".env",
+        });
       }
       if (window.PARComposer && window.PARComposer.setWorkspaceRoot) {
         window.PARComposer.setWorkspaceRoot(files.root);
@@ -53,7 +57,9 @@
       files.entries = data.entries || [];
       renderTree();
     } catch (error) {
-      tree.replaceChildren(el(`โหลดไม่ได้: ${error.message}`, "files-empty"));
+      tree.replaceChildren(
+        el(t("โหลดไม่ได้: {message}", { message: error.message }), "files-empty")
+      );
     }
   }
 
@@ -90,7 +96,9 @@
 
     const shown = files.entries.filter(matches);
     if (shown.length === 0) {
-      tree.appendChild(el(files.query ? "ไม่พบไฟล์" : "โฟลเดอร์ว่าง", "files-empty"));
+      tree.appendChild(
+        el(t(files.query ? "ไม่พบไฟล์" : "โฟลเดอร์ว่าง"), "files-empty")
+      );
       return;
     }
 
@@ -156,7 +164,7 @@
       viewer.hidden = false;
       tree.hidden = true;
     } catch (error) {
-      window.alert(`เปิดไฟล์ไม่ได้: ${error.message}`);
+      window.alert(t("เปิดไฟล์ไม่ได้: {message}", { message: error.message }));
     }
   }
 
@@ -174,9 +182,9 @@
     const modeBox = $("#files-viewer-mode");
     $("#files-viewer-name").textContent = view.path;
     $("#files-viewer-meta").textContent = [
-      `${view.lines} บรรทัด`,
+      t("{lines} บรรทัด", { lines: view.lines }),
       formatBytes(view.size),
-      view.truncated ? "ตัดที่ 64KB" : "",
+      view.truncated ? t("ตัดที่ 64KB") : "",
     ]
       .filter(Boolean)
       .join(" · ");
@@ -245,12 +253,14 @@
 
   async function openPicker(mode) {
     files.picker.mode = mode;
-    $("#ws-picker-hint").textContent =
+    $("#ws-picker-hint").textContent = t(
       mode === "folder"
         ? "เลือกโฟลเดอร์เพื่อตั้งเป็น workspace ของเอเจนต์"
-        : "เลือกไฟล์เพื่อแนบเป็น context ของข้อความถัดไป";
-    $("#ws-picker-confirm").textContent =
-      mode === "folder" ? "เปิดโฟลเดอร์นี้" : "แนบไฟล์นี้";
+        : "เลือกไฟล์เพื่อแนบเป็น context ของข้อความถัดไป"
+    );
+    $("#ws-picker-confirm").textContent = t(
+      mode === "folder" ? "เปิดโฟลเดอร์นี้" : "แนบไฟล์นี้"
+    );
     $("#ws-picker-confirm").hidden = mode !== "folder";
     $("#ws-picker-error").textContent = "";
     $("#ws-picker-modal").hidden = false;
@@ -261,7 +271,7 @@
     const list = $("#ws-picker-list");
     const error = $("#ws-picker-error");
     error.textContent = "";
-    list.replaceChildren(el("กำลังโหลด…", "files-empty"));
+    list.replaceChildren(el(t("กำลังโหลด…"), "files-empty"));
     try {
       const res = await api(`/api/agent/workspace/browse?path=${encodeURIComponent(path)}`);
       const data = await res.json();
@@ -297,10 +307,11 @@
         }
         list.appendChild(row);
       }
-      if (list.children.length === 0) list.appendChild(el("โฟลเดอร์ว่าง", "files-empty"));
+      if (list.children.length === 0)
+        list.appendChild(el(t("โฟลเดอร์ว่าง"), "files-empty"));
     } catch (err) {
       list.replaceChildren();
-      error.textContent = `เข้าไม่ได้: ${err.message}`;
+      error.textContent = t("เข้าไม่ได้: {message}", { message: err.message });
     }
   }
 
@@ -327,7 +338,7 @@
       await loadRoot();
       await loadTree(".");
     } catch (err) {
-      error.textContent = `เปิดไม่ได้: ${err.message}`;
+      error.textContent = t("เปิดไม่ได้: {message}", { message: err.message });
     }
   }
 
@@ -352,7 +363,7 @@
       const btn = $("#files-expand");
       if (btn) {
         btn.textContent = wide ? "⤡" : "⤢";
-        btn.title = wide ? "ย่อแผงไฟล์" : "ขยายแผงไฟล์";
+        btn.title = t(wide ? "ย่อแผงไฟล์" : "ขยายแผงไฟล์");
         btn.setAttribute("aria-pressed", wide ? "true" : "false");
       }
     });
@@ -419,4 +430,22 @@
     close: closePanel,
     refresh: () => loadRoot().then(() => loadTree(files.path)),
   };
+
+  // Retranslate the tree/viewer/picker chrome after a language switch.
+  document.addEventListener("par:langchange", () => {
+    loadRoot();
+    if (files.view) renderViewer();
+    else if (files.entries.length) renderTree();
+    if (!$("#ws-picker-modal").hidden) {
+      const mode = files.picker.mode;
+      $("#ws-picker-hint").textContent = t(
+        mode === "folder"
+          ? "เลือกโฟลเดอร์เพื่อตั้งเป็น workspace ของเอเจนต์"
+          : "เลือกไฟล์เพื่อแนบเป็น context ของข้อความถัดไป"
+      );
+      $("#ws-picker-confirm").textContent = t(
+        mode === "folder" ? "เปิดโฟลเดอร์นี้" : "แนบไฟล์นี้"
+      );
+    }
+  });
 })();

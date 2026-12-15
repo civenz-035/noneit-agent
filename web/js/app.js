@@ -23,6 +23,7 @@ import {
   setStatus,
   state,
   syncBackdrop,
+  t,
   toggleMenu,
   updateScrollHint,
 } from "./core.js";
@@ -87,7 +88,7 @@ async function submitPrompt(text) {
       await new Promise((resolve) => setTimeout(resolve, 25));
     }
     if (state.busy) {
-      setStatus("รอ run เดิมหยุดก่อน", "error");
+      setStatus(t("รอ run เดิมหยุดก่อน"), "error");
       return;
     }
   }
@@ -129,10 +130,12 @@ async function submitPrompt(text) {
     await activeStream;
     await Promise.all([loadSessions(), loadApprovals()]);
   } catch (error) {
-    bubble.setText(`❌ เรียก agent ไม่สำเร็จ: ${error.message}`);
+    bubble.setText(
+      t("❌ เรียก agent ไม่สำเร็จ: {message}", { message: error.message })
+    );
     bubble.finish();
     voice.abort();
-    setStatus("ผิดพลาด", "error");
+    setStatus(t("ผิดพลาด"), "error");
   } finally {
     activeStream = null;
     voice.finish();
@@ -218,15 +221,15 @@ function bind() {
         runId = (data.runs || [])[0]?.run_id;
       }
       if (!runId) {
-        setStatus("ไม่พบ run ที่กำลังทำงาน", "error");
+        setStatus(t("ไม่พบ run ที่กำลังทำงาน"), "error");
         return;
       }
       await api(`/api/agent/runs/${encodeURIComponent(runId)}/cancel`, {
         method: "POST",
       });
-      setStatus("กำลังหยุด…", "busy");
+      setStatus(t("กำลังหยุด…"), "busy");
     } catch (error) {
-      setStatus(`หยุดไม่สำเร็จ: ${error.message}`, "error");
+      setStatus(t("หยุดไม่สำเร็จ: {message}", { message: error.message }), "error");
     }
   });
 
@@ -234,7 +237,7 @@ function bind() {
     if (!event.target.closest(".menu-wrap")) closeMenus();
     const target = event.target.closest("[data-prompt]");
     if (target) {
-      $("#prompt").value = target.dataset.prompt;
+      $("#prompt").value = t(target.dataset.prompt);
       $("#composer").requestSubmit();
     }
   });
@@ -298,7 +301,9 @@ function bind() {
   $("#prompt-close").addEventListener("click", closePromptModal);
   $("#prompt-reload").addEventListener("click", () => {
     loadPromptFiles().catch((error) => {
-      $("#prompt-meta").textContent = `โหลดไม่ได้: ${error.message}`;
+      $("#prompt-meta").textContent = t("โหลดไม่ได้: {message}", {
+        message: error.message,
+      });
     });
   });
   $("#prompt-save").addEventListener("click", savePromptFile);
@@ -347,7 +352,7 @@ function bind() {
   });
   $("#voice-test-btn").addEventListener("click", () => {
     voice.beginThinking();
-    voice.finish("สวัสดีครับ ทดสอบความเร็วและโทนเสียงพูดครับ");
+    voice.finish(t("สวัสดีครับ ทดสอบความเร็วและโทนเสียงพูดครับ"));
   });
   $("#voice-reset-btn").addEventListener("click", () => {
     saveVoiceSetting({ reset: true });
@@ -356,6 +361,19 @@ function bind() {
   $("#voice-wake-word").addEventListener("change", (event) => {
     voice.setWakeConfig({ words: event.target.value });
   });
+}
+
+// Re-render dynamic chrome after a language switch. Static markup is handled
+// by PARI18n.apply(); each module re-renders its own list.
+function refreshLocale() {
+  if (!state.busy) setStatus(t("พร้อม"), "idle");
+  const toolList = $("#tool-list");
+  if (toolList && window.PARI18n) window.PARI18n.apply(toolList);
+  loadApprovals().catch(() => {});
+  if (document.querySelector("#chat .welcome")) {
+    $("#chat").replaceChildren(buildWelcome());
+  }
+  updateVoiceLabels();
 }
 
 async function init() {
@@ -371,11 +389,13 @@ async function init() {
   };
   voice.onNotice = (message) => setStatus(message, "error");
 
+  document.addEventListener("par:langchange", refreshLocale);
+
   bind();
   initAuth();
   applyPrefs();
   syncBackdrop();
-  setStatus("พร้อม", "idle");
+  setStatus(t("พร้อม"), "idle");
   const authState = await checkAuthStatus();
   if (authState.auth_required && !authState.authenticated) {
     await openLoginModal("");

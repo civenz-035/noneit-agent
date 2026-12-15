@@ -2,6 +2,25 @@
 
 export const $ = (sel) => document.querySelector(sel);
 
+// ---------------------------------------------------------------- i18n
+// i18n.js is a classic script loaded in <head>, so window.PARI18n exists
+// before any module is evaluated. Fall back to the source string if not.
+export function t(text, vars) {
+  return window.PARI18n ? window.PARI18n.t(text, vars) : String(text ?? "");
+}
+
+export function uiLocale() {
+  return window.PARI18n ? window.PARI18n.locale() : "th-TH";
+}
+
+export function setLang(lang) {
+  if (window.PARI18n) window.PARI18n.set(lang);
+}
+
+export function getLang() {
+  return window.PARI18n ? window.PARI18n.get() : "th";
+}
+
 export const state = {
   sessionId: null,
   busy: false,
@@ -72,7 +91,7 @@ export function formatTime(value) {
   if (!value) return "";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleString("th-TH", {
+  return date.toLocaleString(uiLocale(), {
     day: "2-digit",
     month: "short",
     hour: "2-digit",
@@ -183,7 +202,11 @@ export function renderMarkdown(raw) {
       // Odd segments are fenced code; an unclosed fence while streaming is
       // still shown as code so the text never jumps around.
       const body = segment.replace(/^[\w+#-]*\n?/, "").replace(/\n$/, "");
-      html += `<div class="code-block"><button class="code-copy" type="button" title="คัดลอกโค้ด" aria-label="คัดลอกโค้ด">⧉</button><pre><code>${escapeHtml(body)}</code></pre></div>`;
+      html += `<div class="code-block"><button class="code-copy" type="button" title="${t(
+        "คัดลอกโค้ด"
+      )}" aria-label="${t("คัดลอกโค้ด")}">⧉</button><pre><code>${escapeHtml(
+        body
+      )}</code></pre></div>`;
     } else {
       html += renderBlocks(segment);
     }
@@ -202,7 +225,7 @@ export function setBusy(value) {
   if (!value) state.runId = null;
   $("#send").disabled = value;
   $("#prompt").disabled = value;
-  setStatus(value ? "กำลังทำงาน..." : "พร้อม", value ? "busy" : "idle");
+  setStatus(t(value ? "กำลังทำงาน..." : "พร้อม"), value ? "busy" : "idle");
 }
 
 // ------------------------------------------------------------ chat scroll

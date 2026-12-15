@@ -3,6 +3,7 @@
   // api() from core.js (an ES module) is injected by app.js via init() so
   // requests carry the bearer token; the default fallback is a plain fetch.
   let apiFetch = (path, options = {}) => fetch(path, options);
+  const t = (text, vars) => (window.PARI18n ? window.PARI18n.t(text, vars) : text);
 
   const openBtn = document.getElementById("whatsapp-open");
   const modal = document.getElementById("whatsapp-modal");
@@ -56,7 +57,7 @@
     inFlight = true;
 
     if (!silent) {
-      badgeEl.textContent = "กำลังตรวจสอบ...";
+      badgeEl.textContent = t("กำลังตรวจสอบ...");
       badgeEl.className = "wa-badge";
       errorEl.textContent = "";
     }
@@ -67,7 +68,7 @@
       urlEl.textContent = data.gateway_url ? `Gateway: ${data.gateway_url}` : "";
 
       if (!data.configured) {
-        badgeEl.textContent = "ยังไม่ได้ตั้งค่า";
+        badgeEl.textContent = t("ยังไม่ได้ตั้งค่า");
         badgeEl.className = "wa-badge is-warn";
         phoneEl.textContent = "";
         qrWrap.hidden = true;
@@ -76,27 +77,30 @@
       }
 
       if (!data.online) {
-        badgeEl.textContent = "Gateway ออฟไลน์";
+        badgeEl.textContent = t("Gateway ออฟไลน์");
         badgeEl.className = "wa-badge is-err";
         phoneEl.textContent = "";
         qrWrap.hidden = true;
-        errorEl.textContent = data.error || "ไม่สามารถเชื่อมต่อ Baileys gateway ได้";
+        errorEl.textContent =
+          data.error || t("ไม่สามารถเชื่อมต่อ Baileys gateway ได้");
         return;
       }
 
       if (data.connected) {
-        badgeEl.textContent = "เชื่อมต่อแล้ว";
+        badgeEl.textContent = t("เชื่อมต่อแล้ว");
         badgeEl.className = "wa-badge is-ok";
-        phoneEl.textContent = data.phoneNumber ? `เบอร์: ${data.phoneNumber}` : "";
+        phoneEl.textContent = data.phoneNumber
+          ? t("เบอร์: {phone}", { phone: data.phoneNumber })
+          : "";
         qrWrap.hidden = true;
       } else if (data.qrDataUrl) {
-        badgeEl.textContent = "รอสแกน QR";
+        badgeEl.textContent = t("รอสแกน QR");
         badgeEl.className = "wa-badge is-warn";
         phoneEl.textContent = "";
         qrImg.src = data.qrDataUrl;
         qrWrap.hidden = false;
       } else {
-        badgeEl.textContent = "ยังไม่เชื่อมต่อ";
+        badgeEl.textContent = t("ยังไม่เชื่อมต่อ");
         badgeEl.className = "wa-badge is-warn";
         phoneEl.textContent = "";
         qrWrap.hidden = true;
@@ -106,7 +110,7 @@
         errorEl.textContent = data.error;
       }
     } catch (err) {
-      badgeEl.textContent = "ตรวจสอบไม่สำเร็จ";
+      badgeEl.textContent = t("ตรวจสอบไม่สำเร็จ");
       badgeEl.className = "wa-badge is-err";
       errorEl.textContent = String(err);
     } finally {
@@ -131,7 +135,7 @@
   closeBtn?.addEventListener("click", closeModal);
   refreshBtn?.addEventListener("click", () => refreshStatus());
   resetBtn?.addEventListener("click", async () => {
-    badgeEl.textContent = "กำลังสร้าง QR ใหม่...";
+    badgeEl.textContent = t("กำลังสร้าง QR ใหม่...");
     badgeEl.className = "wa-badge";
     errorEl.textContent = "";
     try {
@@ -143,7 +147,7 @@
       setTimeout(() => refreshStatus({ silent: true }), 1800);
       startPolling();
     } catch (err) {
-      badgeEl.textContent = "รีเซ็ตไม่สำเร็จ";
+      badgeEl.textContent = t("รีเซ็ตไม่สำเร็จ");
       badgeEl.className = "wa-badge is-err";
       errorEl.textContent = String(err);
     }
@@ -157,11 +161,11 @@
     const to = (toInput?.value || "").trim();
     const text = (textInput?.value || "").trim();
     if (!to || !text) {
-      sendMeta.textContent = "กรุณากรอกเบอร์และข้อความ";
+      sendMeta.textContent = t("กรุณากรอกเบอร์และข้อความ");
       return;
     }
 
-    sendMeta.textContent = "กำลังส่ง...";
+    sendMeta.textContent = t("กำลังส่ง...");
     try {
       const resp = await apiFetch("/api/channels/baileys/send", {
         method: "POST",
@@ -170,13 +174,19 @@
       });
       const data = await resp.json();
       if (!resp.ok || data.success === false) {
-        sendMeta.textContent = data.detail || data.error || "ส่งไม่สำเร็จ";
+        sendMeta.textContent =
+          data.detail || data.error || t("ส่งไม่สำเร็จ");
         return;
       }
-      sendMeta.textContent = "ส่งเรียบร้อย";
+      sendMeta.textContent = t("ส่งเรียบร้อย");
       if (textInput) textInput.value = "";
     } catch (err) {
       sendMeta.textContent = String(err);
     }
+  });
+
+  // Retranslate the status badge after a language switch.
+  document.addEventListener("par:langchange", () => {
+    if (!modal.hidden) refreshStatus({ silent: true });
   });
 })();

@@ -11,6 +11,7 @@ import {
   setStatus,
   shortId,
   state,
+  t,
 } from "./core.js";
 
 const GROUP_DEFS = [
@@ -45,9 +46,10 @@ function sessionTimestamp(session) {
 }
 
 function sessionMeta(session) {
-  return `${session.message_count || 0} ข้อความ · ${formatTime(
-    sessionTimestamp(session)
-  )}`;
+  return t("{count} ข้อความ · {time}", {
+    count: session.message_count || 0,
+    time: formatTime(sessionTimestamp(session)),
+  });
 }
 
 function matchesQuery(session, query) {
@@ -76,10 +78,10 @@ function buildSessionItem(session) {
 
   const remove = el("button", "delete-btn", "×");
   remove.type = "button";
-  remove.title = "ลบเซสชัน";
+  remove.title = t("ลบเซสชัน");
   remove.setAttribute(
     "aria-label",
-    `ลบเซสชัน ${shortId(session.session_id, 18)}`
+    t("ลบเซสชัน {id}", { id: shortId(session.session_id, 18) })
   );
   remove.addEventListener("click", () => deleteSession(session.session_id));
 
@@ -94,7 +96,7 @@ function renderSessions() {
   list.replaceChildren();
 
   if (cachedSessions.length === 0) {
-    list.appendChild(el("li", "empty", "ยังไม่มีเซสชัน"));
+    list.appendChild(el("li", "empty", t("ยังไม่มีเซสชัน")));
     return;
   }
 
@@ -102,7 +104,7 @@ function renderSessions() {
     matchesQuery(session, query)
   );
   if (visible.length === 0) {
-    list.appendChild(el("li", "empty", "ไม่พบเซสชันที่ค้นหา"));
+    list.appendChild(el("li", "empty", t("ไม่พบเซสชันที่ค้นหา")));
     return;
   }
 
@@ -114,7 +116,7 @@ function renderSessions() {
   for (const group of GROUP_DEFS) {
     const items = grouped.get(group.key);
     if (!items || items.length === 0) continue;
-    list.appendChild(el("li", "session-group-label", group.label));
+    list.appendChild(el("li", "session-group-label", t(group.label)));
     for (const session of items) list.appendChild(buildSessionItem(session));
   }
 }
@@ -144,14 +146,15 @@ export async function openSession(sessionId, silent = false) {
     const data = await response.json();
     state.sessionId = sessionId;
     rememberSession(sessionId);
-    $("#session-title").textContent = "เซสชันเดิม";
+    $("#session-title").textContent = t("เซสชันเดิม");
     $("#session-id-label").textContent = sessionId;
     actions.renderHistory(data.messages || []);
     await loadSessions();
     if (window.innerWidth < 900) closeSidebar();
     return true;
   } catch (error) {
-    if (!silent) setStatus(`เปิดเซสชันไม่ได้: ${error.message}`, "error");
+    if (!silent)
+      setStatus(t("เปิดเซสชันไม่ได้: {message}", { message: error.message }), "error");
     return false;
   }
 }
@@ -162,12 +165,12 @@ export async function restoreLastSession() {
   const opened = await openSession(last, true);
   if (!opened) {
     rememberSession(null);
-    setStatus("พร้อม", "idle");
+    setStatus(t("พร้อม"), "idle");
   }
 }
 
 export async function deleteSession(sessionId) {
-  if (!window.confirm(`ลบเซสชัน ${shortId(sessionId, 18)} ?`)) return;
+  if (!window.confirm(t("ลบเซสชัน {id} ?", { id: shortId(sessionId, 18) }))) return;
   try {
     await api(`/api/agent/sessions/${encodeURIComponent(sessionId)}`, {
       method: "DELETE",
@@ -175,7 +178,7 @@ export async function deleteSession(sessionId) {
     if (state.sessionId === sessionId) newSession();
     await loadSessions();
   } catch (error) {
-    setStatus(`ลบไม่ได้: ${error.message}`, "error");
+    setStatus(t("ลบไม่ได้: {message}", { message: error.message }), "error");
   }
 }
 
@@ -183,8 +186,8 @@ export function newSession() {
   state.sessionId = null;
   state.pendingBubble = null;
   rememberSession(null);
-  $("#session-title").textContent = "แชทใหม่";
-  $("#session-id-label").textContent = "ยังไม่ได้ระบุ session";
+  $("#session-title").textContent = t("แชทใหม่");
+  $("#session-id-label").textContent = t("ยังไม่ได้ระบุ session");
   $("#chat").replaceChildren(actions.buildWelcome());
   $("#prompt").value = "";
   $("#prompt").focus();
@@ -198,3 +201,8 @@ export function newSession() {
     .forEach((node) => node.classList.remove("active"));
   if (window.innerWidth < 900) closeSidebar();
 }
+
+// Re-render group labels and meta lines when the UI language changes.
+document.addEventListener("par:langchange", () => {
+  if ($("#session-list")) renderSessions();
+});

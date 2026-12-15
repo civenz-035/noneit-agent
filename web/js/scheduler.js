@@ -5,6 +5,8 @@
   "use strict";
 
   const $ = (sel) => document.querySelector(sel);
+  const t = (text, vars) => (window.PARI18n ? window.PARI18n.t(text, vars) : text);
+  const locale = () => (window.PARI18n ? window.PARI18n.locale() : "th-TH");
 
   let fetchJson = null;
 
@@ -14,18 +16,20 @@
       const minutes = Math.round(job.interval_seconds / 60);
       if (minutes % 60 === 0) {
         const hours = minutes / 60;
-        return hours === 1 ? "ทุก 1 ชั่วโมง" : `ทุก ${hours} ชั่วโมง`;
+        return hours === 1
+          ? t("ทุก 1 ชั่วโมง")
+          : t("ทุก {hours} ชั่วโมง", { hours });
       }
-      return `ทุก ${minutes} นาที`;
+      return t("ทุก {minutes} นาที", { minutes });
     }
-    return "ไม่มีตาราง";
+    return t("ไม่มีตาราง");
   }
 
   function formatDate(value) {
     if (!value) return "-";
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return "-";
-    return date.toLocaleString("th-TH", {
+    return date.toLocaleString(locale(), {
       day: "2-digit",
       month: "short",
       hour: "2-digit",
@@ -72,19 +76,19 @@
 
   async function load() {
     const list = $("#scheduler-list");
-    list.replaceChildren(empty("กำลังโหลด..."));
+    list.replaceChildren(empty(t("กำลังโหลด...")));
     try {
       const data = await call("/api/scheduler/jobs");
       renderJobs(data.jobs || []);
     } catch (error) {
-      list.replaceChildren(empty(error.message || "โหลดไม่สำเร็จ"));
+      list.replaceChildren(empty(error.message || t("โหลดไม่สำเร็จ")));
     }
   }
 
   function renderJobs(jobs) {
     const list = $("#scheduler-list");
     if (!jobs.length) {
-      list.replaceChildren(empty("ยังไม่มีงานที่ตั้งไว้"));
+      list.replaceChildren(empty(t("ยังไม่มีงานที่ตั้งไว้")));
       return;
     }
     list.replaceChildren(
@@ -94,7 +98,7 @@
         head.append(el("strong", null, job.name));
         const toggle = el("button", "icon-btn ghost", job.enabled ? "⏸" : "▶");
         toggle.type = "button";
-        toggle.title = job.enabled ? "หยุดชั่วคราว" : "เปิดใหม่";
+        toggle.title = t(job.enabled ? "หยุดชั่วคราว" : "เปิดใหม่");
         toggle.addEventListener("click", () =>
           setEnabled(job.id, !job.enabled),
         );
@@ -107,7 +111,7 @@
           el(
             "div",
             null,
-            `ครั้งถัดไป: ${formatDate(job.next_run_at)}` +
+            t("ครั้งถัดไป: {time}", { time: formatDate(job.next_run_at) }) +
               (job.last_status ? ` · ${job.last_status}` : "") +
               (job.recipient ? ` · → ${job.recipient}` : ""),
           ),
@@ -115,12 +119,12 @@
         card.append(meta);
 
         const actions = el("div", "scheduler-job-actions");
-        const runNow = el("button", "chip-btn", "รันเดี๋ยวนี้");
+        const runNow = el("button", "chip-btn", t("รันเดี๋ยวนี้"));
         runNow.type = "button";
         runNow.addEventListener("click", () => runNowJob(job.id));
         const del = el("button", "icon-btn ghost", "🗑");
         del.type = "button";
-        del.title = "ลบงาน";
+        del.title = t("ลบงาน");
         del.addEventListener("click", () => deleteJob(job.id));
         actions.append(runNow, del);
         card.append(actions);
@@ -137,7 +141,7 @@
       });
       load();
     } catch (error) {
-      alert(error.message || "แก้สถานะไม่สำเร็จ");
+      alert(error.message || t("แก้สถานะไม่สำเร็จ"));
     }
   }
 
@@ -148,19 +152,19 @@
       });
       load();
     } catch (error) {
-      alert(error.message || "รันไม่สำเร็จ");
+      alert(error.message || t("รันไม่สำเร็จ"));
     }
   }
 
   async function deleteJob(jobId) {
-    if (!window.confirm("ลบงานนี้?")) return;
+    if (!window.confirm(t("ลบงานนี้?"))) return;
     try {
       await call(`/api/scheduler/jobs/${encodeURIComponent(jobId)}`, {
         method: "DELETE",
       });
       load();
     } catch (error) {
-      alert(error.message || "ลบไม่สำเร็จ");
+      alert(error.message || t("ลบไม่สำเร็จ"));
     }
   }
 
@@ -174,7 +178,7 @@
     const scheduleMode = $("#scheduler-mode").value;
     const recipient = $("#scheduler-recipient").value.trim();
     if (!name || !prompt) {
-      status.textContent = "กรอกชื่อและคำสั่งก่อน";
+      status.textContent = t("กรอกชื่อและคำสั่งก่อน");
       return;
     }
 
@@ -188,14 +192,14 @@
     if (scheduleMode === "interval") {
       const minutes = parseInt($("#scheduler-interval").value, 10);
       if (!minutes || minutes < 1) {
-        status.textContent = "ระบุจำนวนนาที";
+        status.textContent = t("ระบุจำนวนนาที");
         return;
       }
       payload.interval_seconds = minutes * 60;
     } else {
       payload.cron = $("#scheduler-cron").value.trim();
       if (!payload.cron) {
-        status.textContent = "ระบุ cron";
+        status.textContent = t("ระบุ cron");
         return;
       }
     }
@@ -210,7 +214,7 @@
       $("#scheduler-recipient").value = "";
       load();
     } catch (error) {
-      status.textContent = error.message || "สร้างงานไม่สำเร็จ";
+      status.textContent = error.message || t("สร้างงานไม่สำเร็จ");
     }
   }
 

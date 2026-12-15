@@ -1,8 +1,9 @@
 /* Web UI login modal, session status, and logout controls. */
-import { $, actions, closeMenus } from "./core.js";
+import { $, actions, closeMenus, t } from "./core.js";
 
 let pendingLoginResolve = null;
 let pendingPromise = null;
+let lastStatus = null;
 
 function setAuthError(message = "") {
   const node = $("#auth-error");
@@ -12,20 +13,21 @@ function setAuthError(message = "") {
 }
 
 export function renderAuthStatus(status) {
+  lastStatus = status;
   const badge = $("#auth-role-badge");
   const logoutBtn = $("#auth-logout-btn");
   if (!badge || !logoutBtn) return;
 
   if (!status || !status.auth_required) {
-    badge.textContent = "Local Dev (Open)";
+    badge.textContent = t("Local Dev (Open)");
     logoutBtn.hidden = true;
     return;
   }
   if (status.authenticated) {
-    badge.textContent = status.role === "admin" ? "Admin" : "Reader";
+    badge.textContent = status.role === "admin" ? t("Admin") : t("Reader");
     logoutBtn.hidden = false;
   } else {
-    badge.textContent = "ยังไม่ได้เข้าสู่ระบบ";
+    badge.textContent = t("ยังไม่ได้เข้าสู่ระบบ");
     logoutBtn.hidden = true;
   }
 }
@@ -73,7 +75,7 @@ async function handleLoginSubmit(event) {
   const submitBtn = $("#auth-submit");
   const token = (input?.value || "").trim();
   if (!token) {
-    setAuthError("กรุณากรอก Token / Passcode");
+    setAuthError(t("กรุณากรอก Token / Passcode"));
     input?.focus();
     return;
   }
@@ -88,7 +90,7 @@ async function handleLoginSubmit(event) {
       body: JSON.stringify({ token }),
     });
     if (!res.ok) {
-      let detail = "Token ไม่ถูกต้อง";
+      let detail = t("Token ไม่ถูกต้อง");
       try {
         const body = await res.json();
         if (body?.detail) detail = body.detail;
@@ -117,7 +119,7 @@ async function handleLoginSubmit(event) {
       resolve(true);
     }
   } catch {
-    setAuthError("เชื่อมต่อเซิร์ฟเวอร์ไม่ได้");
+    setAuthError(t("เชื่อมต่อเซิร์ฟเวอร์ไม่ได้"));
   } finally {
     if (submitBtn) submitBtn.disabled = false;
   }
@@ -141,7 +143,8 @@ export async function logout() {
 }
 
 export function initAuth() {
-  actions.requireAuth = () => openLoginModal("เซสชันหมดอายุหรือยังไม่ได้เข้าสู่ระบบ");
+  actions.requireAuth = () =>
+    openLoginModal(t("เซสชันหมดอายุหรือยังไม่ได้เข้าสู่ระบบ"));
 
   const form = $("#auth-form");
   if (form) form.addEventListener("submit", handleLoginSubmit);
@@ -152,10 +155,20 @@ export function initAuth() {
     toggleBtn.addEventListener("click", () => {
       const nextType = input.type === "password" ? "text" : "password";
       input.type = nextType;
-      toggleBtn.textContent = nextType === "password" ? "แสดง" : "ซ่อน";
+      toggleBtn.textContent = t(nextType === "password" ? "แสดง" : "ซ่อน");
     });
   }
 
   const logoutBtn = $("#auth-logout-btn");
   if (logoutBtn) logoutBtn.addEventListener("click", logout);
 }
+
+// Retranslate the role badge and the show/hide label after a language switch.
+document.addEventListener("par:langchange", () => {
+  if (lastStatus) renderAuthStatus(lastStatus);
+  const toggleBtn = $("#auth-toggle-vis");
+  const input = $("#auth-token");
+  if (toggleBtn && input) {
+    toggleBtn.textContent = t(input.type === "password" ? "แสดง" : "ซ่อน");
+  }
+});
