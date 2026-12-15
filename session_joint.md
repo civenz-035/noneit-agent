@@ -4,8 +4,8 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-15 13:37 · commit `00fb7da` (master)
-> **ไฟล์ค้างแก้:** 26 · **commit ล่าสุด:** update Phase3_newfixed.md
+> **อัปเดตล่าสุด:** 2026-12-15 13:40 · commit `e48802b` (master)
+> **ไฟล์ค้างแก้:** 0 · **commit ล่าสุด:** feat(voice): phase 3 — server STT/TTS, WhatsApp voice notes, QA fixes
 > **tests:** 253 passed
 <!-- HANDOFF:FACTS:END -->
 
