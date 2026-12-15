@@ -4,9 +4,9 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-16 04:45 · commit `ca81eab` (master)
-> **ไฟล์ค้างแก้:** 1 · **commit ล่าสุด:** chore(docs): move phase prompt/QA files into docs/
-> **tests:** 278 passed
+> **อัปเดตล่าสุด:** 2026-12-16 06:48 · commit `9741f66` (master)
+> **ไฟล์ค้างแก้:** 2 · **commit ล่าสุด:** feat(ui): add Thai/English language selector with full i18n coverage
+> **tests:** 284 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## เปิด session ใหม่ ทำ 4 อย่างนี้ (60 วินาที)

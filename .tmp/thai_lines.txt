@@ -1,0 +1,74 @@
+files.js:35:         label.title = `${files.root} (มาจาก${files.rootSource === "override" ? " UI" : " .env"})`;
+files.js:56:       tree.replaceChildren(el(`โหลดไม่ได้: ${error.message}`, "files-empty"));
+files.js:93:       tree.appendChild(el(files.query ? "ไม่พบไฟล์" : "โฟลเดอร์ว่าง", "files-empty"));
+files.js:159:       window.alert(`เปิดไฟล์ไม่ได้: ${error.message}`);
+files.js:177:       `${view.lines} บรรทัด`,
+files.js:179:       view.truncated ? "ตัดที่ 64KB" : "",
+files.js:250:         ? "เลือกโฟลเดอร์เพื่อตั้งเป็น workspace ของเอเจนต์"
+files.js:251:         : "เลือกไฟล์เพื่อแนบเป็น context ของข้อความถัดไป";
+files.js:253:       mode === "folder" ? "เปิดโฟลเดอร์นี้" : "แนบไฟล์นี้";
+files.js:264:     list.replaceChildren(el("กำลังโหลด…", "files-empty"));
+files.js:300:       if (list.children.length === 0) list.appendChild(el("โฟลเดอร์ว่าง", "files-empty"));
+files.js:303:       error.textContent = `เข้าไม่ได้: ${err.message}`;
+files.js:330:       error.textContent = `เปิดไม่ได้: ${err.message}`;
+files.js:355:         btn.title = wide ? "ย่อแผงไฟล์" : "ขยายแผงไฟล์";
+scheduler.js:17:         return hours === 1 ? "ทุก 1 ชั่วโมง" : `ทุก ${hours} ชั่วโมง`;
+scheduler.js:19:       return `ทุก ${minutes} นาที`;
+scheduler.js:21:     return "ไม่มีตาราง";
+scheduler.js:75:     list.replaceChildren(empty("กำลังโหลด..."));
+scheduler.js:80:       list.replaceChildren(empty(error.message || "โหลดไม่สำเร็จ"));
+scheduler.js:87:       list.replaceChildren(empty("ยังไม่มีงานที่ตั้งไว้"));
+scheduler.js:97:         toggle.title = job.enabled ? "หยุดชั่วคราว" : "เปิดใหม่";
+scheduler.js:110:             `ครั้งถัดไป: ${formatDate(job.next_run_at)}` +
+scheduler.js:118:         const runNow = el("button", "chip-btn", "รันเดี๋ยวนี้");
+scheduler.js:123:         del.title = "ลบงาน";
+scheduler.js:140:       alert(error.message || "แก้สถานะไม่สำเร็จ");
+scheduler.js:151:       alert(error.message || "รันไม่สำเร็จ");
+scheduler.js:156:     if (!window.confirm("ลบงานนี้?")) return;
+scheduler.js:163:       alert(error.message || "ลบไม่สำเร็จ");
+scheduler.js:177:       status.textContent = "กรอกชื่อและคำสั่งก่อน";
+scheduler.js:191:         status.textContent = "ระบุจำนวนนาที";
+scheduler.js:198:         status.textContent = "ระบุ cron";
+scheduler.js:213:       status.textContent = error.message || "สร้างงานไม่สำเร็จ";
+traces.js:70:     list.replaceChildren(empty("กำลังโหลด..."));
+traces.js:76:       list.replaceChildren(empty(`โหลด traces ไม่ได้: ${error.message}`));
+traces.js:83:       list.replaceChildren(empty("ยังไม่มี run — ส่งข้อความให้ agent ก่อน"));
+traces.js:116:     steps.replaceChildren(empty("กำลังโหลด..."));
+traces.js:124:       steps.replaceChildren(empty(`โหลด trace ไม่ได้: ${error.message}`));
+traces.js:182:     if (!(trace.steps || []).length) steps.append(empty("trace นี้ไม่มี step"));
+traces.js:185:     raw.append(el("summary", "", "JSON ดิบ"));
+channels.js:59:       badgeEl.textContent = "กำลังตรวจสอบ...";
+channels.js:70:         badgeEl.textContent = "ยังไม่ได้ตั้งค่า";
+channels.js:79:         badgeEl.textContent = "Gateway ออฟไลน์";
+channels.js:83:         errorEl.textContent = data.error || "ไม่สามารถเชื่อมต่อ Baileys gateway ได้";
+channels.js:88:         badgeEl.textContent = "เชื่อมต่อแล้ว";
+channels.js:90:         phoneEl.textContent = data.phoneNumber ? `เบอร์: ${data.phoneNumber}` : "";
+channels.js:93:         badgeEl.textContent = "รอสแกน QR";
+channels.js:99:         badgeEl.textContent = "ยังไม่เชื่อมต่อ";
+channels.js:109:       badgeEl.textContent = "ตรวจสอบไม่สำเร็จ";
+channels.js:134:     badgeEl.textContent = "กำลังสร้าง QR ใหม่...";
+channels.js:146:       badgeEl.textContent = "รีเซ็ตไม่สำเร็จ";
+channels.js:160:       sendMeta.textContent = "กรุณากรอกเบอร์และข้อความ";
+channels.js:164:     sendMeta.textContent = "กำลังส่ง...";
+channels.js:173:         sendMeta.textContent = data.detail || data.error || "ส่งไม่สำเร็จ";
+channels.js:176:       sendMeta.textContent = "ส่งเรียบร้อย";
+auth.js:28:     badge.textContent = "ยังไม่ได้เข้าสู่ระบบ";
+auth.js:76:     setAuthError("กรุณากรอก Token / Passcode");
+auth.js:91:       let detail = "Token ไม่ถูกต้อง";
+auth.js:120:     setAuthError("เชื่อมต่อเซิร์ฟเวอร์ไม่ได้");
+auth.js:144:   actions.requireAuth = () => openLoginModal("เซสชันหมดอายุหรือยังไม่ได้เข้าสู่ระบบ");
+auth.js:155:       toggleBtn.textContent = nextType === "password" ? "แสดง" : "ซ่อน";
+approvals.js:26:     card.appendChild(el("div", "tool-name", "รายการรออนุมัติ"));
+approvals.js:32:   const approve = el("button", "approve", "อนุมัติ");
+approvals.js:36:   const reject = el("button", "reject", "ปฏิเสธ");
+approvals.js:57:       container.appendChild(el("p", "empty", "ไม่มีรายการ"));
+approvals.js:66:       el("p", "empty", `โหลดรายการไม่ได้: ${error.message}`)
+approvals.js:94:     return "⏹ หยุดเพราะใช้ครบจำนวน step ที่กำหนด — ลองเพิ่ม max step ในเมนูตั้งค่า";
+approvals.js:96:   return result.answer || "(ไม่มีคำตอบ)";
+approvals.js:108:     approved ? "✅ อนุมัติแล้ว" : "⛔ ปฏิเสธแล้ว",
+approvals.js:112:     approved ? "▶ กำลังทำต่อหลังอนุมัติ..." : "⛔ ปฏิเสธคำสั่งแล้ว กำลังสรุปผล..."
+approvals.js:123:           reason: approved ? null : "ผู้ใช้ปฏิเสธจาก Web UI",
+approvals.js:131:       bubble.setText("⏸ ยังมีรายการรออนุมัติอีกรอบ — ยืนยันในแผงด้านขวา");
+approvals.js:132:       bubble.setMeta("รอการอนุมัติจากพี่โจ");
+approvals.js:147:     bubble.setText(`❌ อนุมัติไม่สำเร็จ: ${error.message}`);
+approvals.js:150:     setStatus("อนุมัติไม่สำเร็จ", "error");

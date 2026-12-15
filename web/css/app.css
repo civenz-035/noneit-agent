@@ -2555,6 +2555,11 @@ body.files-wide .files-drawer {
   gap: 8px;
 }
 
+/* An author `display` rule beats the UA `[hidden] { display: none }`. */
+.files-viewer[hidden] {
+  display: none;
+}
+
 .files-viewer-head {
   display: flex;
   align-items: center;

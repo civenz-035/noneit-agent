@@ -1,0 +1,18 @@
+15: const DEFAULT_WAKE_WORDS = "cupid, คิวปิด";
+32:   [VoiceState.IDLE]: { icon: "🎤", text: "", hint: "พูดกับ agent (กดแล้วพูดได้เลย)" },
+33:   [VoiceState.STANDBY]: { icon: "👂", text: "รอคำเรียก", hint: "รอคำเรียก (cupid / คิวปิด) — กดเพื่อพูดเลย" },
+34:   [VoiceState.LISTENING]: { icon: "🔴", text: "กำลังฟัง…", hint: "กำลังฟัง — กดอีกครั้งเพื่อหยุด" },
+35:   [VoiceState.THINKING]: { icon: "💭", text: "กำลังคิด…", hint: "agent กำลังทำงาน" },
+36:   [VoiceState.SPEAKING]: { icon: "🔊", text: "กำลังพูด…", hint: "กดเพื่อหยุดเสียงและยกเลิก run" },
+37:   [VoiceState.ERROR]: { icon: "⚠️", text: "ลองใหม่", hint: "ฟังไม่สำเร็จ — กดเพื่อลองอีกครั้ง" },
+45:   return list.length ? list : ["cupid", "คิวปิด"];
+410:     const male = /\b(male|man)\b|ชาย|thomas|niwat|krit/i;
+411:     const female = /female|woman|หญิง|kanya|premwadee|achara|somying|narisa/i;
+446:         this.notify("เสียงจากเซิร์ฟเวอร์ใช้ไม่ได้ — ใช้เสียงเบราว์เซอร์แทน");
+628:         this.setState(VoiceState.ERROR, "⚠️ ยังไม่ได้อนุญาตไมโครโฟน");
+630:           "เบราว์เซอร์ไม่อนุญาตไมโครโฟน — เปิดสิทธิ์จากไอคอนไมค์ของเบราว์เซอร์ แล้วกดปุ่มอีกครั้ง"
+636:           ? "ไม่ได้ยินเสียง ลองอีกครั้ง"
+638:             ? "ไม่พบไมโครโฟน"
+640:               ? "เครือข่ายขัดข้องตอนฟัง"
+641:               : `ฟังไม่สำเร็จ (${code})`;
+673:         this.notify("ไม่ได้ยินเสียง — กดไมค์แล้วพูดอีกครั้ง");
