@@ -222,7 +222,7 @@ def validate_settings(settings: Optional[AppSettings] = None) -> AppSettings:
         )
     for name, value, allowed in (
         ("VOICE_STT_PROVIDER", cfg.voice_stt_provider, {"transcribe", "whisper"}),
-        ("VOICE_TTS_PROVIDER", cfg.voice_tts_provider, {"edge"}),
+        ("VOICE_TTS_PROVIDER", cfg.voice_tts_provider, {"edge", "gtts"}),
         ("VOICE_WHATSAPP_REPLY", cfg.voice_whatsapp_reply, {"text", "voice", "both"}),
         ("VOICE_WEB_ENGINE", cfg.voice_web_engine, {"browser", "server"}),
     ):
