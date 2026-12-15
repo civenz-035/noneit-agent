@@ -169,6 +169,40 @@ def test_synthesize_speech_reports_missing_package(monkeypatch: pytest.MonkeyPat
     get_settings.cache_clear()
 
 
+def test_synthesize_speech_falls_back_to_gtts_when_edge_fails(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+):
+    _env(tmp_path, monkeypatch)
+
+    class _FailingCommunicate:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            pass
+
+        async def stream(self):
+            raise RuntimeError("WS 1006")
+            yield {}
+
+    monkeypatch.setitem(
+        sys.modules, "edge_tts", types.SimpleNamespace(Communicate=_FailingCommunicate)
+    )
+
+    class _FakeGTTS:
+        def __init__(self, text: str, lang: str = "th") -> None:
+            self.text = text
+            self.lang = lang
+
+        def write_to_fp(self, buf: Any) -> None:
+            buf.write(b"GTTS-MP3")
+
+    monkeypatch.setitem(sys.modules, "gtts", types.SimpleNamespace(gTTS=_FakeGTTS))
+    monkeypatch.setattr("app.voice.tts.EdgeTTSProvider.RETRY_BACKOFF_SEC", 0.0)
+
+    audio, mime = asyncio.run(synthesize_speech("สวัสดีครับ", "female"))
+    assert audio == b"GTTS-MP3"
+    assert mime == "audio/mpeg"
+    get_settings.cache_clear()
+
+
 # -------------------------------------------------------------------- STT
 
 

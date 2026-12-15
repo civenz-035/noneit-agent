@@ -5,3 +5,4 @@ pyyaml
 python-multipart
 boto3
 edge-tts
+gTTS

@@ -7,6 +7,7 @@ unless ``VOICE_WEB_ENGINE=server``.
 from __future__ import annotations
 
 import asyncio
+import io
 from abc import ABC, abstractmethod
 from typing import Dict, Optional, Tuple
 
@@ -101,6 +102,47 @@ def _edge_tts():
     return edge_tts
 
 
+def _gtts():
+    try:
+        from gtts import gTTS  # lazy: tests and minimal installs run without it
+    except ImportError as exc:
+        raise VoiceError(
+            "ต้องติดตั้ง gTTS ก่อนใช้เสียงพูดสำรอง (pip install gTTS)",
+            status_code=503,
+        ) from exc
+    return gTTS
+
+
+class GTTSProvider(TTSProvider):
+    """Google Translate TTS (HTTP fallback when edge-tts is blocked)."""
+
+    name = "gtts"
+
+    def __init__(self, lang: str = "th", timeout: float = TTS_TIMEOUT_SEC) -> None:
+        self.lang = (lang or "th").split("-", 1)[0].strip().lower() or "th"
+        self.timeout = timeout
+
+    async def synthesize(self, text: str, gender: str) -> Tuple[bytes, str]:
+        gTTS = _gtts()
+
+        def _render() -> bytes:
+            buf = io.BytesIO()
+            gTTS(text=text, lang=self.lang).write_to_fp(buf)
+            return buf.getvalue()
+
+        try:
+            audio = await asyncio.wait_for(asyncio.to_thread(_render), self.timeout)
+        except asyncio.TimeoutError:
+            raise VoiceError("สร้างเสียงพูดสำรองนานเกินกำหนด", status_code=504)
+        except VoiceError:
+            raise
+        except Exception as exc:
+            raise VoiceError(f"สร้างเสียงพูดสำรองไม่สำเร็จ: {exc}", status_code=502)
+        if not audio:
+            raise VoiceError("ไม่ได้เสียงจาก gTTS", status_code=502)
+        return audio, MP3_MIME
+
+
 def get_tts_provider(name: Optional[str] = None) -> TTSProvider:
     settings = get_settings()
     choice = (name or settings.voice_tts_provider or "edge").strip().lower()
@@ -109,6 +151,8 @@ def get_tts_provider(name: Optional[str] = None) -> TTSProvider:
             voice=settings.voice_tts_voice,
             rate=settings.voice_tts_rate,
         )
+    if choice == "gtts":
+        return GTTSProvider(lang=settings.voice_stt_language)
     raise VoiceError(f"ไม่รู้จัก VOICE_TTS_PROVIDER '{choice}'", status_code=500)
 
 
@@ -122,5 +166,19 @@ async def synthesize_speech(text: str, gender: Optional[str] = None) -> Tuple[by
             f"ข้อความยาวเกิน {MAX_TTS_CHARS} ตัวอักษร — ส่งเป็นท่อน ๆ",
             status_code=413,
         )
-    chosen = (gender or get_settings().voice_gender or "female").strip().lower()
-    return await get_tts_provider().synthesize(clean, chosen)
+    settings = get_settings()
+    chosen = (gender or settings.voice_gender or "female").strip().lower()
+    provider = get_tts_provider()
+    try:
+        return await provider.synthesize(clean, chosen)
+    except VoiceError as exc:
+        # Cloud/datacenter IPs are sometimes blocked by edge-tts (WS 1006);
+        # fall back to HTTP gTTS when available instead of failing with 502.
+        if provider.name == "edge" and exc.status_code in (502, 504):
+            try:
+                return await GTTSProvider(lang=settings.voice_stt_language).synthesize(
+                    clean, chosen
+                )
+            except VoiceError:
+                pass
+        raise

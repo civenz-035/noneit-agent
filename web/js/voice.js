@@ -287,15 +287,15 @@ class VoiceController extends EventTarget {
     const thai = voices.filter(
       (v) => /^th([-_]|$)/i.test(v.lang || "") || /thai/i.test(v.name || "")
     );
-    const pool = thai.length ? thai : voices;
+    if (!thai.length) return null;
     const male = /\b(male|man)\b|ชาย|thomas|niwat|krit/i;
     const female = /female|woman|หญิง|kanya|premwadee|achara|somying|narisa/i;
-    for (const voice of pool) {
+    for (const voice of thai) {
       const name = voice.name || "";
       if (gender === "male" && male.test(name) && !female.test(name)) return voice;
       if (gender === "female" && female.test(name)) return voice;
     }
-    return pool[0];
+    return thai[0];
   }
 
   /** Server TTS needs no browser voice; browser TTS needs speechSynthesis. */
@@ -352,6 +352,9 @@ class VoiceController extends EventTarget {
     utterance.onend = () => this.finishSpeech(text);
     utterance.onerror = () => this.finishSpeech(text);
     try {
+      if (window.speechSynthesis.paused && window.speechSynthesis.resume) {
+        window.speechSynthesis.resume();
+      }
       window.speechSynthesis.speak(utterance);
     } catch (error) {
       this.finishSpeech(text);
