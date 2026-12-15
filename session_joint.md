@@ -4,9 +4,9 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-15 14:18 · commit `02426b7` (master)
-> **ไฟล์ค้างแก้:** 0 · **commit ล่าสุด:** feat(voice): sync /voice settings and add Voice controls in Settings UI
-> **tests:** 253 passed
+> **อัปเดตล่าสุด:** 2026-12-15 17:14 · commit `ccb4ba1` (master)
+> **ไฟล์ค้างแก้:** 0 · **commit ล่าสุด:** fix(voice): add gTTS fallback for edge-tts 1006 and fix browser pickVoice
+> **tests:** 254 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## เปิด session ใหม่ ทำ 4 อย่างนี้ (60 วินาที)
