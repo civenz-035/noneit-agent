@@ -16,6 +16,7 @@ export const actions = {
   openSession: async () => false,
   buildWelcome: () => document.createElement("div"),
   renderHistory: () => {},
+  requireAuth: async () => false,
 };
 
 const PREFS_KEY = "par_ui_prefs";
@@ -244,13 +245,13 @@ export async function api(path, options = {}, _retried = false) {
   if (token) headers.Authorization = `Bearer ${token}`;
 
   const response = await fetch(path, {
+    credentials: "same-origin",
     ...options,
     headers,
   });
   if (response.status === 401 && !_retried) {
-    const entered = window.prompt("Enter Personal Agent API Token:");
-    if (entered && entered.trim()) {
-      localStorage.setItem("par_api_token", entered.trim());
+    const ok = await actions.requireAuth();
+    if (ok) {
       return api(path, options, true);
     }
   }

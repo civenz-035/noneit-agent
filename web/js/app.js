@@ -27,6 +27,7 @@ import {
   updateScrollHint,
 } from "./core.js";
 import { loadApprovals } from "./approvals.js";
+import { checkAuthStatus, initAuth, openLoginModal } from "./auth.js";
 import {
   loadSessions,
   newSession,
@@ -311,11 +312,6 @@ async function init() {
   actions.buildWelcome = buildWelcome;
   actions.renderHistory = renderHistory;
 
-  window.PARComposer.init({ fetchJson: api });
-  if (window.PARTraces) window.PARTraces.init({ fetchJson: api });
-  if (window.PARChannels) window.PARChannels.init({ fetchJson: api });
-  if (window.PARScheduler) window.PARScheduler.init({ fetchJson: api });
-
   voice.onTranscript = (text) => {
     submitPrompt(text).catch(() => voice.abort());
     if (!state.busy) voice.abort();
@@ -323,15 +319,27 @@ async function init() {
   voice.onNotice = (message) => setStatus(message, "error");
 
   bind();
+  initAuth();
   applyPrefs();
   syncBackdrop();
   setStatus("พร้อม", "idle");
+  const authState = await checkAuthStatus();
+  if (authState.auth_required && !authState.authenticated) {
+    await openLoginModal("");
+  }
+
+  window.PARComposer.init({ fetchJson: api });
+  if (window.PARTraces) window.PARTraces.init({ fetchJson: api });
+  if (window.PARChannels) window.PARChannels.init({ fetchJson: api });
+  if (window.PARScheduler) window.PARScheduler.init({ fetchJson: api });
+
   await Promise.all([
     loadModels(),
     loadTools(),
     loadSessions(),
     loadApprovals(),
     loadVoiceSettings(),
+    voice.loadSettings(),
   ]);
   await restoreLastSession();
   autoGrow($("#prompt"));

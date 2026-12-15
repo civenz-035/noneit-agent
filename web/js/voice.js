@@ -217,7 +217,6 @@ class VoiceController extends EventTarget {
       });
     }
     this.applyButton();
-    this.loadSettings();
     window.addEventListener("focus", () => this.loadSettings());
   }
 
@@ -291,6 +290,8 @@ class VoiceController extends EventTarget {
   }
 
   async loadSettings() {
+    const authModal = document.querySelector("#auth-modal");
+    if (authModal && !authModal.hidden) return;
     try {
       const response = await fetch(SETTINGS_URL, {
         credentials: "same-origin",

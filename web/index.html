@@ -108,6 +108,11 @@
               <button id="traces-open" class="dropdown-action" type="button">
                 Traces ล่าสุด (debug)
               </button>
+              <hr class="dropdown-sep" />
+              <div id="auth-status-row" class="auth-status-row">
+                <span class="muted tiny">สิทธิ์: <strong id="auth-role-badge">Local Dev</strong></span>
+                <button id="auth-logout-btn" class="chip-btn" type="button" hidden>ออกจากระบบ</button>
+              </div>
             </div>
           </div>
         </div>
@@ -438,6 +443,33 @@
             <button id="voice-test-btn" class="chip-btn btn-primary" type="button">🔊 ทดสอบเสียง</button>
           </div>
         </div>
+      </div>
+    </div>
+
+    <div class="modal" id="auth-modal" hidden>
+      <div class="modal-card auth-modal-card" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+        <div class="modal-head">
+          <div>
+            <h2 id="auth-title">เข้าสู่ระบบ Personal Agent</h2>
+            <p class="muted tiny">กรอก API Token / Passcode เพื่อเริ่มใช้งาน</p>
+          </div>
+        </div>
+        <form id="auth-form" class="auth-form">
+          <label class="field">
+            <span>Token / Passcode</span>
+            <div class="auth-input-row">
+              <input id="auth-token" type="password" autocomplete="current-password" placeholder="กรอก PAR_API_TOKEN" />
+              <button id="auth-toggle-vis" class="chip-btn" type="button">แสดง</button>
+            </div>
+          </label>
+          <p id="auth-error" class="auth-error tiny" role="alert" hidden></p>
+          <div class="modal-foot">
+            <span class="muted tiny">บันทึก session เป็น HttpOnly Cookie (7 วัน)</span>
+            <div class="modal-actions">
+              <button id="auth-submit" class="chip-btn btn-primary" type="submit">เข้าสู่ระบบ</button>
+            </div>
+          </div>
+        </form>
       </div>
     </div>
 

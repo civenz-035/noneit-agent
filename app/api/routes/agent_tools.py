@@ -1,10 +1,9 @@
-"""Tools, models, prompts, skills, plugins, MCP, and auth status routes."""
+"""Tools, models, prompts, skills, plugins, and MCP routes."""
 from typing import Any, Dict
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.api.routes.agent_shared import _prepare_runtime_registry, facade
-from app.config import AppSettings
 from app.security import Role, require_auth
 from app.skills import SkillRegistry
 from app.tools import (
@@ -16,15 +15,6 @@ from app.tools import (
 )
 
 router = APIRouter()
-
-
-@router.get("/auth/status")
-async def auth_status() -> Dict[str, Any]:
-    """Report whether API token authentication is enabled."""
-    cfg = AppSettings.from_env()
-    return {
-        "auth_required": bool(cfg.api_auth_token or cfg.api_readonly_token),
-    }
 
 
 @router.get("/agent/tools", dependencies=[Depends(require_auth(Role.READER))])
