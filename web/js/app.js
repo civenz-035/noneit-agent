@@ -271,6 +271,12 @@ function bind() {
   $("#voice-whatsapp-reply").addEventListener("change", (event) => {
     saveVoiceSetting({ whatsapp_reply: event.target.value });
   });
+  $("#voice-wake-enabled").addEventListener("change", (event) => {
+    voice.setWakeConfig({ enabled: event.target.checked });
+  });
+  $("#voice-wake-word").addEventListener("change", (event) => {
+    voice.setWakeConfig({ words: event.target.value });
+  });
 }
 
 async function init() {

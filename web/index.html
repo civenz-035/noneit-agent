@@ -119,6 +119,14 @@
                   <option value="both">ทั้งคู่</option>
                 </select>
               </label>
+              <label class="switch">
+                <input id="voice-wake-enabled" type="checkbox" />
+                <span>รอคำเรียก (Wake word)</span>
+              </label>
+              <label class="field">
+                <span>คำเรียก</span>
+                <input id="voice-wake-word" class="wide" type="text" value="cupid, คิวปิด" placeholder="cupid, คิวปิด" />
+              </label>
               <hr class="dropdown-sep" />
               <button id="prompt-open" class="dropdown-action" type="button">
                 แก้ system prompt (SOUL / AGENTS)
@@ -174,18 +182,6 @@
           ></textarea>
           <div class="composer-bar">
             <div class="composer-left">
-              <button
-                id="voice-btn"
-                class="voice-btn"
-                type="button"
-                data-state="idle"
-                aria-pressed="false"
-                aria-label="🎤 Voice"
-                title="พูดกับ agent (กดแล้วพูดได้เลย)"
-                hidden
-              >
-                <span class="voice-label">🎤 Voice</span>
-              </button>
               <div class="menu-wrap">
                 <button
                   id="attach-btn"
@@ -220,7 +216,32 @@
                 <div id="model-menu" class="dropdown up model-menu" role="listbox" hidden></div>
               </div>
             </div>
-            <button id="send" class="send-btn" type="submit" title="ส่ง (Enter)">↑</button>
+            <div class="composer-right">
+              <button
+                id="voice-live-btn"
+                class="voice-live-btn"
+                type="button"
+                aria-pressed="false"
+                title="Live Mode: คุยด้วยเสียงต่อเนื่องจนกว่าจะกดปิด"
+                hidden
+              >
+                <span class="live-dot"></span>
+                <span class="live-label">Live</span>
+              </button>
+              <button
+                id="voice-btn"
+                class="voice-btn"
+                type="button"
+                data-state="idle"
+                aria-pressed="false"
+                aria-label="🎤 Voice"
+                title="พูดกับ agent (กดแล้วพูดได้เลย)"
+                hidden
+              >
+                <span class="voice-label">🎤</span>
+              </button>
+              <button id="send" class="send-btn" type="submit" title="ส่ง (Enter)">↑</button>
+            </div>
           </div>
         </form>
         <p class="composer-hint">Enter ส่ง · Shift+Enter ขึ้นบรรทัดใหม่ · + แนบไฟล์</p>

@@ -177,10 +177,14 @@ export function applyVoiceSettings(data) {
   const gender = $("#voice-gender");
   const engine = $("#voice-engine");
   const waReply = $("#voice-whatsapp-reply");
+  const wakeEnabled = $("#voice-wake-enabled");
+  const wakeWord = $("#voice-wake-word");
   if (enabled) enabled.checked = data.enabled !== false;
   if (gender && data.gender) gender.value = data.gender;
   if (engine && data.engine) engine.value = data.engine;
   if (waReply && data.whatsapp_reply) waReply.value = data.whatsapp_reply;
+  if (wakeEnabled) wakeEnabled.checked = Boolean(voice.wakeEnabled);
+  if (wakeWord) wakeWord.value = voice.wakeWordsRaw || "cupid, คิวปิด";
 }
 
 export async function loadVoiceSettings() {

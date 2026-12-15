@@ -11,13 +11,17 @@ const TTS_URL = "/api/voice/tts";
 // Older builds hid the mic for good after a permission denial; clear that flag
 // so anyone who already hit it gets the button back on the next load.
 const LEGACY_MIC_HIDDEN_KEY = "par_voice_mic_hidden";
+const WAKE_PREFS_KEY = "par_voice_wake";
+const DEFAULT_WAKE_WORDS = "cupid, คิวปิด";
 const MIN_CHUNK = 40;
 const MAX_CHUNK = 200;
 const NO_SPEECH_MS = 10000;
 const ERROR_RESET_MS = 5000;
+const LIVE_RESUME_MS = 250;
 
 export const VoiceState = Object.freeze({
   IDLE: "idle",
+  STANDBY: "standby",
   LISTENING: "listening",
   THINKING: "thinking",
   SPEAKING: "speaking",
@@ -25,12 +29,35 @@ export const VoiceState = Object.freeze({
 });
 
 const LABELS = {
-  [VoiceState.IDLE]: { icon: "🎤", text: "Voice", hint: "พูดกับ agent (กดแล้วพูดได้เลย)" },
+  [VoiceState.IDLE]: { icon: "🎤", text: "", hint: "พูดกับ agent (กดแล้วพูดได้เลย)" },
+  [VoiceState.STANDBY]: { icon: "👂", text: "รอคำเรียก", hint: "รอคำเรียก (cupid / คิวปิด) — กดเพื่อพูดเลย" },
   [VoiceState.LISTENING]: { icon: "🔴", text: "กำลังฟัง…", hint: "กำลังฟัง — กดอีกครั้งเพื่อหยุด" },
   [VoiceState.THINKING]: { icon: "💭", text: "กำลังคิด…", hint: "agent กำลังทำงาน" },
   [VoiceState.SPEAKING]: { icon: "🔊", text: "กำลังพูด…", hint: "กดเพื่อหยุดเสียงและยกเลิก run" },
   [VoiceState.ERROR]: { icon: "⚠️", text: "ลองใหม่", hint: "ฟังไม่สำเร็จ — กดเพื่อลองอีกครั้ง" },
 };
+
+export function parseWakeWords(raw) {
+  const list = String(raw || DEFAULT_WAKE_WORDS)
+    .split(/[,|\n]+/)
+    .map((item) => item.trim().toLowerCase())
+    .filter(Boolean);
+  return list.length ? list : ["cupid", "คิวปิด"];
+}
+
+export function extractAfterWakeWord(transcript, words) {
+  const text = String(transcript || "").trim();
+  if (!text) return { matched: false, command: "" };
+  const lower = text.toLowerCase();
+  for (const word of words) {
+    const idx = lower.indexOf(word);
+    if (idx !== -1) {
+      const rest = text.slice(idx + word.length).replace(/^[\s,.:!?-]+/, "").trim();
+      return { matched: true, command: rest };
+    }
+  }
+  return { matched: false, command: "" };
+}
 
 const SENTENCE_END = /[.!?…](?=\s|$)|\n/g;
 
@@ -145,8 +172,14 @@ class VoiceController extends EventTarget {
     this.listening = false;
     this.noSpeechTimer = null;
     this.errorTimer = null;
+    this.liveResumeTimer = null;
     this.voiceTurn = false;
+    this.liveMode = false;
+    this.wakeEnabled = false;
+    this.wakeWordsRaw = DEFAULT_WAKE_WORDS;
+    this.wakeWords = parseWakeWords(DEFAULT_WAKE_WORDS);
     this.button = null;
+    this.liveButton = null;
     this.label = null;
     this.onTranscript = null;
     this.onNotice = null;
@@ -156,14 +189,26 @@ class VoiceController extends EventTarget {
 
   init() {
     this.button = document.querySelector("#voice-btn");
+    this.liveButton = document.querySelector("#voice-live-btn");
     if (!this.button) return;
     try {
       localStorage.removeItem(LEGACY_MIC_HIDDEN_KEY);
+      const savedWake = JSON.parse(localStorage.getItem(WAKE_PREFS_KEY) || "null");
+      if (savedWake) {
+        this.wakeEnabled = Boolean(savedWake.enabled);
+        if (savedWake.words) {
+          this.wakeWordsRaw = savedWake.words;
+          this.wakeWords = parseWakeWords(savedWake.words);
+        }
+      }
     } catch (error) {
       // Storage can be blocked; the button still works without it.
     }
     this.label = this.button.querySelector(".voice-label");
     this.button.addEventListener("click", () => this.toggle());
+    if (this.liveButton) {
+      this.liveButton.addEventListener("click", () => this.setLiveMode(!this.liveMode));
+    }
     if (this.supportedTts && window.speechSynthesis.addEventListener) {
       window.speechSynthesis.addEventListener("voiceschanged", () => {
         this.voice = null;
@@ -172,6 +217,55 @@ class VoiceController extends EventTarget {
     this.applyButton();
     this.loadSettings();
     window.addEventListener("focus", () => this.loadSettings());
+  }
+
+  setWakeConfig({ enabled, words } = {}) {
+    if (typeof enabled === "boolean") this.wakeEnabled = enabled;
+    if (typeof words === "string") {
+      this.wakeWordsRaw = words.trim() || DEFAULT_WAKE_WORDS;
+      this.wakeWords = parseWakeWords(this.wakeWordsRaw);
+    }
+    try {
+      localStorage.setItem(
+        WAKE_PREFS_KEY,
+        JSON.stringify({ enabled: this.wakeEnabled, words: this.wakeWordsRaw })
+      );
+    } catch {
+      // Ignore storage errors.
+    }
+    if (!this.wakeEnabled && this.state === VoiceState.STANDBY) {
+      this.stopListening();
+      this.setState(VoiceState.IDLE);
+    } else if (this.wakeEnabled && this.state === VoiceState.IDLE && !this.liveMode) {
+      this.startStandby();
+    }
+  }
+
+  setLiveMode(active) {
+    const next = Boolean(active);
+    if (next === this.liveMode) return;
+    this.liveMode = next;
+    window.clearTimeout(this.liveResumeTimer);
+    this.liveResumeTimer = null;
+    this.applyButton();
+    if (this.liveMode) {
+      this.startListening();
+      return;
+    }
+    this.stopListening();
+    this.stopSpeech();
+    if (this.wakeEnabled) this.startStandby();
+    else this.setState(VoiceState.IDLE);
+  }
+
+  scheduleLiveListen() {
+    window.clearTimeout(this.liveResumeTimer);
+    this.liveResumeTimer = window.setTimeout(() => {
+      this.liveResumeTimer = null;
+      if (this.liveMode && this.enabled && !this.streaming && !this.speaking) {
+        this.startListening();
+      }
+    }, LIVE_RESUME_MS);
   }
 
   applySettings(data) {
@@ -220,19 +314,27 @@ class VoiceController extends EventTarget {
 
   applyButton() {
     const button = this.button;
-    if (!button) return;
     const hidden = !this.enabled || !this.supportedStt;
+    if (this.liveButton) {
+      this.liveButton.hidden = hidden;
+      this.liveButton.classList.toggle("is-live", this.liveMode);
+      this.liveButton.setAttribute("aria-pressed", String(this.liveMode));
+      const dotText = this.liveButton.querySelector(".live-label");
+      if (dotText) dotText.textContent = this.liveMode ? "Live ON" : "Live";
+    }
+    if (!button) return;
     button.hidden = hidden;
     if (hidden) return;
 
     const info = LABELS[this.state] || LABELS[VoiceState.IDLE];
-    // Keep the button label short; long error details live in the tooltip and
-    // the status line so the composer never grows past the viewport.
-    const label = `${info.icon} ${info.text}`;
+    const label = info.text ? `${info.icon} ${info.text}` : info.icon;
     button.dataset.state = this.state;
     button.disabled = this.state === VoiceState.THINKING;
     button.setAttribute("aria-label", label);
-    button.setAttribute("aria-pressed", String(this.state === VoiceState.LISTENING));
+    button.setAttribute(
+      "aria-pressed",
+      String(this.state === VoiceState.LISTENING || this.state === VoiceState.STANDBY)
+    );
     button.title = this.stateDetail || info.hint;
     if (this.label) this.label.textContent = label;
   }
@@ -263,14 +365,22 @@ class VoiceController extends EventTarget {
   toggle() {
     if (this.state === VoiceState.LISTENING) {
       this.stopListening();
-      this.setState(VoiceState.IDLE);
+      if (this.liveMode) this.setLiveMode(false);
+      else if (this.wakeEnabled) this.startStandby();
+      else this.setState(VoiceState.IDLE);
       return;
     }
     if (this.state === VoiceState.SPEAKING) {
       this.mutedRun = true;
       this.stopSpeech();
       this.cancelRun();
-      this.setState(VoiceState.IDLE);
+      if (this.liveMode) {
+        this.startListening();
+      } else if (this.wakeEnabled) {
+        this.startStandby();
+      } else {
+        this.setState(VoiceState.IDLE);
+      }
       return;
     }
     if (this.state === VoiceState.THINKING) return;
@@ -389,6 +499,13 @@ class VoiceController extends EventTarget {
       this.speakNext();
     } else if (this.state !== VoiceState.LISTENING) {
       this.setState(this.streaming ? VoiceState.THINKING : VoiceState.IDLE);
+      if (!this.streaming) {
+        if (this.liveMode && !this.mutedRun && this.enabled) {
+          this.scheduleLiveListen();
+        } else if (this.wakeEnabled && this.enabled) {
+          this.startStandby();
+        }
+      }
     }
   }
 
@@ -429,17 +546,17 @@ class VoiceController extends EventTarget {
 
   // ------------------------------------------------------------------- stt
 
-  createRecognition() {
+  createRecognition(standby = false) {
     const Recognition = sttClass();
     if (!Recognition) return null;
     const recognition = new Recognition();
     recognition.lang = "th-TH";
-    recognition.continuous = false;
+    recognition.continuous = standby;
     recognition.interimResults = true;
     recognition.maxAlternatives = 1;
 
     recognition.onresult = (event) => {
-      this.armNoSpeechTimer();
+      if (!standby) this.armNoSpeechTimer();
       let interim = "";
       let finalText = "";
       for (let i = event.resultIndex; i < event.results.length; i += 1) {
@@ -448,28 +565,47 @@ class VoiceController extends EventTarget {
         if (result.isFinal) finalText += text;
         else interim += text;
       }
-      if (interim && this.label) {
+      if (!standby && interim && this.label) {
         this.label.textContent = `🔴 ${interim.trim()}`;
       }
       const text = finalText.trim();
-      if (text) {
+      if (!text) return;
+
+      if (standby) {
+        const { matched, command } = extractAfterWakeWord(text, this.wakeWords);
+        if (!matched) return;
         this.stopListening();
+        if (!command) {
+          this.startListening();
+          return;
+        }
         this.voiceTurn = true;
         this.setState(VoiceState.THINKING);
-        if (typeof this.onTranscript === "function") this.onTranscript(text);
+        if (typeof this.onTranscript === "function") this.onTranscript(command);
+        return;
       }
+
+      this.stopListening();
+      this.voiceTurn = true;
+      this.setState(VoiceState.THINKING);
+      if (typeof this.onTranscript === "function") this.onTranscript(text);
     };
 
     recognition.onerror = (event) => {
       const code = (event && event.error) || "unknown";
       this.finishListening();
       if (code === "aborted") {
-        this.setState(VoiceState.IDLE);
+        if (this.state !== VoiceState.THINKING) this.setState(VoiceState.IDLE);
+        return;
+      }
+      if (code === "no-speech" && (this.liveMode || standby)) {
+        if (this.liveMode) this.scheduleLiveListen();
+        else if (this.wakeEnabled) this.startStandby();
         return;
       }
       if (code === "not-allowed" || code === "service-not-allowed") {
-        // Stay visible: the permission can be granted from the address bar and
-        // retried without a reload.
+        this.liveMode = false;
+        this.setWakeConfig({ enabled: false });
         this.setState(VoiceState.ERROR, "⚠️ ยังไม่ได้อนุญาตไมโครโฟน");
         this.notify(
           "เบราว์เซอร์ไม่อนุญาตไมโครโฟน — เปิดสิทธิ์จากไอคอนไมค์ของเบราว์เซอร์ แล้วกดปุ่มอีกครั้ง"
@@ -489,8 +625,21 @@ class VoiceController extends EventTarget {
     };
 
     recognition.onend = () => {
+      const wasStandby = this.state === VoiceState.STANDBY;
       this.finishListening();
-      if (this.state === VoiceState.LISTENING) this.setState(VoiceState.IDLE);
+      if (wasStandby && this.wakeEnabled && !this.liveMode && this.enabled) {
+        window.setTimeout(() => {
+          if (this.state === VoiceState.STANDBY || this.state === VoiceState.IDLE) {
+            this.startStandby();
+          }
+        }, 200);
+        return;
+      }
+      if (this.state === VoiceState.LISTENING) {
+        if (this.liveMode) this.scheduleLiveListen();
+        else if (this.wakeEnabled) this.startStandby();
+        else this.setState(VoiceState.IDLE);
+      }
     };
 
     return recognition;
@@ -507,8 +656,28 @@ class VoiceController extends EventTarget {
     }, NO_SPEECH_MS);
   }
 
+  startStandby() {
+    if (!this.enabled || !this.supportedStt || !this.wakeEnabled || this.liveMode) return;
+    if (this.state === VoiceState.THINKING || this.state === VoiceState.SPEAKING) return;
+    this.stopListening();
+    const recognition = this.createRecognition(true);
+    if (!recognition) return;
+    this.recognition = recognition;
+    this.listening = true;
+    this.setState(VoiceState.STANDBY);
+    try {
+      recognition.start();
+    } catch (error) {
+      this.finishListening();
+      this.setState(VoiceState.IDLE);
+    }
+  }
+
   startListening() {
     if (!this.enabled || !this.supportedStt) return;
+    window.clearTimeout(this.liveResumeTimer);
+    this.liveResumeTimer = null;
+    this.stopListening();
     this.stopSpeech();
     this.cancelRun();
     this.mutedRun = false;
@@ -516,7 +685,7 @@ class VoiceController extends EventTarget {
     this.streaming = false;
     this.sawTokens = false;
 
-    const recognition = this.createRecognition();
+    const recognition = this.createRecognition(false);
     if (!recognition) return;
     this.recognition = recognition;
     this.listening = true;
@@ -599,7 +768,14 @@ class VoiceController extends EventTarget {
     this.sawTokens = false;
     for (const sentence of this.chunker.flush()) this.enqueue(sentence);
     this.chunker.reset();
-    if (!this.speaking && !this.queue.length) this.setState(VoiceState.IDLE);
+    if (!this.speaking && !this.queue.length) {
+      this.setState(VoiceState.IDLE);
+      if (this.liveMode && !this.mutedRun && this.enabled) {
+        this.scheduleLiveListen();
+      } else if (this.wakeEnabled && this.enabled) {
+        this.startStandby();
+      }
+    }
   }
 
   pauseForTool() {

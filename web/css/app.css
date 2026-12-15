@@ -916,13 +916,67 @@ body.sidebar-open .sidebar {
   cursor: not-allowed;
 }
 
-/* ---------- voice (mic) button ---------- */
+/* ---------- voice (mic + live) buttons ---------- */
+
+.composer-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.voice-live-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+
+.voice-live-btn[hidden] {
+  display: none;
+}
+
+.voice-live-btn:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.voice-live-btn .live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+
+.voice-live-btn.is-live {
+  color: #5eead4;
+  border-color: #2dd4bf;
+  background: rgba(45, 212, 191, 0.12);
+}
+
+.voice-live-btn.is-live .live-dot {
+  background: #2dd4bf;
+  animation: voice-pulse 1.4s ease-in-out infinite;
+}
 
 .voice-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
-  height: 26px;
+  height: 30px;
+  min-width: 30px;
   padding: 0 9px;
   flex: none;
   border: 1px solid var(--border);
@@ -967,6 +1021,11 @@ body.sidebar-open .sidebar {
   .voice-label {
     max-width: 96px;
   }
+}
+
+.voice-btn[data-state="standby"] {
+  color: #a7f3d0;
+  border-color: rgba(45, 212, 191, 0.45);
 }
 
 .voice-btn[data-state="listening"] {
@@ -1338,6 +1397,12 @@ body.sidebar-open .sidebar {
   border-radius: 7px;
   background: var(--surface-2);
   text-align: center;
+}
+
+.field input.wide {
+  width: 126px;
+  text-align: left;
+  font-size: 12px;
 }
 
 .field select {
