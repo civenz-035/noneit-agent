@@ -4,9 +4,9 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-16 06:53 · commit `7bf0297` (master)
-> **ไฟล์ค้างแก้:** 0 · **commit ล่าสุด:** fix(css): ensure files-viewer hidden state applies correctly
-> **tests:** 284 passed
+> **อัปเดตล่าสุด:** 2026-12-16 07:58 · commit `7dc3381` (master)
+> **ไฟล์ค้างแก้:** 21 · **commit ล่าสุด:** docs: session summary 2026-12-16
+> **tests:** 303 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## เปิด session ใหม่ ทำ 4 อย่างนี้ (60 วินาที)
@@ -49,7 +49,8 @@ python -m pytest -q                    # baseline ต้องเขียว
 - **ตั้งค่าจากแชท:** `/settings`, `/set KEY value|reset` เขียนไฟล์ `data/settings.json`
 - **Slash menu ในกล่องพิมพ์:** `web/js/composer.js` — พิมพ์ `/` แล้วกรอง/เลือก
 - **Voice chat:** `web/js/voice.js` — STT/TTS + Live mode + Wake Word (`cupid`/`คิวปิด`); `app/voice/` — server-side STT/TTS + WhatsApp voice note
-- **Deploy:** `dice-lab` (LightSail) รันด้วย systemd — 284 passed ทั้ง Windows และ Linux
+- **Shared runtime + CLI `par` + Web UI multi-client sync:** `/api/shared/*` (`app/api/routes/shared_sessions.py`), in-memory event broker (`app/core/event_broker.py`, replay 500 events), session coordinator 1 turn/session → `409 session_busy` (`app/core/session_coordinator.py`), shared turn runner incl. approval resume (`app/core/shared_turn.py`), channel turns ผ่าน coordinator (`app/channels/base.py`), CLI `python -m par` (`par/`, shim `scripts/par.py`) — REPL/send/sessions/status, `--resume`, `/approve` `/cancel`, SSE reconnect; Web UI ใช้ `web/js/sync.js` + `web/js/stream.js` (per-tab `client_id`, idempotent `message_id`, approval ผ่าน shared API); docs `docs/SHARED_API.md`; tests `tests/test_shared_sessions.py`, `tests/test_par_cli.py` — full suite 303 passed (Windows)
+- **Deploy:** `dice-lab` (LightSail) รันด้วย systemd — 284 passed ทั้ง Windows และ Linux (ยังไม่ deploy shared runtime)
 
 ## บริการที่รันอยู่
 
@@ -66,7 +67,8 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 ## ปัญหา / ข้อจำกัดที่รู้อยู่
 
-- **Baseline tests:** 284 passed (Windows & Linux) — เดิม `WinError 5` แก้ด้วย `app/tools/process_bridge.py`
+- **Baseline tests:** 303 passed (Windows) — เดิม `WinError 5` แก้ด้วย `app/tools/process_bridge.py`
+- **Shared runtime:** event buffer + active-turn state อยู่ใน memory ของ process เดียว — ต้องรัน uvicorn worker เดียว (multi-worker ต้องใช้ bus ภายนอก); Web UI shared sync ยังไม่ได้ตรวจในเบราว์เซอร์จริง (static + `node --check` + live API/CLI e2e ผ่าน); ยังไม่ deploy ขึ้น dice-lab
 - **Files viewer:** อ่านได้สูงสุด 64KB, ยังแก้ไข/ดาวน์โหลดไม่ได้; search ยังไม่ recursive
 - **i18n:** Thai = source keys, บาง string dynamic (Voice state labels) อาจยังไม่มี mapping ครบ — ตรวจดูเบราว์เซอร์จริงแล้ว fix
 - **ปุ่มคัดลอก (`navigator.clipboard`):** บน `http://<tailscale-ip>:8000` อาจบล็อก (secure context) — มี fallback
@@ -146,6 +148,7 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 ## Changelog (ใหม่ → เก่า)
 
+- `278d1ac` feat(shared): shared runtime `/api/shared/*` (event broker, coordinator, shared turn, SSE replay) + CLI `python -m par` (`par/`) + Web UI multi-client sync (`web/js/sync.js`) — 303 passed, live e2e ผ่านบน port 8159; ยังไม่ deploy dice-lab
 - `7bf0297` fix(css): ensure files-viewer hidden state — add `.files-viewer[hidden] { display:none }` (`web/css/app.css`)
 - `9741f66` feat(ui): Thai/English language selector (`web/js/i18n.js`, `web/js/locales/en.js`) — segmented control, ≈290 translations, `par:langchange`, browser QA 1280/390 console 0, deploy dice-lab (284 passed)
 - `3617802` feat(ui): ML AI Code redesign — token colors, light/dark theme, split CSS (`web/css/{chat,composer,sidebar}.css`), user bubble right, composer pill sync, sidebar groups/search, welcome cards (`web/index.html`) — `node --check` ผ่าน, 278 passed
