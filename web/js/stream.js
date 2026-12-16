@@ -469,6 +469,7 @@ export function handleSharedEvent(envelope) {
   }
 
   if (name === "turn_started") {
+    voice.setTurnOwner(data.client_id === getClientId());
     const bubble = activeSharedBubble(sessionId);
     if (!bubble) return;
     const model =

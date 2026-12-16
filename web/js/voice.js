@@ -51,7 +51,7 @@ function labels() {
     [VoiceState.THINKING]: {
       icon: "💭",
       text: t("กำลังคิด…"),
-      hint: t("agent กำลังทำงาน"),
+      hint: t("agent กำลังทำงาน — กดเพื่อหยุดและพูดใหม่"),
     },
     [VoiceState.SPEAKING]: {
       icon: "🔊",
@@ -74,14 +74,31 @@ export function parseWakeWords(raw) {
   return list.length ? list : ["cupid", "คิวปิด"];
 }
 
+function escapeRegExp(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/* Thai speech recognition often inserts a space inside a word ("คิว ปิด"),
+ * so match the wake word with optional whitespace between its characters. */
+function wakePattern(word) {
+  const chars = Array.from(String(word).replace(/\s+/g, ""));
+  if (!chars.length) return null;
+  return new RegExp(chars.map(escapeRegExp).join("\\s*"), "i");
+}
+
 export function extractAfterWakeWord(transcript, words) {
   const text = String(transcript || "").trim();
   if (!text) return { matched: false, command: "" };
-  const lower = text.toLowerCase();
   for (const word of words) {
-    const idx = lower.indexOf(word);
-    if (idx !== -1) {
-      const rest = text.slice(idx + word.length).replace(/^[\s,.:!?-]+/, "").trim();
+    const pattern = wakePattern(word);
+    if (!pattern) continue;
+    const match = pattern.exec(text);
+    if (match) {
+      const rest = text
+        .slice(match.index + match[0].length)
+        .replace(/^[\s,.:!?-]+/, "")
+        .replace(/^(ครับ|ค่ะ|คะ|นะ|นะครับ|นะคะ)\s*/u, "")
+        .trim();
       return { matched: true, command: rest };
     }
   }
@@ -204,9 +221,15 @@ class VoiceController extends EventTarget {
     this.noSpeechTimer = null;
     this.errorTimer = null;
     this.liveResumeTimer = null;
+    this.standbyTimer = null;
     this.voiceTurn = false;
     this.liveMode = false;
     this.wakeEnabled = false;
+    this.resumeAfterCancel = false;
+    this.interruptTimer = null;
+    // Shared sessions broadcast every turn to every open client. Only the
+    // client that started the turn may speak it, or two devices answer at once.
+    this.turnIsMine = true;
     this.wakeWordsRaw = DEFAULT_WAKE_WORDS;
     this.wakeWords = parseWakeWords(DEFAULT_WAKE_WORDS);
     this.button = null;
@@ -247,6 +270,17 @@ class VoiceController extends EventTarget {
     }
     this.applyButton();
     window.addEventListener("focus", () => this.loadSettings());
+    // Wake word is stored across reloads, but the browser only lets the
+    // microphone start from a user gesture; resume standby on the first input.
+    const resumeWake = () => {
+      document.removeEventListener("pointerdown", resumeWake, true);
+      document.removeEventListener("keydown", resumeWake, true);
+      if (this.wakeEnabled && this.state === VoiceState.IDLE && !this.liveMode) {
+        this.startStandby();
+      }
+    };
+    document.addEventListener("pointerdown", resumeWake, true);
+    document.addEventListener("keydown", resumeWake, true);
   }
 
   setWakeConfig({ enabled, words } = {}) {
@@ -368,7 +402,7 @@ class VoiceController extends EventTarget {
     const info = all[this.state] || all[VoiceState.IDLE];
     const label = info.text ? `${info.icon} ${info.text}` : info.icon;
     button.dataset.state = this.state;
-    button.disabled = this.state === VoiceState.THINKING;
+    button.disabled = false;
     button.setAttribute("aria-label", label);
     button.setAttribute(
       "aria-pressed",
@@ -422,7 +456,10 @@ class VoiceController extends EventTarget {
       }
       return;
     }
-    if (this.state === VoiceState.THINKING) return;
+    if (this.state === VoiceState.THINKING) {
+      this.interruptRun();
+      return;
+    }
     this.startListening();
   }
 
@@ -454,6 +491,7 @@ class VoiceController extends EventTarget {
 
   enqueue(text) {
     if (!this.enabled || !this.canSpeak() || this.mutedRun) return;
+    if (!this.turnIsMine) return;
     const clean = stripMarkdown(text);
     if (!clean) return;
     this.queue.push(clean);
@@ -546,7 +584,10 @@ class VoiceController extends EventTarget {
     this.dispatchEvent(new CustomEvent("speech_ended", { detail: { text } }));
     if (this.queue.length) {
       this.speakNext();
-    } else if (this.state !== VoiceState.LISTENING) {
+    } else if (
+      this.state !== VoiceState.LISTENING &&
+      this.state !== VoiceState.STANDBY
+    ) {
       this.setState(this.streaming ? VoiceState.THINKING : VoiceState.IDLE);
       if (!this.streaming) {
         if (this.liveMode && !this.mutedRun && this.enabled) {
@@ -603,8 +644,14 @@ class VoiceController extends EventTarget {
     recognition.continuous = standby;
     recognition.interimResults = true;
     recognition.maxAlternatives = 1;
+    // Only the recognition currently owned by the controller may change state.
+    // A stopped recognizer still fires onend/onerror asynchronously; without
+    // this guard those stale events restart or kill the session that replaced
+    // it (mic presses bounced back to standby, Live mode looped forever).
+    const isCurrent = () => this.recognition === recognition;
 
     recognition.onresult = (event) => {
+      if (!isCurrent()) return;
       if (!standby) this.armNoSpeechTimer();
       let interim = "";
       let finalText = "";
@@ -641,15 +688,30 @@ class VoiceController extends EventTarget {
     };
 
     recognition.onerror = (event) => {
+      if (!isCurrent()) return;
       const code = (event && event.error) || "unknown";
       this.finishListening();
       if (code === "aborted") {
-        if (this.state !== VoiceState.THINKING) this.setState(VoiceState.IDLE);
+        // A self-abort in wake/Live mode should resume, not silently stop.
+        if (standby && this.wakeEnabled && !this.liveMode) {
+          this.scheduleStandbyRestart(300);
+        } else if (this.liveMode) {
+          this.scheduleLiveListen();
+        } else if (this.state !== VoiceState.THINKING) {
+          this.setState(VoiceState.IDLE);
+        }
         return;
       }
       if (code === "no-speech" && (this.liveMode || standby)) {
         if (this.liveMode) this.scheduleLiveListen();
         else if (this.wakeEnabled) this.startStandby();
+        return;
+      }
+      if (code === "network" && (this.liveMode || standby)) {
+        // The recognition backend drops out now and then; keep the session.
+        this.notify(t("เครือข่ายขัดข้องตอนฟัง — กำลังลองใหม่"));
+        if (this.liveMode) this.scheduleLiveListen();
+        else this.scheduleStandbyRestart(1200);
         return;
       }
       if (code === "not-allowed" || code === "service-not-allowed") {
@@ -674,24 +736,37 @@ class VoiceController extends EventTarget {
     };
 
     recognition.onend = () => {
+      if (!isCurrent()) return;
       const wasStandby = this.state === VoiceState.STANDBY;
       this.finishListening();
       if (wasStandby && this.wakeEnabled && !this.liveMode && this.enabled) {
-        window.setTimeout(() => {
-          if (this.state === VoiceState.STANDBY || this.state === VoiceState.IDLE) {
-            this.startStandby();
-          }
-        }, 200);
+        this.scheduleStandbyRestart();
         return;
       }
       if (this.state === VoiceState.LISTENING) {
         if (this.liveMode) this.scheduleLiveListen();
-        else if (this.wakeEnabled) this.startStandby();
+        else if (this.wakeEnabled) this.scheduleStandbyRestart();
         else this.setState(VoiceState.IDLE);
       }
     };
 
     return recognition;
+  }
+
+  /** Restart wake-word standby after the browser ends a long session. */
+  scheduleStandbyRestart(delay = 200) {
+    window.clearTimeout(this.standbyTimer);
+    this.standbyTimer = window.setTimeout(() => {
+      this.standbyTimer = null;
+      if (
+        this.wakeEnabled &&
+        this.enabled &&
+        !this.liveMode &&
+        (this.state === VoiceState.STANDBY || this.state === VoiceState.IDLE)
+      ) {
+        this.startStandby();
+      }
+    }, delay);
   }
 
   armNoSpeechTimer() {
@@ -708,6 +783,8 @@ class VoiceController extends EventTarget {
   startStandby() {
     if (!this.enabled || !this.supportedStt || !this.wakeEnabled || this.liveMode) return;
     if (this.state === VoiceState.THINKING || this.state === VoiceState.SPEAKING) return;
+    window.clearTimeout(this.standbyTimer);
+    this.standbyTimer = null;
     this.stopListening();
     const recognition = this.createRecognition(true);
     if (!recognition) return;
@@ -726,6 +803,11 @@ class VoiceController extends EventTarget {
     if (!this.enabled || !this.supportedStt) return;
     window.clearTimeout(this.liveResumeTimer);
     this.liveResumeTimer = null;
+    window.clearTimeout(this.standbyTimer);
+    this.standbyTimer = null;
+    window.clearTimeout(this.interruptTimer);
+    this.interruptTimer = null;
+    this.resumeAfterCancel = false;
     this.stopListening();
     this.stopSpeech();
     this.cancelRun();
@@ -753,9 +835,16 @@ class VoiceController extends EventTarget {
     this.listening = false;
     window.clearTimeout(this.noSpeechTimer);
     this.noSpeechTimer = null;
+    window.clearTimeout(this.standbyTimer);
+    this.standbyTimer = null;
     const recognition = this.recognition;
     this.recognition = null;
     if (recognition) {
+      // Detach first: a stopped recognizer still fires onend asynchronously,
+      // and that event belongs to the session that was just replaced.
+      recognition.onresult = null;
+      recognition.onerror = null;
+      recognition.onend = null;
       try {
         recognition.stop();
       } catch (error) {
@@ -773,9 +862,8 @@ class VoiceController extends EventTarget {
 
   // ------------------------------------------------------------- run hooks
 
-  async cancelRun() {
-    const runId = this.runId;
-    this.runId = null;
+  async cancelRun(runId = this.runId) {
+    if (runId && this.runId === runId) this.runId = null;
     if (!runId) return;
     try {
       await fetch(`/api/agent/runs/${encodeURIComponent(runId)}/cancel`, {
@@ -789,7 +877,46 @@ class VoiceController extends EventTarget {
     }
   }
 
+  /** Mic pressed while the agent is working: stop it and listen again. */
+  async interruptRun() {
+    if (this.state !== VoiceState.THINKING) return;
+    const runId = this.runId;
+    this.stopSpeech();
+    this.mutedRun = true;
+    this.resumeAfterCancel = true;
+    this.streaming = false;
+    this.sawTokens = false;
+    this.chunker.reset();
+    this.setState(VoiceState.IDLE);
+    await this.cancelRun(runId);
+    // The cancelled event normally resumes us; this is the safety net when
+    // the run already ended and no event will arrive.
+    window.clearTimeout(this.interruptTimer);
+    this.interruptTimer = window.setTimeout(
+      () => this.resumeAfterInterrupt(),
+      600
+    );
+  }
+
+  resumeAfterInterrupt() {
+    if (!this.resumeAfterCancel) return;
+    this.resumeAfterCancel = false;
+    window.clearTimeout(this.interruptTimer);
+    this.interruptTimer = null;
+    if (!this.enabled || !this.supportedStt) {
+      this.setState(VoiceState.IDLE);
+      return;
+    }
+    if (this.liveMode) this.startListening();
+    else if (this.wakeEnabled) this.startStandby();
+    else this.startListening();
+  }
+
   beginThinking() {
+    window.clearTimeout(this.interruptTimer);
+    this.interruptTimer = null;
+    this.resumeAfterCancel = false;
+    this.turnIsMine = true;
     this.stopListening();
     this.stopSpeech();
     this.streaming = true;
@@ -802,6 +929,17 @@ class VoiceController extends EventTarget {
 
   setRunId(runId) {
     if (runId) this.runId = runId;
+  }
+
+  /** Shared turn ownership: a turn started elsewhere must stay silent here. */
+  setTurnOwner(isMine) {
+    const next = Boolean(isMine);
+    if (next === this.turnIsMine) return;
+    this.turnIsMine = next;
+    if (!next) {
+      this.queue = [];
+      this.stopSpeech();
+    }
   }
 
   feedToken(text) {
@@ -818,6 +956,13 @@ class VoiceController extends EventTarget {
     for (const sentence of this.chunker.flush()) this.enqueue(sentence);
     this.chunker.reset();
     if (!this.speaking && !this.queue.length) {
+      // A newer listening session (barge-in) owns the state now.
+      if (
+        this.state === VoiceState.LISTENING ||
+        this.state === VoiceState.STANDBY
+      ) {
+        return;
+      }
       this.setState(VoiceState.IDLE);
       if (this.liveMode && !this.mutedRun && this.enabled) {
         this.scheduleLiveListen();
@@ -840,6 +985,7 @@ class VoiceController extends EventTarget {
     this.stopSpeech();
     this.stopListening();
     this.setState(VoiceState.IDLE);
+    if (this.resumeAfterCancel) this.resumeAfterInterrupt();
   }
 }
 
