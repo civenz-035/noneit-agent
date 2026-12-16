@@ -13,6 +13,13 @@ import {
   state,
   t,
 } from "./core.js";
+import {
+  attachSessionSnapshot,
+  detachSession,
+  deleteSharedSession,
+  getSharedSnapshot,
+} from "./sync.js";
+import { resetSharedView } from "./stream.js";
 
 const GROUP_DEFS = [
   { key: "today", label: "วันนี้" },
@@ -130,7 +137,7 @@ function bindSearch() {
 }
 
 export async function loadSessions() {
-  const response = await api("/api/agent/sessions");
+  const response = await api("/api/shared/sessions");
   const data = await response.json();
   cachedSessions = Array.isArray(data.sessions) ? data.sessions : [];
   bindSearch();
@@ -140,15 +147,17 @@ export async function loadSessions() {
 export async function openSession(sessionId, silent = false) {
   if (state.busy) return false;
   try {
-    const response = await api(
-      `/api/agent/sessions/${encodeURIComponent(sessionId)}`
-    );
-    const data = await response.json();
+    const data = await getSharedSnapshot(sessionId);
+    resetSharedView();
     state.sessionId = sessionId;
     rememberSession(sessionId);
     $("#session-title").textContent = t("เซสชันเดิม");
     $("#session-id-label").textContent = sessionId;
     actions.renderHistory(data.messages || []);
+    if (data.active_turn && typeof actions.onSharedActiveTurn === "function") {
+      actions.onSharedActiveTurn(data);
+    }
+    attachSessionSnapshot(sessionId, data);
     await loadSessions();
     if (window.innerWidth < 900) closeSidebar();
     return true;
@@ -172,9 +181,8 @@ export async function restoreLastSession() {
 export async function deleteSession(sessionId) {
   if (!window.confirm(t("ลบเซสชัน {id} ?", { id: shortId(sessionId, 18) }))) return;
   try {
-    await api(`/api/agent/sessions/${encodeURIComponent(sessionId)}`, {
-      method: "DELETE",
-    });
+    await deleteSharedSession(sessionId);
+    if (state.sessionId === sessionId) detachSession();
     if (state.sessionId === sessionId) newSession();
     await loadSessions();
   } catch (error) {
@@ -183,6 +191,8 @@ export async function deleteSession(sessionId) {
 }
 
 export function newSession() {
+  detachSession();
+  resetSharedView();
   state.sessionId = null;
   state.pendingBubble = null;
   rememberSession(null);

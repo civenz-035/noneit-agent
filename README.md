@@ -160,6 +160,7 @@ The Bedrock Mantle proxy at `100.119.5.0:4098` currently does not validate an in
 - **Editable persona:** `SOUL.md` (identity, language, tone) and `AGENTS.md` (working rules) are appended to the system prompt and edited from Settings > "แก้ system prompt" in the UI.
 - **Web voice:** the 🎤 button in the composer listens with SpeechRecognition (`th-TH`) and reads replies aloud with sentence-chunked `speechSynthesis` (voice from `VOICE_GENDER`, toggled with `/voice`). Voice runs send `voice_mode` on the run request and the server appends a spoken-delivery layer to the system prompt (`app/core/voice_persona.py`: short answers, no markdown or URLs) while keeping the base prompt plus `SOUL.md`/`AGENTS.md`. Tapping the mic while it speaks barges in and cancels the run. Mic errors (`no-speech`, `not-allowed`, `audio-capture`, `network`) show a short label plus a status message, reset to idle after five seconds, and never hide the button, so permission can be granted and retried without reloading.
 - **Server voice (Phase 3):** WhatsApp voice notes are downloaded by the channel (Cloud API media URL, or the Baileys gateway forwards the bytes), transcribed by `app/voice/` (`VOICE_STT_PROVIDER=transcribe|whisper`, 10 MB / 2 minute caps, private S3 object deleted after the job), and run through the normal agent pipeline with the transcript as the user's text. With `VOICE_WHATSAPP_REPLY=voice` the answer goes back as an Ogg/Opus voice note (ffmpeg converts); a provider failure falls back to a short text reply instead of crashing the channel. The web UI can play spoken replies from the server instead of the browser voice with `VOICE_WEB_ENGINE=server` (`POST /api/voice/tts`, browser voice as fallback). Endpoints: `POST /api/voice/stt` (multipart `file`), `POST /api/voice/tts` (`{text, gender}`). `/voice` also switches `browser|server`, `transcribe|whisper` and `text|voice`.
+- **Shared runtime + `par` CLI:** one session, many clients. The Web UI and `par` CLI share history and watch the same canonical SSE event stream (`/api/shared/*`); one turn per session (`409 session_busy`), cancel, idempotent `message_id`, and approval pause/resume from any client. CLI: `python -m par` (REPL), `python -m par --resume`, `python -m par send --session work "hello"`, `python -m par sessions|status`; env `PAR_URL`/`PAR_TOKEN`/`PAR_MODEL`. See `docs/SHARED_API.md`.
 - **Channel Gateway:** receive and send messages via WhatsApp (Cloud API or Baileys). See below.
 
 ## WhatsApp Gateway
@@ -264,6 +265,13 @@ curl -s localhost:3001/health         # {"status":"ok","connected":true,...}
 | `POST` | `/api/agent/approvals/{run_id}/stream` | Approve or reject with SSE resume stream (`ADMIN`) |
 | `GET` | `/api/agent/traces` | List recent traces (`READER`) |
 | `GET` | `/api/agent/traces/{trace_id}` | Inspect one trace (`READER`) |
+| `GET` | `/api/shared/status` | Shared runtime status, active turns, pending approvals (`READER`) |
+| `GET` / `POST` | `/api/shared/sessions` | List (`READER`) or create (`ADMIN`) shared sessions |
+| `GET` / `PATCH` / `DELETE` | `/api/shared/sessions/{session_id}` | Snapshot (`READER`), set model (`ADMIN`), delete (`ADMIN`) |
+| `POST` | `/api/shared/sessions/{session_id}/messages` | Submit a turn; `202`, or `409 session_busy` (`ADMIN`) |
+| `POST` | `/api/shared/sessions/{session_id}/cancel` | Cancel the active turn (`ADMIN`) |
+| `POST` | `/api/shared/sessions/{session_id}/approvals/{run_id}` | Approve/reject and resume (`ADMIN`) |
+| `GET` | `/api/shared/sessions/{session_id}/events` | SSE event stream with replay (`after` / `Last-Event-ID`, `follow=false`) (`READER`) |
 
 Interactive API documentation is available at `/docs` while the server is running.
 

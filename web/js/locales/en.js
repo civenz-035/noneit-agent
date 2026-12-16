@@ -327,4 +327,6 @@ window.PAR_LOCALES.en = {
   "ไฟล์ใน workspace": "Workspace files",
   "Traces": "Traces",
   "แนบไฟล์นี้เป็น context": "Attach this file as context",
+  "เซสชันนี้กำลังทำงานอยู่ — รอให้เสร็จก่อน": "This session is busy — wait for the current turn to finish",
+  "ไม่พบเซสชันของรายการรออนุมัติ": "Could not find the session for this pending approval",
 };

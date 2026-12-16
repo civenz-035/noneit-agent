@@ -1,4 +1,5 @@
 """Channel Gateway abstractions and AgentLoop message bridge (Adapter Pattern)."""
+import asyncio
 from abc import ABC, abstractmethod
 from typing import Any, Dict, List, Optional
 from uuid import uuid4
@@ -10,7 +11,14 @@ from app.channels.voice_notes import is_voice_note, transcribe_inbound_voice, vo
 from app.commands.settings import resolve_thinking_level, thinking_effort
 from app.config import get_settings
 from app.core import AgentLoop, DEFAULT_SYSTEM_PROMPT
+from app.core.event_broker import get_event_broker
 from app.core.prompt_files import PromptFiles
+from app.core.session_coordinator import (
+    SessionBusyError,
+    TurnOutcome,
+    TurnState,
+    get_session_coordinator,
+)
 from app.memory import ContextManager, SQLiteMemoryStore, SQLiteSessionStore
 from app.observability import RetryPolicy, SQLiteTraceStore
 from app.providers.bedrock_mantle import BedrockMantleProvider
@@ -217,102 +225,192 @@ class ChannelGateway:
             if cmd_result.expanded_prompt:
                 text = cmd_result.expanded_prompt
 
-        memory_store = SQLiteMemoryStore()
-        skill_registry = SkillRegistry()
-        registry = create_default_registry(
-            memory_store=memory_store,
-            session_id=session_id,
-            skill_registry=skill_registry,
-        )
-        PluginLoader().load_into(registry)
-        mcp_manager = MCPClientManager()
-        await mcp_manager.connect_and_register(registry)
+        coordinator = get_session_coordinator()
+        outcome: Dict[str, Any] = {}
 
-        recalled = memory_store.search(text, limit=5) if text else []
-        memory_context = SQLiteMemoryStore.format_for_context(recalled, max_chars=2000)
-        skills_context = skill_registry.format_index_for_context(prompt=text)
-        history = session_store.get_history(session_id)
-
-        def _risk_lookup(tool_name: str) -> RiskLevel:
-            tool = registry.get(tool_name)
-            return tool.risk_level if tool is not None else RiskLevel.READ_ONLY
-
-        effective_system_prompt = self.system_prompt
-        all_tools = registry.to_openai_tools() or []
-        allowed_tool_names: Optional[List[str]] = None
-        if decision.read_only_only:
-            allowed_tool_names = [
-                name
-                for name in registry.list_tools()
-                if _risk_lookup(name) == RiskLevel.READ_ONLY
-            ]
-            allowed_set = set(allowed_tool_names)
-            all_tools = [
-                t for t in all_tools if t.get("function", {}).get("name") in allowed_set
-            ]
-            effective_system_prompt = (
-                f"{self.system_prompt}\n\n"
-                "[Channel Policy] Current sender is a non-owner guest. "
-                "Only read-only tools are enabled; do not reveal private files or secrets."
+        async def _channel_turn(turn: TurnState) -> Optional[TurnOutcome]:
+            memory_store = SQLiteMemoryStore()
+            skill_registry = SkillRegistry()
+            registry = create_default_registry(
+                memory_store=memory_store,
+                session_id=session_id,
+                skill_registry=skill_registry,
             )
+            PluginLoader().load_into(registry)
+            mcp_manager = MCPClientManager()
+            await mcp_manager.connect_and_register(registry)
 
-        prompt_files = PromptFiles()
+            recalled = memory_store.search(text, limit=5) if text else []
+            memory_context = SQLiteMemoryStore.format_for_context(
+                recalled, max_chars=2000
+            )
+            skills_context = skill_registry.format_index_for_context(prompt=text)
+            history = session_store.get_history(session_id)
+
+            def _risk_lookup(tool_name: str) -> RiskLevel:
+                tool = registry.get(tool_name)
+                return tool.risk_level if tool is not None else RiskLevel.READ_ONLY
+
+            effective_system_prompt = self.system_prompt
+            all_tools = registry.to_openai_tools() or []
+            allowed_tool_names: Optional[List[str]] = None
+            if decision.read_only_only:
+                allowed_tool_names = [
+                    name
+                    for name in registry.list_tools()
+                    if _risk_lookup(name) == RiskLevel.READ_ONLY
+                ]
+                allowed_set = set(allowed_tool_names)
+                all_tools = [
+                    t
+                    for t in all_tools
+                    if t.get("function", {}).get("name") in allowed_set
+                ]
+                effective_system_prompt = (
+                    f"{self.system_prompt}\n\n"
+                    "[Channel Policy] Current sender is a non-owner guest. "
+                    "Only read-only tools are enabled; do not reveal private files or secrets."
+                )
+
+            async def _on_event(ev) -> None:
+                from app.core.shared_turn import _translate_event
+
+                translated = _translate_event(ev)
+                if translated is not None:
+                    turn.emit(translated[0], translated[1])
+
+            prompt_files = PromptFiles()
+
+            try:
+                async with BedrockMantleProvider() as provider:
+                    provider.reasoning_effort = thinking_effort(
+                        resolve_thinking_level(session_id)
+                    )
+                    agent = AgentLoop(
+                        provider=provider,
+                        system_prompt=effective_system_prompt,
+                        prompt_files=prompt_files,
+                        memory_context=memory_context,
+                        skills_context=skills_context,
+                        max_steps=self.max_steps,
+                        tools=all_tools or None,
+                        tool_executor=lambda call: registry.execute(
+                            call, allowed_names=allowed_tool_names
+                        ),
+                        context_manager=ContextManager(),
+                        security_policy=SecurityPolicy(),
+                        tool_risk_lookup=_risk_lookup,
+                        retry_policy=RetryPolicy(),
+                        trace_store=SQLiteTraceStore(),
+                        session_id=session_id,
+                        on_event=_on_event,
+                        run_id=turn.run_id,
+                        cancel_event=turn.cancel_event,
+                    )
+                    result = await agent.run(
+                        user_input=text,
+                        history=history or None,
+                        model=session_model,
+                    )
+            finally:
+                await mcp_manager.close_all()
+
+            if result.stop_reason == "awaiting_approval":
+                pending_names = ", ".join(tc.name for tc in result.pending_tool_calls)
+                approval_id = f"{self.adapter.channel_name}_{uuid4().hex[:12]}"
+                SQLiteApprovalStore().save(
+                    PendingApproval(
+                        run_id=approval_id,
+                        session_id=session_id,
+                        system_prompt=self.system_prompt,
+                        memory_context=memory_context,
+                        model=result.model,
+                        max_steps=self.max_steps,
+                        current_step=result.total_steps,
+                        history_offset=agent.context_history_count,
+                        allowed_tools=registry.list_tools(),
+                        messages=result.messages,
+                        pending_tool_calls=result.pending_tool_calls,
+                        steps=result.steps,
+                    )
+                )
+                reply_text = f"ต้องขออนุมัติ: {pending_names}\nตอบ /approve หรือ /reject ({approval_id})"
+                turn.emit(
+                    "approval_required",
+                    {
+                        "pending_tool_calls": [
+                            {"id": tc.id, "name": tc.name, "arguments": tc.arguments}
+                            for tc in result.pending_tool_calls
+                        ],
+                        "approval_run_id": approval_id,
+                    },
+                )
+            else:
+                new_messages = result.messages[1 + agent.context_history_count :]
+                session_store.append_messages(session_id, new_messages)
+                reply_text = result.answer or "(no response)"
+
+            outcome["reply_text"] = reply_text
+            outcome["stop_reason"] = result.stop_reason
+            if result.stop_reason == "cancelled":
+                return TurnOutcome(
+                    "turn_cancelled",
+                    {"answer": reply_text, "stop_reason": "cancelled"},
+                )
+            return TurnOutcome(
+                "turn_complete",
+                {
+                    "answer": reply_text,
+                    "stop_reason": result.stop_reason,
+                    "model": result.model,
+                    "total_steps": result.total_steps,
+                    "usage": result.usage,
+                },
+            )
 
         try:
-            async with BedrockMantleProvider() as provider:
-                provider.reasoning_effort = thinking_effort(
-                    resolve_thinking_level(session_id)
-                )
-                agent = AgentLoop(
-                    provider=provider,
-                    system_prompt=effective_system_prompt,
-                    prompt_files=prompt_files,
-                    memory_context=memory_context,
-                    skills_context=skills_context,
-                    max_steps=self.max_steps,
-                    tools=all_tools or None,
-                    tool_executor=lambda call: registry.execute(
-                        call, allowed_names=allowed_tool_names
-                    ),
-                    context_manager=ContextManager(),
-                    security_policy=SecurityPolicy(),
-                    tool_risk_lookup=_risk_lookup,
-                    retry_policy=RetryPolicy(),
-                    trace_store=SQLiteTraceStore(),
-                    session_id=session_id,
-                )
-                result = await agent.run(
-                    user_input=text,
-                    history=history or None,
-                    model=session_model,
-                )
-        finally:
-            await mcp_manager.close_all()
-
-        if result.stop_reason == "awaiting_approval":
-            pending_names = ", ".join(tc.name for tc in result.pending_tool_calls)
-            approval_id = f"{self.adapter.channel_name}_{uuid4().hex[:12]}"
-            SQLiteApprovalStore().save(
-                PendingApproval(
-                    run_id=approval_id,
-                    session_id=session_id,
-                    system_prompt=self.system_prompt,
-                    memory_context=memory_context,
-                    model=result.model,
-                    max_steps=self.max_steps,
-                    current_step=result.total_steps,
-                    history_offset=agent.context_history_count,
-                    allowed_tools=registry.list_tools(),
-                    messages=result.messages,
-                    pending_tool_calls=result.pending_tool_calls,
-                    steps=result.steps,
-                )
+            turn = await coordinator.start_turn(
+                session_id=session_id,
+                source=inbound.channel,
+                runner=_channel_turn,
+                model=session_model,
+                client_id=inbound.sender_id,
+                pre_events=[
+                    (
+                        "user_message",
+                        {
+                            "content": text,
+                            "source": inbound.channel,
+                            "client_id": inbound.sender_id,
+                            "message_id": inbound.message_id,
+                        },
+                    )
+                ],
             )
-            reply_text = f"ต้องขออนุมัติ: {pending_names}\nตอบ /approve หรือ /reject ({approval_id})"
-        else:
-            new_messages = result.messages[1 + agent.context_history_count :]
-            session_store.append_messages(session_id, new_messages)
-            reply_text = result.answer or "(no response)"
+        except SessionBusyError:
+            reply_text = "ยังมีข้อความก่อนหน้ากำลังประมวลผลอยู่ กรุณาลองใหม่อีกครั้ง"
+            delivered = await _send_reply(reply_text)
+            return {
+                "session_id": session_id,
+                "reply": reply_text,
+                "stop_reason": "session_busy",
+                "delivered": delivered,
+            }
+
+        try:
+            await turn.task
+        except asyncio.CancelledError:
+            pass
+
+        reply_text = outcome.get("reply_text") or "เกิดข้อผิดพลาดในการประมวลผลคำขอ"
+        stop_reason = outcome.get("stop_reason") or "error"
+        if "reply_text" not in outcome:
+            broker = get_event_broker()
+            last = broker.history(session_id, 0)
+            for item in reversed(last):
+                if item.event == "turn_error" and item.turn_id == turn.turn_id:
+                    reply_text = f"เกิดข้อผิดพลาด: {item.data.get('detail', 'unknown error')}"
+                    break
 
         delivered = False
         mode = get_settings().voice_whatsapp_reply if voice_note else "text"
@@ -323,7 +421,7 @@ class ChannelGateway:
         return {
             "session_id": session_id,
             "reply": reply_text,
-            "stop_reason": result.stop_reason,
+            "stop_reason": stop_reason,
             "delivered": delivered,
         }
 

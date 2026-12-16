@@ -14,6 +14,7 @@ import {
   t,
 } from "./core.js";
 import { createAgentBubble, usageLine } from "./stream.js";
+import { resolveSharedApproval } from "./sync.js";
 
 function approvalCard(approval) {
   const card = el("div", "approval-card");
@@ -32,11 +33,17 @@ function approvalCard(approval) {
 
   const approve = el("button", "approve", t("อนุมัติ"));
   approve.type = "button";
-  approve.addEventListener("click", () => decideApproval(approval.run_id, true));
+  approve.addEventListener(
+    "click",
+    () => decideApproval(approval.run_id, true, approval.session_id)
+  );
 
   const reject = el("button", "reject", t("ปฏิเสธ"));
   reject.type = "button";
-  reject.addEventListener("click", () => decideApproval(approval.run_id, false));
+  reject.addEventListener(
+    "click",
+    () => decideApproval(approval.run_id, false, approval.session_id)
+  );
 
   cardActions.append(approve, reject);
   card.appendChild(cardActions);
@@ -101,12 +108,17 @@ function resultText(result) {
   return result.answer || t("(ไม่มีคำตอบ)");
 }
 
-export async function decideApproval(runId, approved) {
+export async function decideApproval(runId, approved, sessionId) {
   if (state.busy) return;
+  const targetSession = sessionId || state.sessionId;
+  if (!targetSession) {
+    setStatus(t("ไม่พบเซสชันของรายการรออนุมัติ"), "error");
+    return;
+  }
   setBusy(true);
 
   // Continue inside the bubble that paused, instead of stacking a new one
-  // for every approval round.
+  // for every approval round. Output arrives through the shared session stream.
   const bubble = state.pendingBubble || createAgentBubble();
   state.pendingBubble = bubble;
   bubble.addLog(
@@ -119,41 +131,20 @@ export async function decideApproval(runId, approved) {
   bubble.setMeta("");
 
   try {
-    const response = await api(
-      `/api/agent/approvals/${encodeURIComponent(runId)}`,
-      {
-        method: "POST",
-        body: JSON.stringify({
-          approved,
-          reason: approved ? null : t("ผู้ใช้ปฏิเสธจาก Web UI"),
-        }),
-      }
-    );
-    const result = await response.json();
-    renderResultSteps(bubble, result);
-
-    if (result.stop_reason === "awaiting_approval") {
-      bubble.setText(t("⏸ ยังมีรายการรออนุมัติอีกรอบ — ยืนยันในแผงด้านขวา"));
-      bubble.setMeta(t("รอการอนุมัติจากพี่โจ"));
-      bubble.finish();
-      openApprovals();
-    } else {
-      bubble.setText(resultText(result));
-      bubble.setMeta(
-        [result.model, usageLine(result.usage, result.total_steps)]
-          .filter(Boolean)
-          .join(" · ")
-      );
-      bubble.finish();
-      state.pendingBubble = null;
+    if (targetSession !== state.sessionId) {
+      await actions.openSession(targetSession);
     }
-    await Promise.all([loadApprovals(), actions.loadSessions()]);
+    await resolveSharedApproval(
+      targetSession,
+      runId,
+      approved,
+      approved ? null : t("ผู้ใช้ปฏิเสธจาก Web UI")
+    );
   } catch (error) {
     bubble.setText(t("❌ อนุมัติไม่สำเร็จ: {message}", { message: error.message }));
     bubble.finish();
     state.pendingBubble = null;
-    setStatus(t("อนุมัติไม่สำเร็จ"), "error");
-  } finally {
     setBusy(false);
+    setStatus(t("อนุมัติไม่สำเร็จ"), "error");
   }
 }

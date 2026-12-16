@@ -56,9 +56,11 @@ import {
   buildWelcome,
   createAgentBubble,
   handleAgentEvent,
+  handleSharedEvent,
   renderHistory,
   streamRun,
 } from "./stream.js";
+import { setSharedHandler } from "./sync.js";
 import { renderMarkdown } from "./core.js";
 import voice from "./voice.js";
 
@@ -75,7 +77,10 @@ async function submitPrompt(text) {
 
   if (state.busy) {
     // A new message during a run cancels it first (voice or typed).
-    if (!voice.canInterrupt()) return;
+    if (!voice.canInterrupt()) {
+      setStatus(t("เซสชันนี้กำลังทำงานอยู่ — รอให้เสร็จก่อน"), "busy");
+      return;
+    }
     await voice.cancelRun();
     if (activeStream) {
       try {
@@ -124,9 +129,7 @@ async function submitPrompt(text) {
   window.PARComposer.clearAttachments();
 
   try {
-    activeStream = streamRun(payload, (eventName, data) => {
-      handleAgentEvent(bubble, eventName, data);
-    });
+    activeStream = streamRun(payload, bubble);
     await activeStream;
     await Promise.all([loadSessions(), loadApprovals()]);
   } catch (error) {
@@ -382,6 +385,15 @@ async function init() {
   actions.openSession = openSession;
   actions.buildWelcome = buildWelcome;
   actions.renderHistory = renderHistory;
+  actions.onSharedActiveTurn = (snapshot) => {
+    if (snapshot && snapshot.active_turn) setBusy(true);
+    updateStopButton();
+  };
+  setSharedHandler(handleSharedEvent);
+  document.addEventListener("par:shared-busy", updateStopButton);
+  document.addEventListener("par:shared-busy", () => {
+    if (!state.busy) updateStopButton();
+  });
 
   voice.onTranscript = (text) => {
     submitPrompt(text).catch(() => voice.abort());

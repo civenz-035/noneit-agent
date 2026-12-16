@@ -14,6 +14,7 @@ from app.api.routes import (
     health,
     scheduler,
     settings as settings_routes,
+    shared_sessions,
     voice,
     workspace,
     whatsapp,
@@ -22,6 +23,7 @@ from app.channels import ChannelPolicyStore
 from app.commands import CommandRegistry
 from app.config import get_settings, validate_settings
 from app.core.lifecycle import get_run_manager
+from app.core.session_coordinator import get_session_coordinator
 from app.core.prompt_files import get_prompt_files
 from app.scheduler import get_scheduler_runner
 
@@ -42,6 +44,7 @@ async def lifespan(_app: FastAPI):
     yield
     if runner is not None:
         await runner.stop()
+    await get_session_coordinator().shutdown()
     await get_run_manager().shutdown(timeout_sec=5.0)
 
 
@@ -56,6 +59,7 @@ app.include_router(health.router, prefix="/api")
 app.include_router(auth.router, prefix="/api")
 app.include_router(chat.router, prefix="/api")
 app.include_router(agent.router, prefix="/api")
+app.include_router(shared_sessions.router, prefix="/api")
 app.include_router(workspace.router, prefix="/api")
 app.include_router(channels.router, prefix="/api")
 app.include_router(commands.router, prefix="/api")

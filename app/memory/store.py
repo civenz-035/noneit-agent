@@ -89,6 +89,27 @@ class SQLiteSessionStore:
             history.append(msg)
         return history
 
+    def ensure_session(self, session_id: str) -> None:
+        """Create an empty session row if it does not exist yet."""
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO sessions (session_id, created_at, updated_at)
+                VALUES (?, ?, ?)
+                ON CONFLICT(session_id) DO NOTHING
+                """,
+                (session_id, now, now),
+            )
+
+    def session_exists(self, session_id: str) -> bool:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT 1 FROM sessions WHERE session_id = ? LIMIT 1",
+                (session_id,),
+            ).fetchone()
+        return row is not None
+
     def append_messages(
         self, session_id: str, messages: List[Dict[str, Any]]
     ) -> None:
