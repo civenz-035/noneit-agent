@@ -4,9 +4,9 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-16 09:56 · commit `80b672f` (master)
-> **ไฟล์ค้างแก้:** 6 · **commit ล่าสุด:** docs: QA + deploy shared runtime and par CLI to dice-lab
-> **tests:** 306 passed
+> **อัปเดตล่าสุด:** 2026-12-16 10:20 · commit `c806a86` (master)
+> **ไฟล์ค้างแก้:** 1 · **commit ล่าสุด:** fix(par): single approval card, --style in send, Ctrl+C cancel
+> **tests:** 307 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## เปิด session ใหม่ ทำ 4 อย่างนี้ (60 วินาที)
