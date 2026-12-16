@@ -4,9 +4,9 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-16 17:16 · commit `a06df1a` (master)
-> **ไฟล์ค้างแก้:** 4 · **commit ล่าสุด:** fix(voice): keep Live/wake sessions alive and speak only on the origin client
-> **tests:** 307 passed
+> **อัปเดตล่าสุด:** 2026-12-16 22:57 · commit `2fd2f84` (master)
+> **ไฟล์ค้างแก้:** 1 · **commit ล่าสุด:** feat(ui): UI Proposals phase 1-3 — propose_ui_variants tool, /api/agent/ui routes, preview drawer with confirm/backup; docs reorganized
+> **tests:** 313 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## เปิด session ใหม่ ทำ 4 อย่างนี้ (60 วินาที)
@@ -49,9 +49,10 @@ python -m pytest -q                    # baseline ต้องเขียว
 - **ตั้งค่าจากแชท:** `/settings`, `/set KEY value|reset` เขียนไฟล์ `data/settings.json`
 - **Slash menu ในกล่องพิมพ์:** `web/js/composer.js` — พิมพ์ `/` แล้วกรอง/เลือก
 - **Voice chat (แก้ล่าสุด `a06df1a`):** `web/js/voice.js` — STT/TTS + Live mode + Wake Word (`cupid`/`คิวปิด`); แก้บั๊ก recognition เก่าส่ง `onend/onerror` ย้อนหลังมาฆ่า session ใหม่ (กดไมค์เด้งกลับ standby, Live วนรีสตาร์ท, wake ไม่ตื่น), wake ฟื้นหลัง abort/network error และเริ่มใหม่เมื่อคลิกแรกหลัง reload, จับคำเรียกทนช่องว่าง/ครับ, กดไมค์ตอน THINKING = ยกเลิก run แล้วฟังใหม่; **เสียงตอบอ่านเฉพาะ client ที่เริ่ม turn** (`turn_started.client_id` → `voice.setTurnOwner`) แท็บ/มือถืออื่นเงียบ; `app/voice/` — server STT/TTS + WhatsApp voice note, เปลี่ยน `dice-lab` เป็น `VOICE_TTS_PROVIDER=edge` (เสียง male/female จริง, gTTS fallback อัตโนมัติ)
-- **Shared runtime + CLI `par` + Web UI multi-client sync:** `/api/shared/*` (`app/api/routes/shared_sessions.py`), in-memory event broker (`app/core/event_broker.py`, replay 500 events), session coordinator 1 turn/session → `409 session_busy` (`app/core/session_coordinator.py`), shared turn runner incl. approval resume (`app/core/shared_turn.py`), channel turns ผ่าน coordinator (`app/channels/base.py`), CLI `python -m par` (`par/`, shim `scripts/par.py`) — REPL/send/sessions/status, `--resume`, `/approve` `/cancel`, SSE reconnect; Web UI ใช้ `web/js/sync.js` + `web/js/stream.js` (per-tab `client_id`, idempotent `message_id`, approval ผ่าน shared API); docs `docs/SHARED_API.md`; tests `tests/test_shared_sessions.py`, `tests/test_par_cli.py` — full suite 303 passed (Windows); QA Chrome จริงผ่าน (2 แท็บ sync user/assistant ข้ามแท็บ, approval ทำในแท็บ B รันต่อทั้งสองแท็บ, console 0, network fail 0), live smoke + `par status/send` ผ่าน
+- **Shared runtime + CLI `par` + Web UI multi-client sync:** `/api/shared/*` (`app/api/routes/shared_sessions.py`), in-memory event broker (`app/core/event_broker.py`, replay 500 events), session coordinator 1 turn/session → `409 session_busy` (`app/core/session_coordinator.py`), shared turn runner incl. approval resume (`app/core/shared_turn.py`), channel turns ผ่าน coordinator (`app/channels/base.py`), CLI `python -m par` (`par/`, shim `scripts/par.py`) — REPL/send/sessions/status, `--resume`, `/approve` `/cancel`, SSE reconnect; Web UI ใช้ `web/js/sync.js` + `web/js/stream.js` (per-tab `client_id`, idempotent `message_id`, approval ผ่าน shared API); docs `docs/_docs/SHARED_API.md`; tests `tests/test_shared_sessions.py`, `tests/test_par_cli.py` — full suite 303 passed (Windows); QA Chrome จริงผ่าน (2 แท็บ sync user/assistant ข้ามแท็บ, approval ทำในแท็บ B รันต่อทั้งสองแท็บ, console 0, network fail 0), live smoke + `par status/send` ผ่าน
 - **CLI `par` layout A+B (deploy แล้ว):** `par/renderer.py` — gutter `you`/`agent` ห้อย indent, tool row วาด in place `│ ✓ calculator … 0.1s`, approval card, footer `✓ done · id · steps · tok · time`; status bar บน TTY (`◌ working 0:04 · step 2/8 · model · tok/s`, `● web is streaming`, `⚠ approval needed`, `● ready`) และหายไปเมื่อ pipe/`CI`/`NO_COLOR` (เหลือ ASCII inline); `par/repl.py` — prompt รอ turn จบ, Ctrl+C cancel+รอ, `/approve` รอ resumed turn; `par/cli.py` — `--style auto|inline|status` (env `PAR_STYLE`), default auto = status บน TTY; แพ็กเกจติดตั้งหลายเครื่อง (`926b2a2`); tests `tests/test_par_cli.py` — 307 passed
-- **Deploy:** `dice-lab` (LightSail) รันด้วย systemd — deploy shared runtime + CLI `par` แล้ว commit `abb2e43` (303 passed บน Linux ตอน deploy); layout A+B ของ CLI ยังไม่ deploy
+- **UI Proposals เฟส 1–3 (commit `2fd2f84`, ยังไม่ deploy dice-lab):** tool `propose_ui_variants` (`app/tools/builtin/ui_proposals.py`, `risk=READ_ONLY`) เก็บ 2–3 variant (`id`/`title`/`description`/`code_content`) ใน `UIProposalStore` แบบ in-memory (`app/memory/ui_proposals.py`); API `app/api/routes/ui_proposals.py` — `POST /api/agent/ui/propose` (201), `GET /api/agent/ui/propose` (คืน proposal หรือ `null`), `POST /api/agent/ui/confirm` (ADMIN, เขียนไฟล์ atomic + backup `.backups/ui-proposals/<name>.<ts>.bak` ก่อน overwrite, guard path traversal 400 / `data/prompts` 403 / ไม่มี proposal หรือ variant 404); UI drawer `#preview-drawer` (`web/js/preview.js`, poll ทุก 2 วิ, auto-open เมื่อมี proposal ใหม่, การ์ดเลือก variant, iframe `srcdoc` + `sandbox="allow-scripts"`, feedback ส่งเข้า chat, ปุ่ม "ยืนยัน & ใช้งาน" + toast); prompts/QA อยู่ `docs/ui-design/Phase{1,2,3}-*.md`; tests `tests/test_ui_proposals.py`
+- **Deploy:** `dice-lab` (LightSail) รันด้วย systemd — deploy shared runtime + CLI `par` แล้ว commit `abb2e43` (303 passed บน Linux ตอน deploy); layout A+B ของ CLI และ UI Proposals ยังไม่ deploy
 
 ## บริการที่รันอยู่
 
@@ -62,13 +63,14 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 ## ต้องทำด่วน (ทำก่อนฟีเจอร์ใหม่)
 
-1. **ตั้ง `PAR_API_TOKEN` บน dice-lab แล้ว restart service** — `/api/auth/status` ยังตอบ `auth_required:false`, ใครใน tailnet เข้าได้และสั่ง agent รัน tool ได้ (login modal + cookie พร้อมแล้ว: `web/js/auth.js`, `app/api/routes/auth.py`, `scripts/setup_auth.py`)
-2. **Files viewer ยังอ่านได้อย่างเดียว** — เพิ่ม Download / Edit (`PUT /api/agent/workspace/file`) ตามไอเดียข้อ 1 ใน Backlog (`web/js/files.js`, `web/index.html`, `web/css/app.css`, `app/api/routes/workspace.py`); search ในแผงไฟล์ยังไม่ recursive
-3. **i18n Hardcoded Thai ที่ยังไม่ถูกดึงเข้า dictionary** — ตรวจสอบ Thai→English ของ `(รอคำเรียก)` (Voice state label) ถ้าใช้ `t()` แล้วไม่เปลี่ยนให้เพิ่ม mapping ใน `web/js/locales/en.js`, `web/js/voice.js`
+1. **ต่อ UI Proposals → MCP server (stdio) / standalone preview (session ถัดไป)** — ผู้ใช้จะเปิด session ใหม่ทำต่อ ข้อสรุปที่คุยไว้: แชร์ให้คนใช้ personal-agent (fork/PR) ใช้ได้เลย; ถ้าทำ MCP server ต้องเปลี่ยน `UIProposalStore` (`app/memory/ui_proposals.py`) จาก in-memory เป็นไฟล์ JSON ใน workspace (คนละ process/หลาย instance), แยก tool `apply_variant` (risk `WRITE` → มี approval) แทน confirm endpoint, เสิร์ฟหน้า preview เล็ก ๆ บน `127.0.0.1` + `webbrowser.open()` แล้วคืน URL ให้ agent; repo ยังไม่มี mcp SDK ใน `requirements.txt` — ดู `app/tools/builtin/ui_proposals.py`, `app/api/routes/ui_proposals.py`
+2. **ตั้ง `PAR_API_TOKEN` บน dice-lab แล้ว restart service** — `/api/auth/status` ยังตอบ `auth_required:false`, ใครใน tailnet เข้าได้และสั่ง agent รัน tool ได้ (login modal + cookie พร้อมแล้ว: `web/js/auth.js`, `app/api/routes/auth.py`, `scripts/setup_auth.py`)
+3. **Files viewer ยังอ่านได้อย่างเดียว** — เพิ่ม Download / Edit (`PUT /api/agent/workspace/file`) ตามไอเดียข้อ 1 ใน Backlog (`web/js/files.js`, `web/index.html`, `web/css/app.css`, `app/api/routes/workspace.py`); search ในแผงไฟล์ยังไม่ recursive
 
 ## ปัญหา / ข้อจำกัดที่รู้อยู่
 
-- **Baseline tests:** 307 passed (Windows) — เดิม `WinError 5` แก้ด้วย `app/tools/process_bridge.py`
+- **Baseline tests:** 313 passed (Windows) — เดิม `WinError 5` แก้ด้วย `app/tools/process_bridge.py`
+- **UI Proposals:** `UIProposalStore` อยู่ใน memory ของ process เดียว (หายเมื่อ restart, multi-worker ไม่ได้); preview iframe ใช้ `srcdoc` + `sandbox="allow-scripts"` (ไม่มี `allow-same-origin` — รัน JS ของ variant ได้แต่แยก origin); ปุ่มยืนยันเขียนไฟล์จริงและ backup ลง `.backups/ui-proposals/` (runtime data — อย่า commit); ยังไม่ deploy dice-lab และยังไม่ได้เช็ค drawer `#preview-drawer` ในเบราว์เซอร์จริงที่ 1280/390 หลังรวม (`web/js/preview.js`)
 - **Shared runtime:** event buffer + active-turn state อยู่ใน memory ของ process เดียว — ต้องรัน uvicorn worker เดียว (multi-worker ต้องใช้ bus ภายนอก); deploy ขึ้น dice-lab แล้ว (`abb2e43`, unit รัน worker เดียว) — CLI เรียกได้ด้วย `.venv/bin/python -m par --url http://100.119.5.0:8000`; Web UI sync ตรวจใน Chrome จริงผ่าน (2 แท็บ + approval ข้ามแท็บ)
 - **Files viewer:** อ่านได้สูงสุด 64KB, ยังแก้ไข/ดาวน์โหลดไม่ได้; search ยังไม่ recursive
 - **i18n:** Thai = source keys, บาง string dynamic (Voice state labels) อาจยังไม่มี mapping ครบ — ตรวจดูเบราว์เซอร์จริงแล้ว fix
@@ -148,6 +150,8 @@ python -m pytest -q                    # baseline ต้องเขียว
 > เป้าหมาย: session ใหม่เปิดมาแล้วทำงานต่อได้ทันที โดยไม่ต้องถามพี่โจว่า "เมื่อวานทำถึงไหน"
 
 ## Changelog (ใหม่ → เก่า)
+
+- `2fd2f84` feat(ui): UI Proposals เฟส 1–3 — tool `propose_ui_variants`, `/api/agent/ui/propose` + `/confirm` (atomic write + backup), drawer `#preview-drawer` (`web/js/preview.js`), toast; ย้าย docs เข้า `docs/{_docs,ui-design,voice,cli}/` (`tests/test_ui_proposals.py`) — 313 passed, ruff clean; ยังไม่ deploy dice-lab
 
 - `a06df1a` fix(voice): กดไมค์ใช้ได้ทั้ง standby/Live/wake, wake ฟื้นหลัง abort/network error, เสียงตอบอ่านเฉพาะ client ที่เริ่ม turn (`web/js/voice.js`, `web/js/stream.js`, `web/js/locales/en.js`, `README.md`) — 307 passed, deploy dice-lab + เปลี่ยน `VOICE_TTS_PROVIDER=edge` (male/female จริง)
 
