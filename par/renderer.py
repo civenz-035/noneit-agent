@@ -304,6 +304,15 @@ class Renderer:
                 self._bar_approval = None
             self._refresh_bar()
 
+    def claim_turn(self, turn_id: Optional[str]) -> None:
+        """Mark ``turn_id`` as ours so its events render as a local turn.
+
+        Needed after ``/approve``: the resumed turn starts with a fresh
+        turn_id and source ``approval``, which would otherwise look remote.
+        """
+        if turn_id:
+            self._own_turn_ids.add(str(turn_id))
+
     def turn_local_start(self, model: Optional[str] = None) -> None:
         """Mark the start of a turn submitted from this CLI."""
         with self._lock:
@@ -359,6 +368,12 @@ class Renderer:
         self._bar_source = ""
         self._bar_approval = None
         self._stop_ticker()
+
+    def close(self) -> None:
+        """Stop the ticker and erase any live bar before the process exits."""
+        with self._lock:
+            self._end_turn()
+            self._erase_bar()
 
     # -- transcript output -----------------------------------------------
 

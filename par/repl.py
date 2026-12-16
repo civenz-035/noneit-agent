@@ -2,8 +2,8 @@
 from __future__ import annotations
 
 import json
-import sys
 import threading
+import time
 from typing import Any, Dict, List, Optional
 from uuid import uuid4
 
@@ -399,6 +399,7 @@ class Repl:
                 return
             raise
         self._own_wait = True
+        self.renderer.claim_turn(response.get("turn_id"))
         if self.busy:
             self._active_run = response.get("run_id")
         self.renderer.line(
@@ -410,7 +411,6 @@ class Repl:
         parts = line.strip().split(None, 2)
         command = parts[0].lower()
         arg1 = parts[1] if len(parts) > 1 else ""
-        rest = parts[2] if len(parts) > 2 else ""
         approve_args = parts[1:]
         handlers = {
             "/exit": self._cmd_exit,

@@ -345,6 +345,15 @@ def test_shared_approval_flow_and_reject(client):
     pending = state["pending_approvals"]
     assert len(pending) == 1
     approval_run_id = pending[0]["run_id"]
+    # One card per pause: the agent's raw ``awaiting_approval`` event is not
+    # translated into a second ``approval_required``.
+    paused = [
+        item
+        for item in events
+        if item["event"] == "approval_required"
+        and item["data"].get("run_id") == approval_run_id
+    ]
+    assert len(paused) == 1
 
     # Session lock is released while waiting for approval.
     busy = client.post(
@@ -372,6 +381,13 @@ def test_shared_approval_flow_and_reject(client):
         item["event"] == "approval_resolved" and item["data"].get("approved") is False
         for item in all_events
     )
+    resolved = [
+        item
+        for item in all_events
+        if item["event"] == "approval_resolved"
+        and item["data"].get("approval_run_id") == approval_run_id
+    ]
+    assert len(resolved) == 1
     assert all_events[-1]["event"] == "turn_complete"
 
 

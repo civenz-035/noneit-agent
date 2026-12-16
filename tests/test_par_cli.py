@@ -396,6 +396,27 @@ def test_repl_rejects_second_submit_while_busy(monkeypatch):
     assert repl.busy is True
 
 
+def test_repl_wait_turn_survives_ctrl_c():
+    fake = FakeParClient()
+    out = io.StringIO()
+    repl = Repl(fake, Renderer(stream=out, color=False), session_id="first")
+    repl.session_id = "first"
+    repl.busy = True
+    calls = {"n": 0}
+
+    class FlakyEvent:
+        def wait(self, timeout=None):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise KeyboardInterrupt
+            return True
+
+    repl._turn_done = FlakyEvent()
+    repl._wait_turn()  # must not raise NameError on the cancel timestamp
+    assert calls["n"] == 2
+    assert fake.cancelled == ["first"]
+
+
 def test_repl_renders_events_dedupes_and_tracks_approvals():
     fake = FakeParClient()
     out = io.StringIO()

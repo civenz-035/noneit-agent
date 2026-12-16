@@ -44,11 +44,9 @@ def _translate_event(event: AgentEvent) -> Optional[tuple]:
             "is_error": bool(data.get("is_error")),
             "step": step,
         }
-    if event.event == "awaiting_approval":
-        return "approval_required", {
-            "pending_tool_calls": data.get("pending_tool_calls", []),
-            "step": step,
-        }
+    # ``awaiting_approval`` is deliberately not translated: the turn runners
+    # publish the canonical ``approval_required`` event (with run_id) right
+    # after the agent returns, so mapping it here would duplicate the card.
     return None
 
 
@@ -288,14 +286,8 @@ async def run_approval_turn(
             {"detail": f"Pending approval '{approval_run_id}' not found", "status": 404},
         )
     session_id = turn.session_id
-    turn.emit(
-        "approval_resolved",
-        {
-            "approval_run_id": approval_run_id,
-            "approved": approved,
-            "reason": reason,
-        },
-    )
+    # ``approval_resolved`` is published once by the resolve route as a
+    # pre_event, before this runner starts; do not emit it a second time.
 
     memory_store = SQLiteMemoryStore()
     registry, mcp_manager = await shared._prepare_runtime_registry(

@@ -64,7 +64,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--style",
         choices=["auto", "inline", "status"],
         default=None,
-        help="layout: auto (status bar on a TTY), inline, or status (overrides PAR_STYLE)",
+        help=(
+            "layout: auto (status bar on a TTY), inline, or status "
+            "(overrides PAR_STYLE; 'send' defaults to inline)"
+        ),
     )
     parser.add_argument("--version", action="version", version=f"par {__version__}")
     return parser
@@ -144,7 +147,13 @@ def _cmd_send(client: ParClient, args: argparse.Namespace) -> int:
 
     turn_id = sent.get("turn_id")
     run_id = sent.get("run_id")
-    renderer = Renderer(json_mode=args.json, style="inline")
+    # One-shot send defaults to inline (no live bar), but an explicit
+    # --style status is honored: Renderer degrades to inline off a TTY.
+    renderer = Renderer(
+        json_mode=args.json,
+        style=args.style or "inline",
+        max_steps=args.max_steps,
+    )
     last_event_id = after
     try:
         reconnect_backoff = 0.5
@@ -188,6 +197,8 @@ def _cmd_send(client: ParClient, args: argparse.Namespace) -> int:
             pass
         print("\n[cancelled]", file=sys.stderr)
         return 130
+    finally:
+        renderer.close()
 
 
 def main(argv: Optional[List[str]] = None) -> int:
