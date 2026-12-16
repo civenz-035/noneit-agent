@@ -4,8 +4,8 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-16 10:41 · commit `a117e10` (master)
-> **ไฟล์ค้างแก้:** 1 · **commit ล่าสุด:** fix(deploy): re-exec when the pull changes the deploy script
+> **อัปเดตล่าสุด:** 2026-12-16 17:16 · commit `a06df1a` (master)
+> **ไฟล์ค้างแก้:** 4 · **commit ล่าสุด:** fix(voice): keep Live/wake sessions alive and speak only on the origin client
 > **tests:** 307 passed
 <!-- HANDOFF:FACTS:END -->
 
@@ -48,9 +48,9 @@ python -m pytest -q                    # baseline ต้องเขียว
 - **Thinking mode:** `THINKING_MODE` (off/low/medium/high) → `reasoning_effort`; `/thinking` ตั้งราย session
 - **ตั้งค่าจากแชท:** `/settings`, `/set KEY value|reset` เขียนไฟล์ `data/settings.json`
 - **Slash menu ในกล่องพิมพ์:** `web/js/composer.js` — พิมพ์ `/` แล้วกรอง/เลือก
-- **Voice chat:** `web/js/voice.js` — STT/TTS + Live mode + Wake Word (`cupid`/`คิวปิด`); `app/voice/` — server-side STT/TTS + WhatsApp voice note
+- **Voice chat (แก้ล่าสุด `a06df1a`):** `web/js/voice.js` — STT/TTS + Live mode + Wake Word (`cupid`/`คิวปิด`); แก้บั๊ก recognition เก่าส่ง `onend/onerror` ย้อนหลังมาฆ่า session ใหม่ (กดไมค์เด้งกลับ standby, Live วนรีสตาร์ท, wake ไม่ตื่น), wake ฟื้นหลัง abort/network error และเริ่มใหม่เมื่อคลิกแรกหลัง reload, จับคำเรียกทนช่องว่าง/ครับ, กดไมค์ตอน THINKING = ยกเลิก run แล้วฟังใหม่; **เสียงตอบอ่านเฉพาะ client ที่เริ่ม turn** (`turn_started.client_id` → `voice.setTurnOwner`) แท็บ/มือถืออื่นเงียบ; `app/voice/` — server STT/TTS + WhatsApp voice note, เปลี่ยน `dice-lab` เป็น `VOICE_TTS_PROVIDER=edge` (เสียง male/female จริง, gTTS fallback อัตโนมัติ)
 - **Shared runtime + CLI `par` + Web UI multi-client sync:** `/api/shared/*` (`app/api/routes/shared_sessions.py`), in-memory event broker (`app/core/event_broker.py`, replay 500 events), session coordinator 1 turn/session → `409 session_busy` (`app/core/session_coordinator.py`), shared turn runner incl. approval resume (`app/core/shared_turn.py`), channel turns ผ่าน coordinator (`app/channels/base.py`), CLI `python -m par` (`par/`, shim `scripts/par.py`) — REPL/send/sessions/status, `--resume`, `/approve` `/cancel`, SSE reconnect; Web UI ใช้ `web/js/sync.js` + `web/js/stream.js` (per-tab `client_id`, idempotent `message_id`, approval ผ่าน shared API); docs `docs/SHARED_API.md`; tests `tests/test_shared_sessions.py`, `tests/test_par_cli.py` — full suite 303 passed (Windows); QA Chrome จริงผ่าน (2 แท็บ sync user/assistant ข้ามแท็บ, approval ทำในแท็บ B รันต่อทั้งสองแท็บ, console 0, network fail 0), live smoke + `par status/send` ผ่าน
-- **CLI `par` layout A+B (ยังไม่ commit):** `par/renderer.py` — gutter `you`/`agent` ห้อย indent, tool row วาด in place `│ ✓ calculator … 0.1s`, approval card, footer `✓ done · id · steps · tok · time`; status bar บน TTY (`◌ working 0:04 · step 2/8 · model · tok/s`, `● web is streaming`, `⚠ approval needed`, `● ready`) และหายไปเมื่อ pipe/`CI`/`NO_COLOR` (เหลือ ASCII inline); `par/repl.py` — prompt รอ turn จบ, Ctrl+C cancel+รอ, `/approve` รอ resumed turn; `par/cli.py` — `--style auto|inline|status` (env `PAR_STYLE`), default auto = status บน TTY; `README.md` อัปเดต; `tests/test_par_cli.py` ปรับ assertions + เพิ่ม test bar states/style — 306 passed (Windows), ANSI replay 100 cols ผ่าน, probe pipe/`TERM=dumb` → ASCII ok
+- **CLI `par` layout A+B (deploy แล้ว):** `par/renderer.py` — gutter `you`/`agent` ห้อย indent, tool row วาด in place `│ ✓ calculator … 0.1s`, approval card, footer `✓ done · id · steps · tok · time`; status bar บน TTY (`◌ working 0:04 · step 2/8 · model · tok/s`, `● web is streaming`, `⚠ approval needed`, `● ready`) และหายไปเมื่อ pipe/`CI`/`NO_COLOR` (เหลือ ASCII inline); `par/repl.py` — prompt รอ turn จบ, Ctrl+C cancel+รอ, `/approve` รอ resumed turn; `par/cli.py` — `--style auto|inline|status` (env `PAR_STYLE`), default auto = status บน TTY; แพ็กเกจติดตั้งหลายเครื่อง (`926b2a2`); tests `tests/test_par_cli.py` — 307 passed
 - **Deploy:** `dice-lab` (LightSail) รันด้วย systemd — deploy shared runtime + CLI `par` แล้ว commit `abb2e43` (303 passed บน Linux ตอน deploy); layout A+B ของ CLI ยังไม่ deploy
 
 ## บริการที่รันอยู่
@@ -68,7 +68,7 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 ## ปัญหา / ข้อจำกัดที่รู้อยู่
 
-- **Baseline tests:** 306 passed (Windows) — เดิม `WinError 5` แก้ด้วย `app/tools/process_bridge.py`
+- **Baseline tests:** 307 passed (Windows) — เดิม `WinError 5` แก้ด้วย `app/tools/process_bridge.py`
 - **Shared runtime:** event buffer + active-turn state อยู่ใน memory ของ process เดียว — ต้องรัน uvicorn worker เดียว (multi-worker ต้องใช้ bus ภายนอก); deploy ขึ้น dice-lab แล้ว (`abb2e43`, unit รัน worker เดียว) — CLI เรียกได้ด้วย `.venv/bin/python -m par --url http://100.119.5.0:8000`; Web UI sync ตรวจใน Chrome จริงผ่าน (2 แท็บ + approval ข้ามแท็บ)
 - **Files viewer:** อ่านได้สูงสุด 64KB, ยังแก้ไข/ดาวน์โหลดไม่ได้; search ยังไม่ recursive
 - **i18n:** Thai = source keys, บาง string dynamic (Voice state labels) อาจยังไม่มี mapping ครบ — ตรวจดูเบราว์เซอร์จริงแล้ว fix
@@ -148,6 +148,10 @@ python -m pytest -q                    # baseline ต้องเขียว
 > เป้าหมาย: session ใหม่เปิดมาแล้วทำงานต่อได้ทันที โดยไม่ต้องถามพี่โจว่า "เมื่อวานทำถึงไหน"
 
 ## Changelog (ใหม่ → เก่า)
+
+- `a06df1a` fix(voice): กดไมค์ใช้ได้ทั้ง standby/Live/wake, wake ฟื้นหลัง abort/network error, เสียงตอบอ่านเฉพาะ client ที่เริ่ม turn (`web/js/voice.js`, `web/js/stream.js`, `web/js/locales/en.js`, `README.md`) — 307 passed, deploy dice-lab + เปลี่ยน `VOICE_TTS_PROVIDER=edge` (male/female จริง)
+
+- `926b2a2` feat(cli): package `par` CLI สำหรับติดตั้งหลายเครื่อง (`par/pyproject.toml`, `par/install.sh`)
 
 - feat(cli): `par` layout A+B — gutter transcript + pinned status bar (`par/renderer.py`, `par/repl.py`, `par/cli.py`, README, `tests/test_par_cli.py`) — 306 passed; ยังไม่ deploy
 
