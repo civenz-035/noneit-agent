@@ -4,8 +4,8 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-16 10:20 · commit `c806a86` (master)
-> **ไฟล์ค้างแก้:** 1 · **commit ล่าสุด:** fix(par): single approval card, --style in send, Ctrl+C cancel
+> **อัปเดตล่าสุด:** 2026-12-16 10:41 · commit `a117e10` (master)
+> **ไฟล์ค้างแก้:** 1 · **commit ล่าสุด:** fix(deploy): re-exec when the pull changes the deploy script
 > **tests:** 307 passed
 <!-- HANDOFF:FACTS:END -->
 
