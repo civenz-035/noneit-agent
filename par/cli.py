@@ -60,6 +60,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--model", help="model override for this run")
     parser.add_argument("--max-steps", type=int, default=8, help="max agent steps")
     parser.add_argument("--json", action="store_true", help="emit machine-readable JSON")
+    parser.add_argument(
+        "--style",
+        choices=["auto", "inline", "status"],
+        default=None,
+        help="layout: auto (status bar on a TTY), inline, or status (overrides PAR_STYLE)",
+    )
     parser.add_argument("--version", action="version", version=f"par {__version__}")
     return parser
 
@@ -138,7 +144,7 @@ def _cmd_send(client: ParClient, args: argparse.Namespace) -> int:
 
     turn_id = sent.get("turn_id")
     run_id = sent.get("run_id")
-    renderer = Renderer(json_mode=args.json)
+    renderer = Renderer(json_mode=args.json, style="inline")
     last_event_id = after
     try:
         reconnect_backoff = 0.5
@@ -213,7 +219,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             return _cmd_status(client, args.json)
         if args.command == "send":
             return _cmd_send(client, args)
-        renderer = Renderer(json_mode=args.json)
+        renderer = Renderer(json_mode=args.json, style=args.style, max_steps=args.max_steps)
         repl = Repl(
             client,
             renderer,

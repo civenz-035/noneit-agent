@@ -73,7 +73,10 @@ class Repl:
         self._thread: Optional[threading.Thread] = None
         self._generation = 0
         self._input_waiting = threading.Event()
+        self._turn_done = threading.Event()
+        self._own_wait = False
         self._active_run: Optional[str] = None
+        self.renderer.max_steps = max_steps
 
     # -- lifecycle -------------------------------------------------------
 
@@ -84,7 +87,8 @@ class Repl:
 
     @property
     def prompt(self) -> str:
-        return f"par[{self._short_id}]> "
+        arrow = "›" if self.renderer.unicode else ">"
+        return f"par[{self._short_id}] {arrow} "
 
     def _deep_stop(self) -> None:
         self._generation += 1
@@ -160,6 +164,8 @@ class Repl:
             self.renderer.line(f"[session {session_id}] attached", "dim")
 
         self.last_event_id = after
+        self._turn_done.clear()
+        self.renderer.set_session(session_id, self.session_model)
         stop = threading.Event()
         self._stop = stop
         generation = self._generation
@@ -231,8 +237,10 @@ class Repl:
 
         self.renderer.render_event(event, own_client_id=self.client_id)
 
-        if name in TERMINAL_EVENTS and self._input_waiting.is_set():
-            self.renderer.write_prompt(self.prompt)
+        if name in TERMINAL_EVENTS:
+            if self._input_waiting.is_set():
+                self.renderer.write_prompt(self.prompt)
+            self._turn_done.set()
 
     def _remember_approval(self, approval: Dict[str, Any]) -> None:
         run_id = approval.get("run_id")
@@ -260,9 +268,14 @@ class Repl:
         }
         if self.model:
             payload["model"] = self.model
+        self.busy = True
+        self._turn_done.clear()
+        self.renderer.turn_local_start(model=self.model or self.session_model)
         try:
             response = self.client.post_message(self.session_id or "", payload)
         except ParAPIError as exc:
+            self.busy = False
+            self.renderer.set_session(self.session_id, self.session_model)
             if exc.is_busy:
                 self.busy = True
                 turn = exc.active_turn or {}
@@ -275,10 +288,29 @@ class Repl:
                 )
                 return
             raise
-        self.busy = True
-        self._active_run = response.get("run_id")
-        run_id = response.get("run_id") or ""
-        self.renderer.line(f"[sent turn={response.get('turn_id')} run={run_id}]", "dim")
+        self._own_wait = True
+        if self.busy:
+            self._active_run = response.get("run_id")
+
+    def _wait_turn(self) -> None:
+        """Hold the prompt until the turn we started reaches a terminal event."""
+        cancelled_at: Optional[float] = None
+        while self.busy:
+            try:
+                if self._turn_done.wait(0.1):
+                    break
+            except KeyboardInterrupt:
+                if cancelled_at is None:
+                    try:
+                        self._cancel()
+                    except ParAPIError as exc:
+                        self.renderer.line(f"Cancel failed: {exc}", "red")
+                        break
+                    cancelled_at = time.monotonic()
+            if cancelled_at is not None and time.monotonic() - cancelled_at > 10:
+                self.busy = False
+                break
+        self._own_wait = False
 
     def _cancel(self) -> None:
         result = self.client.cancel(self.session_id or "")
@@ -345,6 +377,9 @@ class Repl:
         if not run_id:
             self.renderer.line("Could not determine approval run_id.", "yellow")
             return
+        self.busy = True
+        self._turn_done.clear()
+        self.renderer.turn_local_start(model=self.model or self.session_model)
         try:
             response = self.client.resolve_approval(
                 self.session_id or "",
@@ -354,6 +389,8 @@ class Repl:
                 client_id=self.client_id,
             )
         except ParAPIError as exc:
+            self.busy = False
+            self.renderer.set_session(self.session_id, self.session_model)
             if exc.is_busy:
                 self.renderer.line(
                     "Session is busy; wait for the active turn or /cancel first.",
@@ -361,8 +398,9 @@ class Repl:
                 )
                 return
             raise
-        self.busy = True
-        self._active_run = response.get("run_id")
+        self._own_wait = True
+        if self.busy:
+            self._active_run = response.get("run_id")
         self.renderer.line(
             f"[approval {'approved' if approved else 'rejected'} for {run_id}]",
             "dim",
@@ -434,6 +472,7 @@ class Repl:
         self.client.update_session(self.session_id or "", {"model": arg1})
         self.session_model = arg1
         self.model = None
+        self.renderer.set_session(self.session_id, arg1)
         self.renderer.line(f"session model set to {arg1}", "dim")
 
     def _cmd_resume(self, arg1: str) -> None:
@@ -515,12 +554,14 @@ class Repl:
     def run(self) -> int:
         self._start_session()
         self.renderer.line(
-            f"par connected to {self.client.base_url} | session={self.session_id} | "
-            f"client={self.client_id} | /help | /exit",
+            f"par · {self.session_id} · {self.session_model or 'default'} · "
+            f"{self.client.base_url}",
             "dim",
         )
+        self.renderer.line("/help commands · /sessions · /exit", "dim")
         try:
             while True:
+                self.renderer.prepare_prompt()
                 self._input_waiting.set()
                 try:
                     line = input(self.prompt)
@@ -529,6 +570,7 @@ class Repl:
                     break
                 except KeyboardInterrupt:
                     self._input_waiting.clear()
+                    self.renderer.prompt_done()
                     if self.busy:
                         try:
                             self._cancel()
@@ -541,6 +583,7 @@ class Repl:
                     continue
                 finally:
                     self._input_waiting.clear()
+                    self.renderer.prompt_done()
                 line = line.strip()
                 if not line:
                     continue
@@ -550,7 +593,10 @@ class Repl:
                             break
                     else:
                         self._submit(line)
+                    if self._own_wait and self.busy:
+                        self._wait_turn()
                 except ParAPIError as exc:
+                    self._own_wait = False
                     self.renderer.line(f"Error: {exc}", "red")
                 except KeyboardInterrupt:
                     if self.busy:

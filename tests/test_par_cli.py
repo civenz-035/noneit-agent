@@ -173,13 +173,12 @@ def test_renderer_streams_tokens_tools_and_approvals():
     for env in envelopes:
         renderer.render_event(env, own_client_id="par-x")
     text = out.getvalue()
-    assert "you> สวัสดี" in text
-    assert "agent> Hello" in text
-    assert "→ tool read_file started" in text
-    assert "✓ tool read_file completed" in text
-    assert "approval required [run_abc] tools: write_file" in text
+    assert "  you   สวัสดี" in text
+    assert "  agent Hello" in text
+    assert "  [ok] read_file" in text
+    assert "approval needed · run_abc · write_file" in text
     assert "/approve run_abc" in text
-    assert "stop=complete" in text and "tokens=12" in text and "model=m1" in text
+    assert "[done] abc" in text and "1 step" in text and "12 tok" in text
 
     json_out = io.StringIO()
     json_renderer = Renderer(stream=json_out, json_mode=True)
@@ -208,8 +207,8 @@ def test_renderer_tool_error_and_cancel():
         }
     )
     text = out.getvalue()
-    assert "✗ tool shell failed: denied" in text
-    assert "[error x] boom" in text
+    assert "[x] shell error: denied" in text
+    assert "[error] x · boom" in text
 
 
 class FakeParClient:
@@ -225,6 +224,8 @@ class FakeParClient:
         self.approval_calls: List[Dict[str, Any]] = []
         self.sse_chunks: List[Dict[str, Any]] = []
         self.busy_sessions: set = set()
+        self._on_event = None
+        self._pending_events: List[Dict[str, Any]] = []
 
     def _snapshot(self, sid: str, exists: bool = False) -> Dict[str, Any]:
         return {
@@ -283,7 +284,21 @@ class FakeParClient:
                 detail={"code": "session_busy", "active_turn": {"run_id": "run_remote", "source": "web"}},
             )
         self.posts.append({"session_id": sid, "payload": payload})
-        return {"session_id": sid, "turn_id": "turn_1", "run_id": "run_1"}
+        turn_id = f"turn_{len(self.posts)}"
+        run_id = f"run_{len(self.posts)}"
+        self._emit(
+            {"event_id": 900 + len(self.posts) * 2, "session_id": sid, "event": "turn_started", "turn_id": turn_id, "data": {"run_id": run_id, "source": "par", "client_id": payload.get("client_id")}}
+        )
+        self._emit(
+            {"event_id": 901 + len(self.posts) * 2, "session_id": sid, "event": "turn_complete", "turn_id": turn_id, "data": {"run_id": run_id, "answer": "ok", "stop_reason": "complete"}}
+        )
+        return {"session_id": sid, "turn_id": turn_id, "run_id": run_id}
+
+    def _emit(self, envelope: Dict[str, Any]) -> None:
+        if self._on_event is None:
+            self._pending_events.append(envelope)
+            return
+        self._on_event(envelope)
 
     def cancel(self, sid: str) -> Dict[str, Any]:
         self.cancelled.append(sid)
@@ -293,10 +308,18 @@ class FakeParClient:
         self.approval_calls.append(
             {"session_id": sid, "run_id": run_id, "approved": approved, "reason": reason}
         )
+        self._emit(
+            {"event_id": 950, "session_id": sid, "event": "turn_started", "turn_id": "turn_2", "data": {"run_id": "run_2", "source": "par", "client_id": client_id}}
+        )
+        self._emit(
+            {"event_id": 951, "session_id": sid, "event": "turn_complete", "turn_id": "turn_2", "data": {"run_id": "run_2", "answer": "ok", "stop_reason": "complete"}}
+        )
         return {"session_id": sid, "turn_id": "turn_2", "run_id": "run_2"}
 
     def watch_session(self, session_id, after, on_event, on_state=None, stop_event=None):
-        for envelope in self.sse_chunks:
+        self._on_event = on_event
+        pending, self._pending_events = self._pending_events, []
+        for envelope in list(self.sse_chunks) + pending:
             if envelope.get("session_id") == session_id:
                 on_event(envelope)
         return None
@@ -391,9 +414,10 @@ def test_repl_renders_events_dedupes_and_tracks_approvals():
     for event in events:
         repl._handle_event(gen, event)
     text = out.getvalue()
-    assert "[web] hi" in text
+    assert "  web   hi" in text
     assert "ส" in text and "ซ้ำ" not in text
-    assert "approval required [run_1]" in text
+    assert "approval needed · run_1 · write_file" in text
+    assert "/approve run_1" in text
     assert repl.last_event_id == 5
     assert repl.busy is False
     assert [item["run_id"] for item in repl.pending_approvals] == ["run_1"]
@@ -409,7 +433,7 @@ def test_repl_renders_events_dedupes_and_tracks_approvals():
         {"event_id": 7, "session_id": "first", "event": "turn_error", "turn_id": "t2", "data": {"run_id": "run_2", "detail": "fail"}},
     )
     assert repl.busy is False
-    assert "[error 2] fail" in out.getvalue()
+    assert "[error] 2 · fail" in out.getvalue()
 
     # Stale generation events from an old session attachment are ignored.
     repl._handle_event(gen - 1, {"event_id": 99, "session_id": "first", "event": "token", "data": {"text": "OLD"}})
@@ -428,8 +452,8 @@ def test_cli_send_streams_and_exits_with_turn_status(capsys):
     args = build_parser().parse_intermixed_args(["send", "--session", "s1", "hello", "world"])
     assert _cmd_send(fake, args) == 0
     output = capsys.readouterr().out
-    assert "agent> Hi" in output
-    assert "stop=complete" in output
+    assert "  agent Hi" in output
+    assert "[done] 1" in output
     assert fake.posts[0]["payload"]["prompt"] == "hello world"
 
     # JSON mode emits one valid JSON envelope per line.
@@ -461,6 +485,83 @@ def test_cli_send_busy_and_error_exit_codes(capsys):
 def test_cli_help_and_version_example_text():
     parser = build_parser()
     help_text = parser.format_help()
-    for flag in ("--resume", "--session", "--json", "--max-steps"):
+    for flag in ("--resume", "--session", "--json", "--max-steps", "--style"):
         assert flag in help_text
     assert "Examples:" in help_text
+
+
+class FakeTTY(io.StringIO):
+    def isatty(self) -> bool:
+        return True
+
+
+def test_renderer_style_resolution_and_ascii_fallback(monkeypatch):
+    from par.renderer import resolve_style
+
+    monkeypatch.setenv("TERM", "xterm-256color")
+    monkeypatch.delenv("PAR_STYLE", raising=False)
+
+    assert resolve_style("status") == "status"
+    assert resolve_style("bogus") == "auto"
+    plain = io.StringIO()
+    renderer = Renderer(stream=plain, color=False, style="status")
+    assert renderer.style == "inline" and renderer.tty is False
+
+    tty = FakeTTY()
+    status = Renderer(stream=tty, color=False, style="auto")
+    assert status.style == "status" and status._bar_enabled is True
+
+    inline = Renderer(stream=FakeTTY(), color=False, style="inline")
+    assert inline.style == "inline" and inline._bar_enabled is False
+
+
+def test_status_bar_tracks_working_remote_approval_and_ready(monkeypatch):
+    monkeypatch.setenv("TERM", "xterm-256color")
+    out = FakeTTY()
+    renderer = Renderer(stream=out, color=False, style="status", max_steps=8)
+    renderer.set_session("par-41ee79a8", "deepseek.v3.2")
+    renderer.render_event(
+        {"event_id": 0, "event": "user_message", "turn_id": "t1", "data": {"content": "x", "client_id": "c1", "source": "par"}},
+        own_client_id="c1",
+    )
+    renderer.turn_local_start()
+    renderer.render_event(
+        {"event_id": 1, "event": "turn_started", "turn_id": "t1", "data": {"run_id": "run_1", "model": "deepseek.v3.2"}},
+        own_client_id="c1",
+    )
+    renderer.render_event({"event_id": 2, "event": "token", "turn_id": "t1", "data": {"text": "hi"}})
+    renderer.render_event({"event_id": 3, "event": "tool_start", "turn_id": "t1", "data": {"name": "calculator", "arguments": {"expression": "2+2"}}})
+    text = out.getvalue()
+    assert "working" in text and "step 2/8" in text and "deepseek.v3.2" in text
+    assert "calculator" in text
+
+    renderer.render_event({"event_id": 4, "event": "tool_end", "turn_id": "t1", "data": {"name": "calculator", "output": "4", "is_error": False}})
+    renderer.render_event({"event_id": 5, "event": "approval_required", "turn_id": "t1", "data": {"run_id": "run_5", "pending_tool_calls": [{"name": "run_command", "arguments": {"command": "ls -la"}}]}})
+    text = out.getvalue()
+    assert "approval needed: run_command" in text
+    assert "$ run_command" in text
+
+    renderer.render_event({"event_id": 6, "event": "turn_complete", "turn_id": "t1", "data": {"run_id": "run_5", "answer": "done", "stop_reason": "awaiting_approval"}})
+    text = out.getvalue()
+    assert "paused" in text and "awaiting approval" in text
+    assert "ready" in text and "par-41ee79a8" in text
+    assert renderer._bar_state == "ready"
+
+
+def test_status_bar_marks_remote_turn_and_prompt_roundtrip(monkeypatch):
+    monkeypatch.setenv("TERM", "xterm-256color")
+    out = FakeTTY()
+    renderer = Renderer(stream=out, color=False, style="status")
+    renderer.set_session("s1", "m1")
+    renderer.render_event(
+        {"event_id": 1, "event": "turn_started", "turn_id": "t2", "data": {"run_id": "run_2", "source": "web"}},
+        own_client_id="c1",
+    )
+    assert renderer._bar_state == "remote"
+    assert "web is streaming" in out.getvalue()
+
+    renderer.render_event({"event_id": 2, "event": "turn_complete", "turn_id": "t2", "data": {"run_id": "run_2", "answer": "ok", "stop_reason": "complete"}})
+    renderer.prepare_prompt()
+    out.write("par[s1] > ")
+    renderer.prompt_done()
+    assert renderer._prompt_live is False
