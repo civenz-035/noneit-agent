@@ -8,7 +8,16 @@ UNIT_SRC="$APP_DIR/deploy/${SERVICE_NAME}.service"
 UNIT_DST="/etc/systemd/system/${SERVICE_NAME}.service"
 
 cd "$APP_DIR"
+
+# Bash reads this script while running it, so a pull that changes the script
+# itself corrupts execution (new blocks get skipped). Re-exec when that happens.
+_self_before="$(sha1sum "$0" 2>/dev/null | cut -d' ' -f1 || true)"
 git pull --ff-only
+_self_after="$(sha1sum "$0" 2>/dev/null | cut -d' ' -f1 || true)"
+if [ -n "$_self_before" ] && [ "$_self_before" != "$_self_after" ]; then
+    echo "deploy script changed by pull — re-executing"
+    exec bash "$0" "$@"
+fi
 
 if [ ! -x ".venv/bin/python" ]; then
     rm -rf .venv
