@@ -208,10 +208,12 @@ function bind() {
     closeMenus();
     closeApprovals();
     closeSidebar();
+    if (window.PARPreview) window.PARPreview.close();
     if (window.PARFiles) window.PARFiles.close();
   });
 
   $("#view-tab-chat").addEventListener("click", () => {
+    if (window.PARPreview) window.PARPreview.close();
     if (window.PARFiles) window.PARFiles.close();
   });
 
@@ -269,6 +271,7 @@ function bind() {
     closeVoiceModal();
     closeMenus();
     closeApprovals();
+    if (window.PARPreview) window.PARPreview.close();
     if (window.PARFiles) window.PARFiles.close();
     if (window.innerWidth < 900) closeSidebar();
   });
@@ -416,6 +419,8 @@ async function init() {
   window.PARComposer.init({ fetchJson: api });
   window.renderMarkdownSimple = renderMarkdown;
   if (window.PARFiles) window.PARFiles.init();
+  window.PARApp = { submitPrompt };
+  if (window.PARPreview) window.PARPreview.init();
   if (window.PARTraces) window.PARTraces.init({ fetchJson: api });
   if (window.PARChannels) window.PARChannels.init({ fetchJson: api });
   if (window.PARScheduler) window.PARScheduler.init({ fetchJson: api });

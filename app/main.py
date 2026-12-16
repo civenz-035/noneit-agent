@@ -15,6 +15,7 @@ from app.api.routes import (
     scheduler,
     settings as settings_routes,
     shared_sessions,
+    ui_proposals,
     voice,
     workspace,
     whatsapp,
@@ -66,6 +67,7 @@ app.include_router(commands.router, prefix="/api")
 app.include_router(settings_routes.router, prefix="/api")
 app.include_router(voice.router, prefix="/api")
 app.include_router(scheduler.router, prefix="/api")
+app.include_router(ui_proposals.router, prefix="/api/agent/ui", tags=["ui-proposals"])
 app.include_router(whatsapp.router)
 
 

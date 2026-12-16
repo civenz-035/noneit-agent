@@ -12,7 +12,6 @@ from fastapi.testclient import TestClient
 
 from app.config import get_settings
 from app.core.event_broker import SessionEventBroker, get_event_broker
-from app.core.lifecycle import get_run_manager
 from app.core.session_coordinator import get_session_coordinator, TurnOutcome
 from app.main import app
 from app.providers.base import (
@@ -143,7 +142,7 @@ def _events(client: TestClient, session_id: str, after: int = 0) -> List[Dict[st
 def test_broker_fanout_replay_and_reset_after_seq_rollback():
     broker = SessionEventBroker(buffer_size=3)
     first = broker.publish("s1", "user_message", {"content": "hi"})
-    second = broker.publish("s1", "token", {"text": "a"})
+    broker.publish("s1", "token", {"text": "a"})
     sub_a = broker.subscribe("s1", 0)
     sub_b = broker.subscribe("s1", after_id=first.event_id)
     assert [e.event_id for e in sub_a.drain_replay()] == [1, 2]

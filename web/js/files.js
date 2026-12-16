@@ -224,6 +224,7 @@
   }
 
   function openPanel() {
+    document.body.classList.remove("preview-open");
     document.body.classList.add("files-open");
     syncActiveTab("view-tab-files");
     syncBackdrop();
@@ -245,7 +246,8 @@
       document.body.classList.contains("approvals-open") ||
       document.body.classList.contains("traces-open") ||
       document.body.classList.contains("scheduler-open") ||
-      document.body.classList.contains("files-open");
+      document.body.classList.contains("files-open") ||
+      document.body.classList.contains("preview-open");
     backdrop.hidden = !(shelfOpen || drawerOpen);
   }
 

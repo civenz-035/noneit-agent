@@ -76,6 +76,9 @@
           <button id="view-tab-files" class="view-tab" type="button" aria-haspopup="true">
             📁 <span class="view-tab-label" data-i18n="ไฟล์">ไฟล์</span>
           </button>
+          <button id="view-tab-preview" class="view-tab" type="button" aria-haspopup="true" aria-controls="preview-drawer">
+            🎨 <span class="view-tab-label" data-i18n="พรีวิว">พรีวิว</span>
+          </button>
         </nav>
 
         <div class="topbar-right">
@@ -539,6 +542,7 @@
 
     <script src="/ui/js/composer.js"></script>
     <script src="/ui/js/files.js"></script>
+    <script src="/ui/js/preview.js"></script>
     <script src="/ui/js/channels.js"></script>
     <script src="/ui/js/scheduler.js"></script>
     <aside class="drawer files-drawer" id="files-drawer" data-i18n-aria-label="ไฟล์ใน workspace" aria-label="ไฟล์ใน workspace">
@@ -578,6 +582,43 @@
         <pre id="files-viewer-raw" class="files-viewer-body" hidden></pre>
       </div>
     </aside>
+
+    <aside class="drawer preview-drawer" id="preview-drawer" data-i18n-aria-label="พรีวิว UI" aria-label="พรีวิว UI">
+      <div class="drawer-head">
+        <div class="preview-head-text">
+          <h2 data-i18n="Preview">Preview</h2>
+          <p class="muted tiny" id="preview-target-label">—</p>
+        </div>
+        <div class="drawer-head-actions">
+          <button id="preview-clear" class="icon-btn ghost" type="button" data-i18n-title="ล้าง proposal" title="ล้าง proposal" hidden>🗑</button>
+          <button id="preview-close" class="icon-btn ghost" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
+        </div>
+      </div>
+      <div class="preview-body">
+        <div id="preview-empty" class="preview-empty">
+          <p class="preview-empty-title" data-i18n="ยังไม่มี proposal">ยังไม่มี proposal</p>
+          <p class="muted tiny" data-i18n="เมื่อ agent เสนอ UI ผ่าน propose_ui_variants ตัวเลือกจะปรากฏที่นี่">เมื่อ agent เสนอ UI ผ่าน propose_ui_variants ตัวเลือกจะปรากฏที่นี่</p>
+        </div>
+        <div id="preview-content" class="preview-content" hidden>
+          <div id="variant-selector" class="variant-selector" aria-label="UI variants"></div>
+          <div class="iframe-container">
+            <iframe id="preview-iframe" title="UI variant preview" sandbox="allow-scripts"></iframe>
+          </div>
+        </div>
+      </div>
+      <div class="confirm-row">
+        <button id="confirm-btn" class="chip-btn btn-primary" type="button" data-i18n="ยืนยัน & ใช้งาน" hidden>ยืนยัน & ใช้งาน</button>
+      </div>
+      <div class="feedback-section">
+        <textarea id="feedback-input" rows="2" data-i18n-placeholder="พิมพ์ข้อเสนอแนะเพื่อปรับดีไซน์…" placeholder="พิมพ์ข้อเสนอแนะเพื่อปรับดีไซน์…" data-i18n-aria-label="ข้อเสนอแนะสำหรับดีไซน์" aria-label="ข้อเสนอแนะสำหรับดีไซน์"></textarea>
+        <div class="feedback-foot">
+          <span class="muted tiny" data-i18n="Ctrl+Enter เพื่อส่ง">Ctrl+Enter เพื่อส่ง</span>
+          <button id="send-feedback-btn" class="chip-btn btn-primary" type="button" data-i18n="ส่งข้อเสนอแนะ" disabled>ส่งข้อเสนอแนะ</button>
+        </div>
+      </div>
+    </aside>
+
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
     <div class="modal" id="ws-picker-modal" hidden>
       <div class="modal-card ws-picker-card" role="dialog" aria-modal="true" aria-labelledby="ws-picker-title">

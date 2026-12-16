@@ -356,6 +356,7 @@ export function syncBackdrop() {
     document.body.classList.contains("approvals-open") ||
     document.body.classList.contains("traces-open") ||
     document.body.classList.contains("scheduler-open") ||
-    document.body.classList.contains("files-open");
+    document.body.classList.contains("files-open") ||
+    document.body.classList.contains("preview-open");
   $("#backdrop").hidden = !(shelfOpen || drawerOpen);
 }

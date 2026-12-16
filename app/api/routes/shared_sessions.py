@@ -2,16 +2,15 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import re
 from typing import Any, Dict, List, Optional
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
-from app.api.routes.agent_shared import AgentRunRequest, ApprovalDecisionRequest
+from app.api.routes.agent_shared import AgentRunRequest
 from app.core.event_broker import get_event_broker
 from app.core.session_coordinator import (
     SessionBusyError,

@@ -14,10 +14,9 @@ from app.core.agent import AgentLoop
 from app.core.session_coordinator import TurnOutcome, TurnState
 from app.core.types import AgentEvent
 from app.memory import ContextManager, SQLiteMemoryStore
-from app.observability import RetryPolicy, SQLiteTraceStore
+from app.observability import RetryPolicy
 from app.providers.base import ToolCall
 from app.security import PendingApproval, SecurityPolicy
-from app.security.approvals import SQLiteApprovalStore
 from app.skills import SkillRegistry
 
 logger = logging.getLogger(__name__)
