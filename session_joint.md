@@ -4,8 +4,8 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-16 07:58 · commit `7dc3381` (master)
-> **ไฟล์ค้างแก้:** 21 · **commit ล่าสุด:** docs: session summary 2026-12-16
+> **อัปเดตล่าสุด:** 2026-12-16 08:37 · commit `abb2e43` (master)
+> **ไฟล์ค้างแก้:** 1 · **commit ล่าสุด:** docs: session summary 2026-12-16 (shared runtime + par CLI)
 > **tests:** 303 passed
 <!-- HANDOFF:FACTS:END -->
 
@@ -49,8 +49,8 @@ python -m pytest -q                    # baseline ต้องเขียว
 - **ตั้งค่าจากแชท:** `/settings`, `/set KEY value|reset` เขียนไฟล์ `data/settings.json`
 - **Slash menu ในกล่องพิมพ์:** `web/js/composer.js` — พิมพ์ `/` แล้วกรอง/เลือก
 - **Voice chat:** `web/js/voice.js` — STT/TTS + Live mode + Wake Word (`cupid`/`คิวปิด`); `app/voice/` — server-side STT/TTS + WhatsApp voice note
-- **Shared runtime + CLI `par` + Web UI multi-client sync:** `/api/shared/*` (`app/api/routes/shared_sessions.py`), in-memory event broker (`app/core/event_broker.py`, replay 500 events), session coordinator 1 turn/session → `409 session_busy` (`app/core/session_coordinator.py`), shared turn runner incl. approval resume (`app/core/shared_turn.py`), channel turns ผ่าน coordinator (`app/channels/base.py`), CLI `python -m par` (`par/`, shim `scripts/par.py`) — REPL/send/sessions/status, `--resume`, `/approve` `/cancel`, SSE reconnect; Web UI ใช้ `web/js/sync.js` + `web/js/stream.js` (per-tab `client_id`, idempotent `message_id`, approval ผ่าน shared API); docs `docs/SHARED_API.md`; tests `tests/test_shared_sessions.py`, `tests/test_par_cli.py` — full suite 303 passed (Windows)
-- **Deploy:** `dice-lab` (LightSail) รันด้วย systemd — 284 passed ทั้ง Windows และ Linux (ยังไม่ deploy shared runtime)
+- **Shared runtime + CLI `par` + Web UI multi-client sync:** `/api/shared/*` (`app/api/routes/shared_sessions.py`), in-memory event broker (`app/core/event_broker.py`, replay 500 events), session coordinator 1 turn/session → `409 session_busy` (`app/core/session_coordinator.py`), shared turn runner incl. approval resume (`app/core/shared_turn.py`), channel turns ผ่าน coordinator (`app/channels/base.py`), CLI `python -m par` (`par/`, shim `scripts/par.py`) — REPL/send/sessions/status, `--resume`, `/approve` `/cancel`, SSE reconnect; Web UI ใช้ `web/js/sync.js` + `web/js/stream.js` (per-tab `client_id`, idempotent `message_id`, approval ผ่าน shared API); docs `docs/SHARED_API.md`; tests `tests/test_shared_sessions.py`, `tests/test_par_cli.py` — full suite 303 passed (Windows); QA Chrome จริงผ่าน (2 แท็บ sync user/assistant ข้ามแท็บ, approval ทำในแท็บ B รันต่อทั้งสองแท็บ, console 0, network fail 0), live smoke + `par status/send` ผ่าน
+- **Deploy:** `dice-lab` (LightSail) รันด้วย systemd — 303 passed ทั้ง Windows และ Linux (deploy shared runtime + CLI `par` แล้ว commit `abb2e43`, health ok)
 
 ## บริการที่รันอยู่
 
@@ -68,7 +68,7 @@ python -m pytest -q                    # baseline ต้องเขียว
 ## ปัญหา / ข้อจำกัดที่รู้อยู่
 
 - **Baseline tests:** 303 passed (Windows) — เดิม `WinError 5` แก้ด้วย `app/tools/process_bridge.py`
-- **Shared runtime:** event buffer + active-turn state อยู่ใน memory ของ process เดียว — ต้องรัน uvicorn worker เดียว (multi-worker ต้องใช้ bus ภายนอก); Web UI shared sync ยังไม่ได้ตรวจในเบราว์เซอร์จริง (static + `node --check` + live API/CLI e2e ผ่าน); ยังไม่ deploy ขึ้น dice-lab
+- **Shared runtime:** event buffer + active-turn state อยู่ใน memory ของ process เดียว — ต้องรัน uvicorn worker เดียว (multi-worker ต้องใช้ bus ภายนอก); deploy ขึ้น dice-lab แล้ว (`abb2e43`, unit รัน worker เดียว) — CLI เรียกได้ด้วย `.venv/bin/python -m par --url http://100.119.5.0:8000`; Web UI sync ตรวจใน Chrome จริงผ่าน (2 แท็บ + approval ข้ามแท็บ)
 - **Files viewer:** อ่านได้สูงสุด 64KB, ยังแก้ไข/ดาวน์โหลดไม่ได้; search ยังไม่ recursive
 - **i18n:** Thai = source keys, บาง string dynamic (Voice state labels) อาจยังไม่มี mapping ครบ — ตรวจดูเบราว์เซอร์จริงแล้ว fix
 - **ปุ่มคัดลอก (`navigator.clipboard`):** บน `http://<tailscale-ip>:8000` อาจบล็อก (secure context) — มี fallback
