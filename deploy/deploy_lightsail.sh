@@ -39,6 +39,12 @@ if grep -nE '^[A-Za-z_][A-Za-z0-9_]*=.*,[[:space:]]*$' .env; then
     echo "WARNING values above end with a comma — check .env"
 fi
 
+# systemd ignores `export KEY=value` lines, so merge .env + the SSOT vault into
+# a systemd-safe file (0600) and load it last. Secrets still live in one place.
+ENV_SECRET="${ENV_SECRET:-$HOME/.env.secret}"
+RUNTIME_ENV="$APP_DIR/.runtime.env"
+bash "$APP_DIR/deploy/make_systemd_env.sh" "$RUNTIME_ENV" "$APP_DIR/.env" "$ENV_SECRET"
+
 mkdir -p data
 
 .venv/bin/python -m pytest -q
@@ -59,6 +65,15 @@ if ! cmp -s "$UNIT_SRC" "$UNIT_DST"; then
     sudo install -m 644 "$UNIT_SRC" "$UNIT_DST"
     sudo systemctl daemon-reload
 fi
+
+# Load the merged env file last (drop-in names sort after the unit's own
+# EnvironmentFile= lines, so these values win).
+DROPIN_DIR="/etc/systemd/system/${SERVICE_NAME}.service.d"
+DROPIN="$DROPIN_DIR/zz-runtime-env.conf"
+sudo install -d -m 755 "$DROPIN_DIR"
+printf '[Service]\nEnvironmentFile=-%s\n' "$RUNTIME_ENV" | sudo tee "$DROPIN" >/dev/null
+sudo chmod 644 "$DROPIN"
+sudo systemctl daemon-reload
 
 sudo systemctl enable "$SERVICE_NAME" >/dev/null 2>&1 || true
 sudo systemctl restart "$SERVICE_NAME"

@@ -55,6 +55,11 @@ cd /home/ubuntu/personal-agent
 
 It pulls `master`, refreshes `.venv`, warns about duplicate keys or trailing commas in `.env`, runs the tests, installs `deploy/personal-agent.service` when it changed, restarts the unit, then health-checks it.
 
+Before restarting it merges `.env` and `~/.env.secret` into `.runtime.env` (`deploy/make_systemd_env.sh`,
+0600, git-ignored) and loads it last through the `zz-runtime-env.conf` drop-in. This is required
+because systemd ignores `export KEY=value` lines, which is how the shell vault is written — without
+the merge every secret in `~/.env.secret` is silently missing from the service environment.
+
 The unit hard-codes real paths, so update it whenever the repo moves:
 
 | Setting | Value |
