@@ -4,9 +4,9 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-17 00:03 · commit `d618748` (master)
-> **ไฟล์ค้างแก้:** 2 · **commit ล่าสุด:** docs: session summary 2026-12-16
-> **tests:** 317 passed
+> **อัปเดตล่าสุด:** 2026-12-17 04:32 · commit `6b96feb` (master)
+> **ไฟล์ค้างแก้:** 8 · **commit ล่าสุด:** test: isolate auth env in conftest and remove unused mcp-ui-proposals
+> **tests:** 313 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## เปิด session ใหม่ ทำ 4 อย่างนี้ (60 วินาที)
@@ -51,9 +51,8 @@ python -m pytest -q                    # baseline ต้องเขียว
 - **Voice chat (แก้ล่าสุด `a06df1a`):** `web/js/voice.js` — STT/TTS + Live mode + Wake Word (`cupid`/`คิวปิด`); แก้บั๊ก recognition เก่าส่ง `onend/onerror` ย้อนหลังมาฆ่า session ใหม่ (กดไมค์เด้งกลับ standby, Live วนรีสตาร์ท, wake ไม่ตื่น), wake ฟื้นหลัง abort/network error และเริ่มใหม่เมื่อคลิกแรกหลัง reload, จับคำเรียกทนช่องว่าง/ครับ, กดไมค์ตอน THINKING = ยกเลิก run แล้วฟังใหม่; **เสียงตอบอ่านเฉพาะ client ที่เริ่ม turn** (`turn_started.client_id` → `voice.setTurnOwner`) แท็บ/มือถืออื่นเงียบ; `app/voice/` — server STT/TTS + WhatsApp voice note, เปลี่ยน `dice-lab` เป็น `VOICE_TTS_PROVIDER=edge` (เสียง male/female จริง, gTTS fallback อัตโนมัติ)
 - **Shared runtime + CLI `par` + Web UI multi-client sync:** `/api/shared/*` (`app/api/routes/shared_sessions.py`), in-memory event broker (`app/core/event_broker.py`, replay 500 events), session coordinator 1 turn/session → `409 session_busy` (`app/core/session_coordinator.py`), shared turn runner incl. approval resume (`app/core/shared_turn.py`), channel turns ผ่าน coordinator (`app/channels/base.py`), CLI `python -m par` (`par/`, shim `scripts/par.py`) — REPL/send/sessions/status, `--resume`, `/approve` `/cancel`, SSE reconnect; Web UI ใช้ `web/js/sync.js` + `web/js/stream.js` (per-tab `client_id`, idempotent `message_id`, approval ผ่าน shared API); docs `docs/_docs/SHARED_API.md`; tests `tests/test_shared_sessions.py`, `tests/test_par_cli.py` — full suite 303 passed (Windows); QA Chrome จริงผ่าน (2 แท็บ sync user/assistant ข้ามแท็บ, approval ทำในแท็บ B รันต่อทั้งสองแท็บ, console 0, network fail 0), live smoke + `par status/send` ผ่าน
 - **CLI `par` layout A+B (deploy แล้ว):** `par/renderer.py` — gutter `you`/`agent` ห้อย indent, tool row วาด in place `│ ✓ calculator … 0.1s`, approval card, footer `✓ done · id · steps · tok · time`; status bar บน TTY (`◌ working 0:04 · step 2/8 · model · tok/s`, `● web is streaming`, `⚠ approval needed`, `● ready`) และหายไปเมื่อ pipe/`CI`/`NO_COLOR` (เหลือ ASCII inline); `par/repl.py` — prompt รอ turn จบ, Ctrl+C cancel+รอ, `/approve` รอ resumed turn; `par/cli.py` — `--style auto|inline|status` (env `PAR_STYLE`), default auto = status บน TTY; แพ็กเกจติดตั้งหลายเครื่อง (`926b2a2`); tests `tests/test_par_cli.py` — 307 passed
-- **UI Proposals เฟส 1–3 (commit `2fd2f84`, ยังไม่ deploy dice-lab):** tool `propose_ui_variants` (`app/tools/builtin/ui_proposals.py`, `risk=READ_ONLY`) เก็บ 2–3 variant (`id`/`title`/`description`/`code_content`) ใน `UIProposalStore` แบบ in-memory (`app/memory/ui_proposals.py`); API `app/api/routes/ui_proposals.py` — `POST /api/agent/ui/propose` (201), `GET /api/agent/ui/propose` (คืน proposal หรือ `null`), `POST /api/agent/ui/confirm` (ADMIN, เขียนไฟล์ atomic + backup `.backups/ui-proposals/<name>.<ts>.bak` ก่อน overwrite, guard path traversal 400 / `data/prompts` 403 / ไม่มี proposal หรือ variant 404); UI drawer `#preview-drawer` (`web/js/preview.js`, poll ทุก 2 วิ, auto-open เมื่อมี proposal ใหม่, การ์ดเลือก variant, iframe `srcdoc` + `sandbox="allow-scripts"`, feedback ส่งเข้า chat, ปุ่ม "ยืนยัน & ใช้งาน" + toast); prompts/QA อยู่ `docs/ui-design/Phase{1,2,3}-*.md`; tests `tests/test_ui_proposals.py`
-- **UI Proposals — MCP server แยก (`mcp-ui-proposals/`, commit `0772bfa`, ยังไม่ deploy dice-lab):** stdio MCP JSON-RPC 2.0 server ใช้แค่ Python stdlib (`mcp-ui-proposals/server.py`) — tools `propose_ui_variants`, `get_ui_proposal`, `apply_ui_variant`, `clear_ui_proposal`; store เป็นไฟล์ JSON `.ui-proposals/active.json` (`mcp-ui-proposals/proposals.py`) + guard workspace/path traversal/`data/prompts` + backup `.backups/ui-proposals/` + atomic write + rollback; หน้า preview บน `127.0.0.1` เปิด browser ครั้งเดียวต่อ process (`mcp-ui-proposals/preview.py`, env `UI_PROPOSALS_OPEN_BROWSER=0` ปิด); ตั้งค่าผ่าน env, วิธีลงทะเบียนใน `mcp-ui-proposals/README.md`; ของเดิมใน `app/` (built-in) ไม่แตะ; tests `tests/test_ui_proposals_mcp.py` (4 tests)
-- **Deploy:** `dice-lab` (LightSail) รันด้วย systemd — deploy shared runtime + CLI `par` แล้ว commit `abb2e43` (303 passed บน Linux ตอน deploy); layout A+B ของ CLI และ UI Proposals ยังไม่ deploy
+- **UI Proposals เฟส 1–3 (deploy แล้ว `6b96feb`):** tool `propose_ui_variants` (`app/tools/builtin/ui_proposals.py`, `risk=READ_ONLY`) เก็บ 2–3 variant (`id`/`title`/`description`/`code_content`) ใน `UIProposalStore` แบบ in-memory (`app/memory/ui_proposals.py`); API `app/api/routes/ui_proposals.py` — `POST /api/agent/ui/propose` (201), `GET /api/agent/ui/propose` (คืน proposal หรือ `null`), `DELETE /api/agent/ui/propose`, `POST /api/agent/ui/confirm` (ADMIN, เขียนไฟล์ atomic + backup `.backups/ui-proposals/<name>.<ts>.bak` ก่อน overwrite, guard path traversal 400 / `data/prompts` 403 / ไม่มี proposal หรือ variant 404); UI drawer `#preview-drawer` (`web/js/preview.js`, poll ทุก 2 วิ, auto-open เมื่อมี proposal ใหม่, การ์ดเลือก variant, iframe `srcdoc` + `sandbox="allow-scripts"`, feedback ส่งเข้า chat, ปุ่ม "ยืนยัน & ใช้งาน" + toast); ตรวจใน Chrome จริงผ่านทั้ง 1280/390 และ live proposal flow (`console 0`, `network fail 0`); tests `tests/test_ui_proposals.py`
+- **Deploy:** `dice-lab` (LightSail) รันด้วย systemd — deploy ล่าสุด `6b96feb` (`313 passed` บน Linux, `personal-agent.service` `active (running)`, `/api/health` 200 ok)
 
 ## บริการที่รันอยู่
 
@@ -64,16 +63,13 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 ## ต้องทำด่วน (ทำก่อนฟีเจอร์ใหม่)
 
-1. **Deploy dice-lab: UI Proposals เฟส 1–3 + MCP server ยังไม่ขึ้น** — push แล้วรัน `./deploy/deploy_lightsail.sh` บน dice-lab; ก่อนหรือหลัง deploy เช็คในเบราว์เซอร์จริงที่ 1280/390 (console error = 0): drawer `#preview-drawer` (`web/js/preview.js`) และหน้า preview ของ `mcp-ui-proposals/preview.py` — ยังไม่ได้เช็คทั้งคู่
-2. **ลงทะเบียน MCP server `mcp-ui-proposals` กับ personal-agent** — ยังไม่มี `data/mcp_servers.json` (`MCP_SERVERS_PATH` ใน `app/config.py`); เพิ่ม snippet จาก `mcp-ui-proposals/README.md`
-3. **ตั้ง `PAR_API_TOKEN` บน dice-lab แล้ว restart service** — `/api/auth/status` ยังตอบ `auth_required:false`, ใครใน tailnet เข้าได้และสั่ง agent รัน tool ได้ (login modal + cookie พร้อมแล้ว: `web/js/auth.js`, `app/api/routes/auth.py`, `scripts/setup_auth.py`)
-4. **Tests ล้มเหลวบน dice-lab** — ต้องแก้ test ที่ล้มเหลว (`tests/test_channel_whatsapp.py`, `tests/test_cost_budget.py`, `tests/test_m9_lifecycle.py`, `tests/test_scheduler.py`, `tests/test_shared_sessions.py`, `tests/test_streaming.py`, `tests/test_voice_persona.py`, `tests/test_voice_server.py`, `tests/test_voice_web.py`, `tests/test_workspace_files.py`, `tests/test_workspace_tree.py`) ก่อน deploy ต่อ
+1. **จัดการไฟล์ค้างแก้ฝั่ง UI (`web/css/app.css`, `web/css/chat.css`, `web/js/core.js`)** — ตรวจ diff แล้วตัดสินใจ commit หรือ discard รวมถึงเก็บกวาดไฟล์ชั่วคราว (`qa_json_tmp.txt`, `server9001.log`)
+2. **ตรวจสถานะ Auth บน `dice-lab` (`app/api/routes/auth.py`)** — เช็ก `/api/auth/status` ว่า `PAR_API_TOKEN` ทำงานตามต้องการหลัง deploy
 
 ## ปัญหา / ข้อจำกัดที่รู้อยู่
 
-- **Baseline tests:** 317 passed (Windows) — เดิม `WinError 5` แก้ด้วย `app/tools/process_bridge.py`
-- **UI Proposals:** built-in `UIProposalStore` อยู่ใน memory ของ process เดียว (หายเมื่อ restart, multi-worker ไม่ได้); preview iframe ใช้ `srcdoc` + `sandbox="allow-scripts"` (ไม่มี `allow-same-origin` — รัน JS ของ variant ได้แต่แยก origin); ปุ่มยืนยันเขียนไฟล์จริงและ backup ลง `.backups/ui-proposals/` (runtime data — อย่า commit); ยังไม่ deploy dice-lab และยังไม่ได้เช็ค drawer `#preview-drawer` ในเบราว์เซอร์จริงที่ 1280/390 (`web/js/preview.js`)
-- **MCP server `mcp-ui-proposals`:** stdlib JSON-RPC เอง ไม่ใช้ mcp SDK; store `.ui-proposals/active.json` + backup เป็น runtime data — อย่า commit; preview server bind `127.0.0.1` เท่านั้น และยังไม่ได้เช็คหน้าเว็บในเบราว์เซอร์จริง
+- **Baseline tests:** `313 passed` (ทั้ง Windows และ `dice-lab` Linux) — `tests/conftest.py` ล้าง `PAR_API_TOKEN`/`PAR_READONLY_TOKEN` อัตโนมัติระหว่างเทสต์
+- **UI Proposals:** built-in `UIProposalStore` อยู่ใน memory ของ process เดียว (หายเมื่อ restart, multi-worker ไม่ได้); preview iframe ใช้ `srcdoc` + `sandbox="allow-scripts"` (ไม่มี `allow-same-origin` — รัน JS ของ variant ได้แต่แยก origin); ปุ่มยืนยันเขียนไฟล์จริงและ backup ลง `.backups/ui-proposals/` (runtime data — อย่า commit)
 - **Untracked ที่ห้าม commit:** `server9001.log`, `web/test/` — เป็นไฟล์ของ process/งานอื่น ไม่ใช่ของ session นี้
 - **Shared runtime:** event buffer + active-turn state อยู่ใน memory ของ process เดียว — ต้องรัน uvicorn worker เดียว (multi-worker ต้องใช้ bus ภายนอก); deploy ขึ้น dice-lab แล้ว (`abb2e43`, unit รัน worker เดียว) — CLI เรียกได้ด้วย `.venv/bin/python -m par --url http://100.119.5.0:8000`; Web UI sync ตรวจใน Chrome จริงผ่าน (2 แท็บ + approval ข้ามแท็บ)
 - **Files viewer:** อ่านได้สูงสุด 64KB, ยังแก้ไข/ดาวน์โหลดไม่ได้; search ยังไม่ recursive
@@ -157,6 +153,7 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 - `0772bfa` feat(ui-proposals): MCP server แยก `mcp-ui-proposals/` — stdio JSON-RPC stdlib, store ไฟล์ JSON `.ui-proposals/active.json`, preview `127.0.0.1` + `webbrowser.open()`, backup/atomic/guards (`tests/test_ui_proposals_mcp.py`) — 317 passed, ruff clean; ของเดิม built-in ใน `app/` ไม่แตะ; ยังไม่ deploy dice-lab
 
+- `6b96feb` test: isolate auth env in conftest and remove unused mcp-ui-proposals (`tests/conftest.py`) — 313 passed (Windows & dice-lab), browser QA UI Proposals + deploy `dice-lab` (`/api/health` ok)
 - `2fd2f84` feat(ui): UI Proposals เฟส 1–3 — tool `propose_ui_variants`, `/api/agent/ui/propose` + `/confirm` (atomic write + backup), drawer `#preview-drawer` (`web/js/preview.js`), toast; ย้าย docs เข้า `docs/{_docs,ui-design,voice,cli}/` (`tests/test_ui_proposals.py`) — 313 passed, ruff clean; ยังไม่ deploy dice-lab
 
 - `a06df1a` fix(voice): กดไมค์ใช้ได้ทั้ง standby/Live/wake, wake ฟื้นหลัง abort/network error, เสียงตอบอ่านเฉพาะ client ที่เริ่ม turn (`web/js/voice.js`, `web/js/stream.js`, `web/js/locales/en.js`, `README.md`) — 307 passed, deploy dice-lab + เปลี่ยน `VOICE_TTS_PROVIDER=edge` (male/female จริง)
