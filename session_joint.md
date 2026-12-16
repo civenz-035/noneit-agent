@@ -4,8 +4,8 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-16 23:47 · commit `0772bfa` (master)
-> **ไฟล์ค้างแก้:** 2 · **commit ล่าสุด:** feat(ui-proposals): standalone stdio MCP server (mcp-ui-proposals/) with JSON store and localhost preview
+> **อัปเดตล่าสุด:** 2026-12-17 00:03 · commit `d618748` (master)
+> **ไฟล์ค้างแก้:** 2 · **commit ล่าสุด:** docs: session summary 2026-12-16
 > **tests:** 317 passed
 <!-- HANDOFF:FACTS:END -->
 
@@ -67,6 +67,7 @@ python -m pytest -q                    # baseline ต้องเขียว
 1. **Deploy dice-lab: UI Proposals เฟส 1–3 + MCP server ยังไม่ขึ้น** — push แล้วรัน `./deploy/deploy_lightsail.sh` บน dice-lab; ก่อนหรือหลัง deploy เช็คในเบราว์เซอร์จริงที่ 1280/390 (console error = 0): drawer `#preview-drawer` (`web/js/preview.js`) และหน้า preview ของ `mcp-ui-proposals/preview.py` — ยังไม่ได้เช็คทั้งคู่
 2. **ลงทะเบียน MCP server `mcp-ui-proposals` กับ personal-agent** — ยังไม่มี `data/mcp_servers.json` (`MCP_SERVERS_PATH` ใน `app/config.py`); เพิ่ม snippet จาก `mcp-ui-proposals/README.md`
 3. **ตั้ง `PAR_API_TOKEN` บน dice-lab แล้ว restart service** — `/api/auth/status` ยังตอบ `auth_required:false`, ใครใน tailnet เข้าได้และสั่ง agent รัน tool ได้ (login modal + cookie พร้อมแล้ว: `web/js/auth.js`, `app/api/routes/auth.py`, `scripts/setup_auth.py`)
+4. **Tests ล้มเหลวบน dice-lab** — ต้องแก้ test ที่ล้มเหลว (`tests/test_channel_whatsapp.py`, `tests/test_cost_budget.py`, `tests/test_m9_lifecycle.py`, `tests/test_scheduler.py`, `tests/test_shared_sessions.py`, `tests/test_streaming.py`, `tests/test_voice_persona.py`, `tests/test_voice_server.py`, `tests/test_voice_web.py`, `tests/test_workspace_files.py`, `tests/test_workspace_tree.py`) ก่อน deploy ต่อ
 
 ## ปัญหา / ข้อจำกัดที่รู้อยู่
 
