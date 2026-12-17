@@ -4,8 +4,8 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-17 23:57 · commit `a4990bc` (master)
-> **ไฟล์ค้างแก้:** 29 · **commit ล่าสุด:** docs: session summary 2026-12-17
+> **อัปเดตล่าสุด:** 2026-12-18 01:39 · commit `e0579df` (master)
+> **ไฟล์ค้างแก้:** 19 · **commit ล่าสุด:** feat(ui): Phase 1 multi-tab workspace bar and multi-level file tree
 > **tests:** 318 passed
 <!-- HANDOFF:FACTS:END -->
 
