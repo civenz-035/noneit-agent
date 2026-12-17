@@ -25,6 +25,7 @@
     proxied: false,
     inspect: false,
     loading: false,
+    observer: null,
   };
 
   function api(path, options = {}) {
@@ -404,10 +405,31 @@
       if (target) window.open(target, "_blank", "noopener");
     });
     $("#browser-iframe")?.addEventListener("load", onIframeLoad);
+    const viewport = $("#browser-viewport");
+    if (viewport && typeof ResizeObserver === "function") {
+      if (state.observer) state.observer.disconnect();
+      state.observer = new ResizeObserver(() => fitDevice());
+      state.observer.observe(viewport);
+    }
     window.addEventListener("resize", fitDevice);
     ensureProvider();
     syncBar();
     syncInspectButton();
+  }
+
+  function destroy() {
+    if (state.observer) {
+      state.observer.disconnect();
+      state.observer = null;
+    }
+    window.removeEventListener("resize", fitDevice);
+    state.bound = false;
+    state.wiredDoc = null;
+    if (window.PARInspector && window.PARInspector.isActive() && window.PARInspector.activeId() === "browser") {
+      window.PARInspector.stop();
+    }
+    const iframe = $("#browser-iframe");
+    if (iframe) iframe.src = "about:blank";
   }
 
   window.PARBrowser = {
@@ -423,11 +445,7 @@
             requestAnimationFrame(fitDevice);
           },
           onActivate: () => requestAnimationFrame(fitDevice),
-          onDestroy: () => {
-            if (window.PARInspector && window.PARInspector.isActive() && window.PARInspector.activeId() === "browser") {
-              window.PARInspector.stop();
-            }
-          },
+          onDestroy: () => destroy(),
         });
       }
     },

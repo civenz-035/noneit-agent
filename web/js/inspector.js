@@ -574,6 +574,7 @@
     add(doc, "keydown", (event) => {
       if (event.key === "Escape") {
         event.preventDefault();
+        event.stopPropagation();
         handleEscape();
       }
     }, true);
@@ -772,6 +773,8 @@
     if (!state.active) return;
     if (event.key === "Escape") {
       event.preventDefault();
+      event.stopPropagation();
+      if (typeof event.stopImmediatePropagation === "function") event.stopImmediatePropagation();
       handleEscape();
     }
   }
