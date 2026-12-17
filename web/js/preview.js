@@ -278,12 +278,15 @@ ${sanitizeCode(codeContent)}
     if (isNew || !variants.some((v) => v.id === preview.selectedVariantId)) {
       preview.selectedVariantId = variants[0].id;
     }
-    renderState();
 
     if (isNew && preview.lastAutoOpenedId !== data.proposal_id) {
       preview.lastAutoOpenedId = data.proposal_id;
+      // Open first and render once: rendering twice in the same tick reassigns
+      // iframe.srcdoc mid-navigation and can leave the sandboxed preview blank.
       openPanel();
+      return;
     }
+    renderState();
   }
 
   // ------------------------------------------------------------ feedback
