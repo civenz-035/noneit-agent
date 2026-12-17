@@ -4,9 +4,9 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-17 04:32 · commit `6b96feb` (master)
-> **ไฟล์ค้างแก้:** 8 · **commit ล่าสุด:** test: isolate auth env in conftest and remove unused mcp-ui-proposals
-> **tests:** 313 passed
+> **อัปเดตล่าสุด:** 2026-12-17 18:45 · commit `7bb4ae1` (master)
+> **ไฟล์ค้างแก้:** 8 · **commit ล่าสุด:** feat(ui): add Review tab to inspect elements and send comments to agent
+> **tests:** 315 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## เปิด session ใหม่ ทำ 4 อย่างนี้ (60 วินาที)
@@ -52,7 +52,9 @@ python -m pytest -q                    # baseline ต้องเขียว
 - **Shared runtime + CLI `par` + Web UI multi-client sync:** `/api/shared/*` (`app/api/routes/shared_sessions.py`), in-memory event broker (`app/core/event_broker.py`, replay 500 events), session coordinator 1 turn/session → `409 session_busy` (`app/core/session_coordinator.py`), shared turn runner incl. approval resume (`app/core/shared_turn.py`), channel turns ผ่าน coordinator (`app/channels/base.py`), CLI `python -m par` (`par/`, shim `scripts/par.py`) — REPL/send/sessions/status, `--resume`, `/approve` `/cancel`, SSE reconnect; Web UI ใช้ `web/js/sync.js` + `web/js/stream.js` (per-tab `client_id`, idempotent `message_id`, approval ผ่าน shared API); docs `docs/_docs/SHARED_API.md`; tests `tests/test_shared_sessions.py`, `tests/test_par_cli.py` — full suite 303 passed (Windows); QA Chrome จริงผ่าน (2 แท็บ sync user/assistant ข้ามแท็บ, approval ทำในแท็บ B รันต่อทั้งสองแท็บ, console 0, network fail 0), live smoke + `par status/send` ผ่าน
 - **CLI `par` layout A+B (deploy แล้ว):** `par/renderer.py` — gutter `you`/`agent` ห้อย indent, tool row วาด in place `│ ✓ calculator … 0.1s`, approval card, footer `✓ done · id · steps · tok · time`; status bar บน TTY (`◌ working 0:04 · step 2/8 · model · tok/s`, `● web is streaming`, `⚠ approval needed`, `● ready`) และหายไปเมื่อ pipe/`CI`/`NO_COLOR` (เหลือ ASCII inline); `par/repl.py` — prompt รอ turn จบ, Ctrl+C cancel+รอ, `/approve` รอ resumed turn; `par/cli.py` — `--style auto|inline|status` (env `PAR_STYLE`), default auto = status บน TTY; แพ็กเกจติดตั้งหลายเครื่อง (`926b2a2`); tests `tests/test_par_cli.py` — 307 passed
 - **UI Proposals เฟส 1–3 (deploy แล้ว `6b96feb`):** tool `propose_ui_variants` (`app/tools/builtin/ui_proposals.py`, `risk=READ_ONLY`) เก็บ 2–3 variant (`id`/`title`/`description`/`code_content`) ใน `UIProposalStore` แบบ in-memory (`app/memory/ui_proposals.py`); API `app/api/routes/ui_proposals.py` — `POST /api/agent/ui/propose` (201), `GET /api/agent/ui/propose` (คืน proposal หรือ `null`), `DELETE /api/agent/ui/propose`, `POST /api/agent/ui/confirm` (ADMIN, เขียนไฟล์ atomic + backup `.backups/ui-proposals/<name>.<ts>.bak` ก่อน overwrite, guard path traversal 400 / `data/prompts` 403 / ไม่มี proposal หรือ variant 404); UI drawer `#preview-drawer` (`web/js/preview.js`, poll ทุก 2 วิ, auto-open เมื่อมี proposal ใหม่, การ์ดเลือก variant, iframe `srcdoc` + `sandbox="allow-scripts"`, feedback ส่งเข้า chat, ปุ่ม "ยืนยัน & ใช้งาน" + toast); ตรวจใน Chrome จริงผ่านทั้ง 1280/390 และ live proposal flow (`console 0`, `network fail 0`); tests `tests/test_ui_proposals.py`
-- **Deploy:** `dice-lab` (LightSail) รันด้วย systemd — deploy ล่าสุด `6b96feb` (`313 passed` บน Linux, `personal-agent.service` `active (running)`, `/api/health` 200 ok)
+- **แผงทำงานด้านขวาแบบ OpenCode (commit `82c1285`):** split pane desktop ≥900px — ลากขอบปรับความกว้าง + ดับเบิลคลิก/Range keys, แท็บ Preview/Files/Approvals + ปุ่ม `+` (มี Browser/Terminal เป็น placeholder), จำค่าใน `par_workspace_v1` (`web/js/workspace.js`, `web/css/workspace.css`, `web/index.html`); drawer เดิมถูก dock เข้าแท็บบน desktop, มือถือ <900px ยังเป็น drawer เต็มจอเหมือนเดิม; ผูกกับ body classes ผ่าน `MutationObserver` โดยไม่แก้ `core.js`
+- **แท็บรีวิว UI (commit `7bb4ae1`):** `web/js/review.js` + `web/css/review.css` — ชี้เมาส์เห็น highlight + ชื่อ element, คลิกเปิด popover เขียนคอมเมนต์แล้วส่งเข้าแชทผ่าน `PARApp.submitPrompt` อัตโนมัติ, เก็บรายการคอมเมนต์ในแท็บ, โหมดตรวจสอบเปิดอัตโนมัติเมื่อเข้าแท็บ (ข้าม `.view-tabs` และแผงขวา)
+- **Deploy:** `dice-lab` (LightSail) รันด้วย systemd — deploy ล่าสุด `7bb4ae1` (`315 passed` ทั้ง Windows และ Linux, `personal-agent.service` `active`, `/api/health` 200 ok); browser QA 1440×900 + 478px console 0, network 200 ครบ
 
 ## บริการที่รันอยู่
 
@@ -63,14 +65,17 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 ## ต้องทำด่วน (ทำก่อนฟีเจอร์ใหม่)
 
-1. **จัดการไฟล์ค้างแก้ฝั่ง UI (`web/css/app.css`, `web/css/chat.css`, `web/js/core.js`)** — ตรวจ diff แล้วตัดสินใจ commit หรือ discard รวมถึงเก็บกวาดไฟล์ชั่วคราว (`qa_json_tmp.txt`, `server9001.log`)
+1. **จัดการไฟล์ค้างแก้ฝั่ง UI (`web/css/app.css`, `web/css/chat.css`, `web/js/core.js`)** — ตรวจ diff แล้วตัดสินใจ commit หรือ discard รวมถึงเก็บกวาดไฟล์ชั่วคราว (`qa_json_tmp.txt`, `server9001.log`, `personal-agent/`, `skills/session-summary/`, `skills/verify-and-deploy/`)
 2. **ตรวจสถานะ Auth บน `dice-lab` (`app/api/routes/auth.py`)** — เช็ก `/api/auth/status` ว่า `PAR_API_TOKEN` ทำงานตามต้องการหลัง deploy
+3. **เพิ่มทางเข้าแท็บรีวิวบนมือถือ (`web/js/workspace.js`, `web/js/review.js`)** — ตอนนี้รีวิวใช้ได้เฉพาะ desktop (แท็บอยู่ในแผงขวา); มือถือมี CSS fixed panel แล้วแต่ยังไม่มีปุ่มเปิด
 
 ## ปัญหา / ข้อจำกัดที่รู้อยู่
 
-- **Baseline tests:** `313 passed` (ทั้ง Windows และ `dice-lab` Linux) — `tests/conftest.py` ล้าง `PAR_API_TOKEN`/`PAR_READONLY_TOKEN` อัตโนมัติระหว่างเทสต์
+- **Baseline tests:** `315 passed` (ทั้ง Windows และ `dice-lab` Linux) — `tests/conftest.py` ล้าง `PAR_API_TOKEN`/`PAR_READONLY_TOKEN` อัตโนมัติระหว่างเทสต์
+- **Workspace pane / Review:** split pane ทำงานเฉพาะ desktop ≥900px (มือถือใช้ drawer เดิม); Browser/Terminal ยังเป็น placeholder; โหมดตรวจสอบของรีวิวจะ intercept คลิกใน `.main`/`.sidebar` (ยกเว้น `.view-tabs` กับแผงขวา) จนกว่าจะกดหยุดตรวจสอบ — ค่า layout เก็บใน `localStorage` key `par_workspace_v1` (version 2)
+- **i18n:** เพิ่มคีย์ใหม่ต้องลง `web/js/locales/en.js` ทุกครั้ง ไม่งั้น `tests/test_i18n_ui.py` fail
 - **UI Proposals:** built-in `UIProposalStore` อยู่ใน memory ของ process เดียว (หายเมื่อ restart, multi-worker ไม่ได้); preview iframe ใช้ `srcdoc` + `sandbox="allow-scripts"` (ไม่มี `allow-same-origin` — รัน JS ของ variant ได้แต่แยก origin); ปุ่มยืนยันเขียนไฟล์จริงและ backup ลง `.backups/ui-proposals/` (runtime data — อย่า commit)
-- **Untracked ที่ห้าม commit:** `server9001.log`, `web/test/` — เป็นไฟล์ของ process/งานอื่น ไม่ใช่ของ session นี้
+- **Untracked ที่ห้าม commit:** `server9001.log`, `personal-agent/`, `qa_json_tmp.txt`, `skills/session-summary/`, `skills/verify-and-deploy/` — เป็นไฟล์ของ process/งานอื่น ไม่ใช่ของ session นี้
 - **Shared runtime:** event buffer + active-turn state อยู่ใน memory ของ process เดียว — ต้องรัน uvicorn worker เดียว (multi-worker ต้องใช้ bus ภายนอก); deploy ขึ้น dice-lab แล้ว (`abb2e43`, unit รัน worker เดียว) — CLI เรียกได้ด้วย `.venv/bin/python -m par --url http://100.119.5.0:8000`; Web UI sync ตรวจใน Chrome จริงผ่าน (2 แท็บ + approval ข้ามแท็บ)
 - **Files viewer:** อ่านได้สูงสุด 64KB, ยังแก้ไข/ดาวน์โหลดไม่ได้; search ยังไม่ recursive
 - **i18n:** Thai = source keys, บาง string dynamic (Voice state labels) อาจยังไม่มี mapping ครบ — ตรวจดูเบราว์เซอร์จริงแล้ว fix
@@ -89,14 +94,13 @@ python -m pytest -q                    # baseline ต้องเขียว
 ## ไอเดียต่อยอด (session ถัดไป — ต่อจาก UI สไตล์ ML AI Code)
 
 1. **Files viewer: Download / PDF / Edit** — ปุ่ม Download (บันทึกไฟล์จาก `/api/agent/workspace/file`), Export/Print PDF (`@media print`), โหมด Edit + `PUT /api/agent/workspace/file` (จำกัดขนาด, ห้ามเขียน `data/prompts/`, ต้องมี approval หรือ ADMIN) — `web/js/files.js`, `web/index.html`, `web/css/app.css`, `app/api/routes/workspace.py`
-2. **ลากขอบแผงไฟล์ปรับความกว้าง + จำค่า** — แทน/เสริมปุ่ม `⤢` เดิม, เก็บความกว้างใน `localStorage` — `web/css/app.css`, `web/js/files.js`
-3. **แท็บ `Changes` / `Terminal` ในแผงขวา** — `Changes` = `git diff --stat` / `git diff` ของ workspace แบบอ่านอย่างเดียว; `Terminal` = view log/คำสั่งล่าสุดหรือเรียก shell ผ่าน approval (ถ้าโค้ดโตให้แยกโมดูลใหม่ ไม่ยัดใน `files.js`) — `web/index.html`, `web/css/app.css`, `web/js/files.js`, `app/api/routes/workspace.py`
-4. **Search ทั้ง workspace แบบ recursive + auto-refresh** — endpoint `/api/agent/workspace/search?q=` (ข้าม `.git`, `node_modules`, จำกัดจำนวนผล) และแจ้งเตือน/รีเฟรชเมื่อไฟล์ในโฟลเดอร์เปลี่ยน — `app/api/routes/workspace.py`, `web/js/files.js`
-5. **Draft persistence + rename session + export แชท (JSON/MD)**
-6. **Composer: drag & drop ไฟล์เข้ากล่องพิมพ์** (เลือกไฟล์จาก workspace เสร็จแล้วผ่านแผงไฟล์ / ปุ่ม +)
-7. **หน้า Settings: จัดการ token, ดู path/DB, health ของ proxy**
-8. **Auth แบบจริงจัง (ถ้าจะเปิดนอก tailnet)** — cookie login มีแล้ว แต่ต้องตั้ง `PAR_API_TOKEN` บน dice-lab
-9. **เพิ่ม Discord / Telegram adapter ใน `app/channels/`** (โครงสร้าง `ChannelRegistry` + `ChannelPolicyStore` พร้อมแล้ว)
+2. **ต่อ Browser / Terminal ในแผงขวา** — เปลี่ยน placeholder ใน `#workspace-panel-browser` / `#workspace-panel-terminal` (`web/index.html`, `web/js/workspace.js`) ให้ทำงานจริงผ่าน approval
+3. **Search ทั้ง workspace แบบ recursive + auto-refresh** — endpoint `/api/agent/workspace/search?q=` (ข้าม `.git`, `node_modules`, จำกัดจำนวนผล) และแจ้งเตือน/รีเฟรชเมื่อไฟล์ในโฟลเดอร์เปลี่ยน — `app/api/routes/workspace.py`, `web/js/files.js`
+4. **Draft persistence + rename session + export แชท (JSON/MD)**
+5. **Composer: drag & drop ไฟล์เข้ากล่องพิมพ์** (เลือกไฟล์จาก workspace เสร็จแล้วผ่านแผงไฟล์ / ปุ่ม +)
+6. **หน้า Settings: จัดการ token, ดู path/DB, health ของ proxy**
+7. **Auth แบบจริงจัง (ถ้าจะเปิดนอก tailnet)** — cookie login มีแล้ว แต่ต้องตั้ง `PAR_API_TOKEN` บน dice-lab
+8. **เพิ่ม Discord / Telegram adapter ใน `app/channels/`** (โครงสร้าง `ChannelRegistry` + `ChannelPolicyStore` พร้อมแล้ว)
 
 ## Backlog (เรียงตามลำดับที่ควรทำ)
 
@@ -119,6 +123,8 @@ python -m pytest -q                    # baseline ต้องเขียว
 | `app/tools/builtin/` | file / shell / calculator / time / memory / skill tools |
 | `app/security/` | auth (RBAC), policy (risk), approvals (SQLite) |
 | `web/index.html`, `web/css/app.css`, `web/js/app.js`, `web/js/composer.js` | UI static (ไม่มี build/CDN) · composer.js = model picker + แนบไฟล์ |
+| `web/js/workspace.js`, `web/css/workspace.css` | แผงทำงานด้านขวา desktop — แท็บ, resizer, เมนู `+` |
+| `web/js/review.js`, `web/css/review.css` | แท็บรีวิว UI — inspect element + ส่งคอมเมนต์เข้าแชท |
 | `deploy/` | `personal-agent.service` + `deploy_lightsail.sh` |
 | `scripts/handoff.py` | อัปเดต block สถานะในไฟล์นี้ |
 | `AGENTS.md` | กติกาการจัดโค้ด + invariants |
@@ -150,6 +156,12 @@ python -m pytest -q                    # baseline ต้องเขียว
 > เป้าหมาย: session ใหม่เปิดมาแล้วทำงานต่อได้ทันที โดยไม่ต้องถามพี่โจว่า "เมื่อวานทำถึงไหน"
 
 ## Changelog (ใหม่ → เก่า)
+
+- `7bb4ae1` feat(ui): แท็บ **รีวิว UI** — ชี้ดูชื่อ element, คลิกคอมเมนต์แล้วส่งเข้าแชทอัตโนมัติ (`web/js/review.js`, `web/css/review.css`, `web/js/workspace.js`, `web/index.html`, `web/js/locales/en.js`) — 315 passed, browser QA desktop/mobile console 0, deploy dice-lab
+- `82c1285` feat(ui): แผงทำงานด้านขวาแบบ OpenCode — split pane, resizer ลากปรับความกว้าง, แท็บ + เมนู `+` (Browser/Terminal placeholder) (`web/js/workspace.js`, `web/css/workspace.css`, `web/index.html`, `web/js/app.js`, `web/js/files.js`, `web/js/locales/en.js`) — 315 passed, deploy dice-lab
+- `45c3609` feat(ui): เปลี่ยน quick action หน้า welcome เป็น Preview / Voice settings (`web/index.html`, `web/js/app.js`, `web/js/locales/en.js`)
+- `ca55597` fix(preview): เรนเดอร์ iframe ครั้งเดียวตอน auto-open กันหน้าขาว (`web/js/preview.js`)
+- `bdb3e15` fix(ui-proposals): รับ variant เป็น dict จาก tool invoke + แนะนำโมเดลให้ใช้ Preview panel (`app/tools/builtin/ui_proposals.py`)
 
 - `0772bfa` feat(ui-proposals): MCP server แยก `mcp-ui-proposals/` — stdio JSON-RPC stdlib, store ไฟล์ JSON `.ui-proposals/active.json`, preview `127.0.0.1` + `webbrowser.open()`, backup/atomic/guards (`tests/test_ui_proposals_mcp.py`) — 317 passed, ruff clean; ของเดิม built-in ใน `app/` ไม่แตะ; ยังไม่ deploy dice-lab
 
