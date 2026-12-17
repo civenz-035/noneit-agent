@@ -13,6 +13,7 @@
     defaultModel: "",
     model: localStorage.getItem(MODEL_KEY) || "",
     attachments: [],
+    uiAttachments: [],
     fetchJson: null,
   };
 
@@ -125,7 +126,7 @@
     const box = $("#attachments");
     if (!box) return;
     box.replaceChildren();
-    box.hidden = state.attachments.length === 0;
+    box.hidden = state.attachments.length === 0 && state.uiAttachments.length === 0;
 
     for (const file of state.attachments) {
       const chip = document.createElement("span");
@@ -148,6 +149,44 @@
       chip.appendChild(remove);
       box.appendChild(chip);
     }
+
+    for (const item of state.uiAttachments) {
+      const chip = document.createElement("span");
+      chip.className = "attach-chip attach-element-chip";
+      chip.dataset.selector = item.selector || "";
+      chip.title = item.comment || "";
+
+      const icon = document.createElement("span");
+      icon.className = "attach-element-icon";
+      icon.setAttribute("aria-hidden", "true");
+      icon.textContent = "◎";
+      chip.appendChild(icon);
+
+      const name = document.createElement("span");
+      name.className = "attach-element-selector";
+      name.textContent = item.selector || "element";
+      chip.appendChild(name);
+
+      if (item.device) {
+        const device = document.createElement("span");
+        device.className = "attach-element-device";
+        device.textContent = item.device;
+        chip.appendChild(device);
+      }
+
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "attach-remove";
+      remove.textContent = "×";
+      remove.title = t("เอาองค์ประกอบออก");
+      remove.setAttribute("aria-label", t("เอาองค์ประกอบออก"));
+      remove.addEventListener("click", () => {
+        state.uiAttachments = state.uiAttachments.filter((entry) => entry !== item);
+        renderAttachments();
+      });
+      chip.appendChild(remove);
+      box.appendChild(chip);
+    }
   }
 
   function fenceFor(text) {
@@ -155,16 +194,54 @@
   }
 
   function getWorkspaceContext() {
-    if (state.attachments.length === 0) return "";
-    const parts = [t("ไฟล์ที่แนบจาก workspace:")];
-    for (const file of state.attachments) {
-      const fence = fenceFor(file.content);
-      const note = file.truncated ? t(" (ตัดเนื้อหาที่เกิน 64KB)") : "";
-      parts.push(
-        "### " + file.path + note + "\n" + fence + "\n" + file.content + "\n" + fence
-      );
+    if (state.attachments.length === 0 && state.uiAttachments.length === 0) return "";
+    const parts = [];
+    if (state.attachments.length) {
+      parts.push(t("ไฟล์ที่แนบจาก workspace:"));
+      for (const file of state.attachments) {
+        const fence = fenceFor(file.content);
+        const note = file.truncated ? t(" (ตัดเนื้อหาที่เกิน 64KB)") : "";
+        parts.push(
+          "### " + file.path + note + "\n" + fence + "\n" + file.content + "\n" + fence
+        );
+      }
+    }
+    if (state.uiAttachments.length) {
+      parts.push(t("องค์ประกอบ UI ที่แนบจาก Inspector:"));
+      for (const item of state.uiAttachments) {
+        const heading = "### " + item.selector + (item.device ? " — " + item.device : "");
+        const json = JSON.stringify(item, null, 2);
+        const fence = fenceFor(json);
+        parts.push(
+          heading + "\n" + t("คอมเมนต์:") + " " + item.comment + "\n" + fence + "json\n" + json + "\n" + fence
+        );
+      }
     }
     return parts.join("\n\n");
+  }
+
+  function attachUiElement(context) {
+    if (!context || typeof context !== "object") return;
+    state.uiAttachments.push({
+      source: context.source || "ui-inspector",
+      tab: context.tab || "",
+      url: context.url || "",
+      device: context.device || "",
+      selector: context.selector || "",
+      path: context.path || "",
+      tag: context.tag || "",
+      id: context.id || "",
+      classes: Array.isArray(context.classes) ? context.classes : [],
+      text: context.text || "",
+      rect: context.rect || null,
+      styles: context.styles || null,
+      accessibility: context.accessibility || null,
+      comment: String(context.comment || "").trim(),
+      capturedAt: context.capturedAt || new Date().toISOString(),
+    });
+    renderAttachments();
+    const row = $("#attach-row");
+    if (row) row.hidden = true;
   }
 
   async function attachPath(rawPath) {
@@ -503,8 +580,10 @@
       return state.model;
     },
     getWorkspaceContext,
+    attachUiElement,
     clearAttachments() {
       state.attachments = [];
+      state.uiAttachments = [];
       renderAttachments();
     },
     syncPromptState,

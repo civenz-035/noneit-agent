@@ -435,6 +435,7 @@ async function init() {
   window.PARApp = { submitPrompt, openApprovals, closeApprovals };
   if (window.PARPreview) window.PARPreview.init();
   if (window.PARPreviewApp) window.PARPreviewApp.init();
+  if (window.PARBrowser) window.PARBrowser.init();
   if (window.PARTraces) window.PARTraces.init({ fetchJson: api });
   if (window.PARChannels) window.PARChannels.init({ fetchJson: api });
   if (window.PARScheduler) window.PARScheduler.init({ fetchJson: api });

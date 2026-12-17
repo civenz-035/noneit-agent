@@ -33,7 +33,7 @@
     files: { icon: "files", label: "Open file", kind: "drawer" },
     review: { icon: "review", label: "รีวิว UI", kind: "panel" },
     approvals: { icon: "approvals", label: "รออนุมัติ", kind: "drawer" },
-    browser: { icon: "browser", label: "เบราว์เซอร์", kind: "placeholder" },
+    browser: { icon: "browser", label: "เบราว์เซอร์", kind: "panel" },
     terminal: { icon: "terminal", label: "เทอร์มินัล", kind: "placeholder" },
   };
   const MENU_ITEMS = [

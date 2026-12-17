@@ -595,3 +595,30 @@
     min-height: 28px;
   }
 }
+
+.attach-element-chip {
+  gap: 5px;
+  padding-left: var(--space-2);
+}
+
+.attach-element-icon {
+  flex: none;
+  color: #93c5fd;
+  font-size: 11px;
+}
+
+.attach-element-selector {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+}
+
+.attach-element-device {
+  flex: none;
+  color: var(--muted);
+  font-size: 10px;
+  white-space: nowrap;
+}

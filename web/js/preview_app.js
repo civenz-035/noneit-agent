@@ -272,8 +272,37 @@
       state.observer = null;
     }
     window.removeEventListener("resize", fitDevice);
+    if (window.PARInspector && window.PARInspector.isActive() && window.PARInspector.activeId() === "preview") {
+      window.PARInspector.stop();
+    }
     const iframe = $("#preview-app-iframe");
     if (iframe) iframe.src = "about:blank";
+  }
+
+  function syncInspectButton() {
+    const btn = $("#preview-inspect");
+    if (btn) btn.setAttribute("aria-pressed", String(state.inspect));
+  }
+
+  function setInspect(enabled) {
+    if (!enabled) {
+      const wasActive =
+        window.PARInspector &&
+        window.PARInspector.isActive() &&
+        window.PARInspector.activeId() === "preview";
+      state.inspect = false;
+      syncInspectButton();
+      if (wasActive) window.PARInspector.stop();
+      return;
+    }
+    if (!window.PARInspector) return;
+    state.inspect = true;
+    syncInspectButton();
+    const ok = window.PARInspector.start("preview");
+    if (!ok) {
+      state.inspect = false;
+      syncInspectButton();
+    }
   }
 
   function bind() {
@@ -292,9 +321,7 @@
     $("#preview-reload")?.addEventListener("click", reload);
     $("#preview-fullscreen")?.addEventListener("click", () => toggleFullscreen());
     $("#preview-inspect")?.addEventListener("click", () => {
-      state.inspect = !state.inspect;
-      const btn = $("#preview-inspect");
-      if (btn) btn.setAttribute("aria-pressed", String(state.inspect));
+      setInspect(!state.inspect);
       document.dispatchEvent(
         new CustomEvent("par:preview-inspect", {
           detail: { enabled: state.inspect, viewport: getViewportTransformState() },
@@ -315,6 +342,17 @@
   window.PARPreviewApp = {
     init() {
       if (window.self !== window.top) return;
+      if (window.PARInspector && typeof window.PARInspector.register === "function") {
+        window.PARInspector.register("preview", {
+          getIframe: () => $("#preview-app-iframe"),
+          getState: getViewportTransformState,
+          getUrl: () => state.appUrl || "",
+          onStop: () => {
+            state.inspect = false;
+            syncInspectButton();
+          },
+        });
+      }
       bind();
       if (window.PARWorkspace && typeof window.PARWorkspace.registerLifecycle === "function") {
         window.PARWorkspace.registerLifecycle("preview", {

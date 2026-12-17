@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="/ui/css/composer.css" />
     <link rel="stylesheet" href="/ui/css/sidebar.css" />
     <link rel="stylesheet" href="/ui/css/workspace.css" />
+    <link rel="stylesheet" href="/ui/css/inspector.css" />
     <link rel="stylesheet" href="/ui/css/review.css" />
     <script src="/ui/js/locales/en.js"></script>
     <script src="/ui/js/i18n.js"></script>
@@ -532,6 +533,7 @@
     <script src="/ui/js/composer.js"></script>
     <script src="/ui/js/files.js"></script>
     <script src="/ui/js/preview.js"></script>
+    <script src="/ui/js/inspector.js"></script>
     <script src="/ui/js/preview_app.js"></script>
     <script src="/ui/js/channels.js"></script>
     <script src="/ui/js/scheduler.js"></script>
@@ -718,10 +720,28 @@
         </div>
 
         <div class="workspace-tab-panel" id="workspace-panel-browser" data-tab-panel="browser" role="tabpanel" hidden>
-          <div class="workspace-placeholder">
-            <span class="workspace-placeholder-icon">🌐</span>
-            <h3 data-i18n="เบราว์เซอร์">เบราว์เซอร์</h3>
-            <p class="muted" data-i18n="แท็บนี้พร้อมสำหรับเพิ่มเบราว์เซอร์ในขั้นถัดไป">แท็บนี้พร้อมสำหรับเพิ่มเบราว์เซอร์ในขั้นถัดไป</p>
+          <div id="browser-app" class="browser-app">
+            <div class="browser-bar preview-app-bar">
+              <button id="browser-back" class="icon-btn ghost" type="button" data-i18n-title="ย้อนกลับ" title="ย้อนกลับ" data-i18n-aria-label="ย้อนกลับ" aria-label="ย้อนกลับ" disabled>‹</button>
+              <button id="browser-forward" class="icon-btn ghost" type="button" data-i18n-title="ไปข้างหน้า" title="ไปข้างหน้า" data-i18n-aria-label="ไปข้างหน้า" aria-label="ไปข้างหน้า" disabled>›</button>
+              <button id="browser-reload" class="icon-btn ghost" type="button" data-i18n-title="โหลดใหม่" title="โหลดใหม่" data-i18n-aria-label="โหลดใหม่" aria-label="โหลดใหม่">↻</button>
+              <form id="browser-url-form" class="browser-url-form">
+                <input id="browser-url" class="browser-url" type="text" inputmode="url" spellcheck="false" autocomplete="off" placeholder="http://localhost:3000" data-i18n-placeholder="http://localhost:3000" data-i18n-aria-label="URL ของหน้าเว็บ" aria-label="URL ของหน้าเว็บ" />
+              </form>
+              <div class="preview-app-devices" role="group" data-i18n-aria-label="ขนาดหน้าจอ" aria-label="ขนาดหน้าจอ">
+                <button id="browser-device-mobile" class="icon-btn ghost" type="button" data-i18n-title="มือถือ 390×844" title="มือถือ 390×844" data-i18n-aria-label="มือถือ 390×844" aria-label="มือถือ 390×844" aria-pressed="false">📱</button>
+                <button id="browser-device-tablet" class="icon-btn ghost" type="button" data-i18n-title="แท็บเล็ต 820×1180" title="แท็บเล็ต 820×1180" data-i18n-aria-label="แท็บเล็ต 820×1180" aria-label="แท็บเล็ต 820×1180" aria-pressed="false">▭</button>
+                <button id="browser-device-desktop" class="icon-btn ghost" type="button" data-i18n-title="เดสก์ท็อป" title="เดสก์ท็อป" data-i18n-aria-label="เดสก์ท็อป" aria-label="เดสก์ท็อป" aria-pressed="true">🖥</button>
+              </div>
+              <button id="browser-inspect" class="icon-btn ghost" type="button" data-i18n-title="ตรวจสอบ element (Phase 3)" title="ตรวจสอบ element (Phase 3)" data-i18n-aria-label="ตรวจสอบ element (Phase 3)" aria-label="ตรวจสอบ element (Phase 3)" aria-pressed="false">◎</button>
+              <button id="browser-open-external" class="icon-btn ghost" type="button" data-i18n-title="เปิดในแท็บใหม่" title="เปิดในแท็บใหม่" data-i18n-aria-label="เปิดในแท็บใหม่" aria-label="เปิดในแท็บใหม่">↗</button>
+            </div>
+            <div id="browser-viewport" class="browser-viewport preview-app-viewport">
+              <div id="browser-frame" class="browser-frame preview-app-frame">
+                <iframe id="browser-iframe" class="preview-app-iframe" title="Browser" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"></iframe>
+              </div>
+              <div id="browser-empty" class="browser-empty muted" data-i18n="พิมพ์ URL ของหน้าเว็บที่ต้องการดู">พิมพ์ URL ของหน้าเว็บที่ต้องการดู</div>
+            </div>
           </div>
         </div>
 
@@ -778,6 +798,7 @@
 
     <script src="/ui/js/traces.js"></script>
     <script src="/ui/js/workspace.js"></script>
+    <script src="/ui/js/browser.js"></script>
     <script src="/ui/js/review.js"></script>
     <script type="module" src="/ui/js/voice.js"></script>
     <script type="module" src="/ui/js/app.js"></script>

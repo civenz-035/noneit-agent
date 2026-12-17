@@ -18,6 +18,7 @@ from app.api.routes import (
     ui_proposals,
     voice,
     workspace,
+    workspace_browser,
     workspace_preview,
     workspace_search,
     whatsapp,
@@ -65,6 +66,7 @@ app.include_router(agent.router, prefix="/api")
 app.include_router(shared_sessions.router, prefix="/api")
 app.include_router(workspace.router, prefix="/api")
 app.include_router(workspace_preview.router, prefix="/api")
+app.include_router(workspace_browser.router, prefix="/api")
 app.include_router(workspace_search.router, prefix="/api")
 app.include_router(channels.router, prefix="/api")
 app.include_router(commands.router, prefix="/api")
