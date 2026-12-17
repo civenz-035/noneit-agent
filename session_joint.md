@@ -4,9 +4,9 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-18 04:28 · commit `78baa1d` (master)
-> **ไฟล์ค้างแก้:** 24 · **commit ล่าสุด:** docs: update handoff facts for Phase 2
-> **tests:** 323 passed
+> **อัปเดตล่าสุด:** 2026-12-18 06:18 · commit `da90c26` (master)
+> **ไฟล์ค้างแก้:** 11 · **commit ล่าสุด:** fix(ui): Phase 4 QA fixes (Browser ResizeObserver/cleanup, Escape isolation, proxy SSRF tests)
+> **tests:** 332 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## เปิด session ใหม่ ทำ 4 อย่างนี้ (60 วินาที)
