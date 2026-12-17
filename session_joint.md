@@ -4,8 +4,8 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-18 06:18 · commit `da90c26` (master)
-> **ไฟล์ค้างแก้:** 11 · **commit ล่าสุด:** fix(ui): Phase 4 QA fixes (Browser ResizeObserver/cleanup, Escape isolation, proxy SSRF tests)
+> **อัปเดตล่าสุด:** 2026-12-18 06:23 · commit `00efc59` (master)
+> **ไฟล์ค้างแก้:** 11 · **commit ล่าสุด:** docs: update handoff facts for Phase 3/4 QA
 > **tests:** 332 passed
 <!-- HANDOFF:FACTS:END -->
 
@@ -90,7 +90,7 @@ python -m pytest -q                    # baseline ต้องเขียว
 - iframe จริงปรับขนาดตามอุปกรณ์ + `ResizeObserver` ย่อด้วย `transform: scale()` ให้พอดี; เรียก discover ตอน init และเมื่อ `par:workspaceroot` (ยิงจาก `files.js` เมื่อเปลี่ยน workspace)
 - เทสต์: `tests/test_workspace_preview.py` + `tests/test_workspace_tree.py` → 14 passed; `node --check` ผ่านทุกไฟล์ JS ที่แก้; ยังไม่มี browser QA (ดู **ต้องทำด่วน** ข้อ 1)
 
-## Workspace UI Upgrade — Phase 3 (โค้ดเสร็จ ยังไม่ browser QA/commit)
+## Workspace UI Upgrade — Phase 3 & Phase 4 QA (เสร็จแล้ว + deploy dice-lab)
 
 **Backend (`app/api/routes/workspace_browser.py`, ลงทะเบียนใน `app/main.py`)**
 - `GET /api/agent/workspace/browser/proxy?url=` (READER) — proxy localhost เท่านั้น (`127.0.0.1`/`localhost`/`::1`), ห้าม credentials, เฉพาะพอร์ต workspace ที่รันอยู่/พอร์ตแอป, ตรวจ redirect ซ้ำ ≤3 hops, cap 8MB, ตัด CSP meta + `X-Frame-Options`, ฉีด `<base href>` ให้หน้า loopback เป็น same-origin กับ inspector
@@ -100,7 +100,7 @@ python -m pytest -q                    # baseline ต้องเขียว
 - Browser tab (`window.PARBrowser`): URL bar, back/forward/reload, device switcher, inspect toggle, open external, proxy routing, link/GET-form interception, default URL จาก preview discover (fallback `/ui/`)
 - Composer: `PARComposer.attachUiElement()` → chip แบบถอดได้ (selector + device) และ JSON context ใน `getWorkspaceContext()` ส่งไปกับ prompt
 - Preview inspect button ใช้ `PARInspector` ตัวเดียวกัน; `web/js/workspace.js` เปลี่ยนแท็บ `browser` เป็น `kind: "panel"`
-- ตรวจแล้ว: `node --check`, `ruff check`, manual proxy (403 external/unknown port/redirect, 200 + base + stripped headers), pytest 323 passed; ยังไม่มี browser QA (ดู **ต้องทำด่วน** ข้อ 1)
+- ตรวจแล้ว: `node --check`, `ruff check`, **Browser QA จริงผ่าน** (`0` console errors, `0` failed requests, scale-aware overlay บน Tablet `0.3178x`, click capture, comment-to-chat chip, `Escape` isolation), `tests/test_workspace_browser.py` (9 SSRF/proxy tests) + `pytest` **332 passed** (Windows & `dice-lab`), deploy `dice-lab` (`/api/health` 200 ok)
 
 ## บริการที่รันอยู่
 
@@ -111,18 +111,17 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 ## ต้องทำด่วน (ทำก่อนฟีเจอร์ใหม่)
 
-1. **Phase 3 ยังไม่ได้ browser QA (`web/js/browser.js`, `web/js/inspector.js`, `web/js/composer.js`)** — เปิด `/ui/` เช็กแท็บ Browser (URL bar, device switcher, proxy, inspect), inspector hover card + popover + chip ใน composer ที่ 1280/390 (console ต้อง 0) แล้ว commit/deploy ขึ้น `dice-lab`
-2. **ตรวจสถานะ Auth บน `dice-lab` (`app/api/routes/auth.py`)** — เช็ก `/api/auth/status` ว่า `PAR_API_TOKEN` ทำงานตามต้องการหลัง deploy
-3. **เพิ่มทางเข้าแท็บรีวิวบนมือถือ (`web/js/workspace.js`, `web/js/review.js`)** — ตอนนี้รีวิวใช้ได้เฉพาะ desktop (แท็บอยู่ในแผงขวา); มือถือมี CSS fixed panel แล้วแต่ยังไม่มีปุ่มเปิด
+1. **ตรวจสถานะ Auth บน `dice-lab` (`app/api/routes/auth.py`)** — เช็ก `/api/auth/status` ว่า `PAR_API_TOKEN` ทำงานตามต้องการหลัง deploy
+2. **เพิ่มทางเข้าแท็บรีวิวบนมือถือ (`web/js/workspace.js`, `web/js/review.js`)** — ตอนนี้รีวิวใช้ได้เฉพาะ desktop (แท็บอยู่ในแผงขวา); มือถือมี CSS fixed panel แล้วแต่ยังไม่มีปุ่มเปิด
 
 ## ปัญหา / ข้อจำกัดที่รู้อยู่
 
-- **Baseline tests:** `323 passed` (Windows; `dice-lab` ยังไม่ได้รันหลัง Phase 2) — `tests/conftest.py` ล้าง `PAR_API_TOKEN`/`PAR_READONLY_TOKEN` อัตโนมัติระหว่างเทสต์
+- **Baseline tests:** `332 passed` (ทั้ง Windows และ `dice-lab` Linux) — `tests/conftest.py` ล้าง `PAR_API_TOKEN`/`PAR_READONLY_TOKEN` อัตโนมัติระหว่างเทสต์
 - **Phase 2 Preview (`app/api/routes/workspace_preview.py`, `web/js/preview_app.js`):** discover tier 1 (server รันอยู่) บน Windows ใช้ registry `data/preview_registry.json` เท่านั้น (สแกน `/proc` มีเฉพาะ Linux); `getViewportTransformState()` คืน `{ device, deviceWidth, deviceHeight, scale, inspect, fullscreen, viewportRect, frameRect }` (ไม่มี `tabId` และชื่อต่างจากสเปก `deviceMode/scaleFactor/iframeRect` — Phase 3 ต้องอ่านชื่อนี้หรือเพิ่ม alias)
 - **Workspace pane / Review:** split pane ทำงานเฉพาะ desktop ≥900px (มือถือใช้ drawer เดิม); Browser ทำงานจริงแล้ว (Terminal ยังเป็น placeholder); inspector ตรวจได้เฉพาะหน้า same-origin หรือ localhost ที่ผ่าน proxy (หน้าภายนอก cross-origin จะขึ้น toast ว่าใช้ไม่ได้); proxy ใช้ได้เฉพาะพอร์ตที่ workspace รันอยู่ ไม่ใช่ทุกพอร์ต loopback; โหมดตรวจสอบของรีวิวจะ intercept คลิกใน `.main`/`.sidebar` (ยกเว้น `.view-tabs` กับแผงขวา) จนกว่าจะกดหยุดตรวจสอบ — ค่า layout เก็บใน `localStorage` key `par_workspace_v1` (version 2)
 - **i18n:** เพิ่มคีย์ใหม่ต้องลง `web/js/locales/en.js` ทุกครั้ง ไม่งั้น `tests/test_i18n_ui.py` fail
 - **UI Proposals:** built-in `UIProposalStore` อยู่ใน memory ของ process เดียว (หายเมื่อ restart, multi-worker ไม่ได้); preview iframe ใช้ `srcdoc` + `sandbox="allow-scripts"` (ไม่มี `allow-same-origin` — รัน JS ของ variant ได้แต่แยก origin); ปุ่มยืนยันเขียนไฟล์จริงและ backup ลง `.backups/ui-proposals/` (runtime data — อย่า commit)
-- **Untracked ที่ห้าม commit:** `.tmp/pa_smoke.log`, `docs/prompts/*.png`, `docs/ui-design-tool/`, `skills/session-summary/`, `skills/verify-and-deploy/`, `qa_cli_tmp2.txt`, `server9001.log` (ไฟล์ log/ภาพ/ของ process อื่น) — ไม่ใช่ source ของ session นี้; source ใหม่ Phase 3 ที่ต้อง commit: `app/api/routes/workspace_browser.py`, `web/js/inspector.js`, `web/js/browser.js`, `web/css/inspector.css`
+- **Untracked ที่ห้าม commit:** `docs/prompts/*.png`, `docs/ui-design-tool/`, `skills/session-summary/`, `skills/verify-and-deploy/`, `qa_cli_tmp2.txt`, `server9001.log` (ไฟล์ log/ภาพ/ของ process อื่น) — ไม่ใช่ source ของ session นี้
 - **Shared runtime:** event buffer + active-turn state อยู่ใน memory ของ process เดียว — ต้องรัน uvicorn worker เดียว (multi-worker ต้องใช้ bus ภายนอก); deploy ขึ้น dice-lab แล้ว (`abb2e43`, unit รัน worker เดียว) — CLI เรียกได้ด้วย `.venv/bin/python -m par --url http://100.119.5.0:8000`; Web UI sync ตรวจใน Chrome จริงผ่าน (2 แท็บ + approval ข้ามแท็บ)
 - **Files viewer:** อ่านได้สูงสุด 64KB, ยังแก้ไข/ดาวน์โหลดไม่ได้; `Filter files` เรียก `/api/agent/workspace/search` แบบ recursive (ข้าม `.git/.venv/node_modules/...`, depth 10 / 5,000 entries / 200 results)
 - **i18n:** Thai = source keys, บาง string dynamic (Voice state labels) อาจยังไม่มี mapping ครบ — ตรวจดูเบราว์เซอร์จริงแล้ว fix
@@ -151,12 +150,11 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 ## Backlog (เรียงตามลำดับที่ควรทำ)
 
-1. **Workspace UI Upgrade Phase 4** — ตาม `docs/prompts/workspace-ui-upgrade.md` (ดูหัวข้อ Phase 4 ในสเปก)
-2. Draft persistence + rename session + export แชท (JSON/MD)
-3. Composer: drag & drop ไฟล์เข้ากล่องพิมพ์ (เลือกไฟล์จาก workspace เสร็จแล้วผ่านแผงไฟล์ / ปุ่ม +)
-4. หน้า Settings: จัดการ token, ดู path/DB, health ของ proxy
-5. Auth แบบจริงจัง (ถ้าจะเปิดนอก tailnet)
-6. เพิ่ม Discord / Telegram adapter ใน `app/channels/` (โครงสร้าง `ChannelRegistry` + `ChannelPolicyStore` พร้อมแล้ว)
+1. Draft persistence + rename session + export แชท (JSON/MD)
+2. Composer: drag & drop ไฟล์เข้ากล่องพิมพ์ (เลือกไฟล์จาก workspace เสร็จแล้วผ่านแผงไฟล์ / ปุ่ม +)
+3. หน้า Settings: จัดการ token, ดู path/DB, health ของ proxy
+4. Auth แบบจริงจัง (ถ้าจะเปิดนอก tailnet)
+5. เพิ่ม Discord / Telegram adapter ใน `app/channels/` (โครงสร้าง `ChannelRegistry` + `ChannelPolicyStore` พร้อมแล้ว)
 
 ## แผนที่ไฟล์สำคัญ
 
@@ -205,10 +203,10 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 ## Changelog (ใหม่ → เก่า)
 
-- `docs: session summary 2026-12-18` — Workspace UI Phase 3: built-in Browser + local loopback proxy (`app/api/routes/workspace_browser.py`), shared element inspector + comment-to-chat (`web/js/inspector.js`, `web/js/browser.js`, `web/js/preview_app.js`, `web/js/composer.js`, `web/css/inspector.css`) — 323 passed, ยังไม่ browser QA/deploy
-- `0798c99` docs: update handoff facts for Phase 1
-- `e0579df` feat(ui): Phase 1 — แถบแท็บ workspace หลายแท็บ + file tree หลายระดับ (`web/js/files.js`, `web/js/workspace.js`, `web/css/workspace.css`, `app/api/routes/workspace.py`, `tests/test_workspace_tree.py`)
-- `docs: session summary 2026-12-18` — Phase 1 ยังไม่ commit (ไฟล์ค้างแก้): `is_binary` ใน `GET /api/agent/workspace/file` (`app/api/routes/workspace.py`) + `GET /api/agent/workspace/search` (`app/api/routes/workspace_search.py`, ลงทะเบียนใน `app/main.py`) + `tests/test_workspace_tree.py` 3 เทสต์ใหม่ — `318 passed`
+- `18e80b4`, `00efc59` fix(ui): Phase 4 QA fixes (`web/js/browser.js` ResizeObserver/cleanup, `web/js/inspector.js` `Escape` isolation, `tests/test_workspace_browser.py` 9 SSRF/proxy tests) — `332 passed` (Windows & `dice-lab`), browser QA 0 errors, deploy `dice-lab` (`/api/health` ok)
+- `6d736e0` feat(ui): Phase 3 — built-in Browser + local loopback proxy (`app/api/routes/workspace_browser.py`), shared element inspector + comment-to-chat (`web/js/inspector.js`, `web/js/browser.js`, `web/js/preview_app.js`, `web/js/composer.js`, `web/css/inspector.css`)
+- `98d1338`, `78baa1d` feat(ui): Phase 2 — responsive Preview switcher (Mobile/Tablet/Desktop + `ResizeObserver`), 3-tier discovery (`app/api/routes/workspace_preview.py`), และ QA fixes (self-preview loop guard, solo viewport height, scaled top anchor, process timeout) — `323 passed`
+- `e0579df`, `0798c99` feat(ui): Phase 1 — แถบแท็บ workspace หลายแท็บ + file tree หลายระดับ (`web/js/files.js`, `web/js/workspace.js`, `web/css/workspace.css`, `app/api/routes/workspace.py`, `app/api/routes/workspace_search.py`, `tests/test_workspace_tree.py`) — `318 passed`
 - `a4990bc` docs: session summary 2026-12-17
 - `7bb4ae1` feat(ui): แท็บ **รีวิว UI** — ชี้ดูชื่อ element, คลิกคอมเมนต์แล้วส่งเข้าแชทอัตโนมัติ (`web/js/review.js`, `web/css/review.css`, `web/js/workspace.js`, `web/index.html`, `web/js/locales/en.js`) — 315 passed, browser QA desktop/mobile console 0, deploy dice-lab
 - `82c1285` feat(ui): แผงทำงานด้านขวาแบบ OpenCode — split pane, resizer ลากปรับความกว้าง, แท็บ + เมนู `+` (Browser/Terminal placeholder) (`web/js/workspace.js`, `web/css/workspace.css`, `web/index.html`, `web/js/app.js`, `web/js/files.js`, `web/js/locales/en.js`) — 315 passed, deploy dice-lab
