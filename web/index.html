@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="/ui/css/chat.css" />
     <link rel="stylesheet" href="/ui/css/composer.css" />
     <link rel="stylesheet" href="/ui/css/sidebar.css" />
+    <link rel="stylesheet" href="/ui/css/workspace.css" />
     <script src="/ui/js/locales/en.js"></script>
     <script src="/ui/js/i18n.js"></script>
     <script src="/ui/js/theme.js"></script>
@@ -291,19 +292,6 @@
       </div>
     </main>
 
-    <aside class="drawer" id="approvals-drawer" data-i18n-aria-label="รายการรออนุมัติ" aria-label="รายการรออนุมัติ">
-      <div class="drawer-head">
-        <div>
-          <h2 data-i18n="รออนุมัติ">รออนุมัติ</h2>
-          <p class="muted tiny" data-i18n="agent หยุดรอ เพราะต้องได้รับการยืนยันจากคุณ">agent หยุดรอ เพราะต้องได้รับการยืนยันจากคุณ</p>
-        </div>
-        <button id="drawer-close" class="icon-btn ghost" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
-      </div>
-      <div id="pending-approvals" class="approval-list">
-        <p class="empty" data-i18n="ไม่มีรายการ">ไม่มีรายการ</p>
-      </div>
-    </aside>
-
     <aside class="drawer" id="scheduler-drawer" data-i18n-aria-label="ตารางงานอัตโนมัติ" aria-label="ตารางงานอัตโนมัติ">
       <div class="drawer-head">
         <div>
@@ -545,75 +533,122 @@
     <script src="/ui/js/preview.js"></script>
     <script src="/ui/js/channels.js"></script>
     <script src="/ui/js/scheduler.js"></script>
-    <aside class="drawer files-drawer" id="files-drawer" data-i18n-aria-label="ไฟล์ใน workspace" aria-label="ไฟล์ใน workspace">
-      <div class="drawer-head">
-        <div class="files-head-text">
-          <h2 data-i18n="ไฟล์">ไฟล์</h2>
-          <p class="muted tiny" id="files-root-label" title="workspace root">—</p>
-        </div>
-        <div class="drawer-head-actions">
-          <button id="files-open-folder" class="icon-btn ghost" type="button" data-i18n-title="เปิดโฟลเดอร์อื่นเป็น workspace" title="เปิดโฟลเดอร์อื่นเป็น workspace">📂</button>
-          <button id="files-refresh" class="icon-btn ghost" type="button" data-i18n-title="รีเฟรช" title="รีเฟรช">↻</button>
-          <button id="files-expand" class="icon-btn ghost" type="button" data-i18n-title="ขยายแผงไฟล์" title="ขยายแผงไฟล์" aria-pressed="false">⤢</button>
-          <button id="files-close" class="icon-btn ghost" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
+    <div class="workspace-resizer" id="workspace-resizer" role="separator" aria-orientation="vertical" tabindex="0" data-i18n-aria-label="ปรับความกว้างแผงด้านขวา" aria-label="ปรับความกว้างแผงด้านขวา"></div>
+    <aside class="workspace-pane" id="workspace-pane" data-i18n-aria-label="แผงทำงาน" aria-label="แผงทำงาน">
+      <div class="workspace-tabbar">
+        <div class="workspace-tabs" id="workspace-tabs" role="tablist" data-i18n-aria-label="แท็บในแผงทำงาน" aria-label="แท็บในแผงทำงาน"></div>
+        <div class="workspace-add-wrap">
+          <button id="workspace-add" class="workspace-icon-btn" type="button" aria-haspopup="menu" aria-expanded="false" data-i18n-title="เพิ่มแท็บ" title="เพิ่มแท็บ">+</button>
+          <div id="workspace-menu" class="workspace-menu" role="menu" hidden></div>
         </div>
       </div>
-      <div class="files-toolbar">
-        <input id="files-search" type="search" data-i18n-placeholder="ค้นหาไฟล์…" placeholder="ค้นหาไฟล์…" autocomplete="off" />
-      </div>
-      <div id="files-tree" class="files-tree" role="tree"></div>
-      <div id="files-viewer" class="files-viewer" hidden>
-        <div class="files-viewer-head">
-          <button id="files-back" class="icon-btn ghost" type="button" data-i18n-title="กลับไปรายการไฟล์" title="กลับไปรายการไฟล์">←</button>
-          <div class="files-viewer-title">
-            <span id="files-viewer-name" class="files-viewer-name"></span>
-            <span id="files-viewer-meta" class="muted tiny files-viewer-meta"></span>
-          </div>
-          <button id="files-copy" class="icon-btn ghost" type="button" data-i18n-title="คัดลอกเนื้อหา" title="คัดลอกเนื้อหา">⧉</button>
+      <div class="workspace-bodies" id="workspace-bodies">
+        <div class="workspace-tab-panel" id="workspace-panel-preview" data-tab-panel="preview" role="tabpanel" hidden>
+          <aside class="drawer preview-drawer" id="preview-drawer" data-i18n-aria-label="พรีวิว UI" aria-label="พรีวิว UI">
+            <div class="drawer-head">
+              <div class="preview-head-text">
+                <h2 data-i18n="Preview">Preview</h2>
+                <p class="muted tiny" id="preview-target-label">—</p>
+              </div>
+              <div class="drawer-head-actions">
+                <button id="preview-clear" class="icon-btn ghost" type="button" data-i18n-title="ล้าง proposal" title="ล้าง proposal" hidden>🗑</button>
+                <button id="preview-close" class="icon-btn ghost" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
+              </div>
+            </div>
+            <div class="preview-body">
+              <div id="preview-empty" class="preview-empty">
+                <p class="preview-empty-title" data-i18n="ยังไม่มี proposal">ยังไม่มี proposal</p>
+                <p class="muted tiny" data-i18n="เมื่อ agent เสนอ UI ผ่าน propose_ui_variants ตัวเลือกจะปรากฏที่นี่">เมื่อ agent เสนอ UI ผ่าน propose_ui_variants ตัวเลือกจะปรากฏที่นี่</p>
+              </div>
+              <div id="preview-content" class="preview-content" hidden>
+                <div id="variant-selector" class="variant-selector" aria-label="UI variants"></div>
+                <div class="iframe-container">
+                  <iframe id="preview-iframe" title="UI variant preview" sandbox="allow-scripts"></iframe>
+                </div>
+              </div>
+            </div>
+            <div class="confirm-row">
+              <button id="confirm-btn" class="chip-btn btn-primary" type="button" data-i18n="ยืนยัน & ใช้งาน" hidden>ยืนยัน & ใช้งาน</button>
+            </div>
+            <div class="feedback-section">
+              <textarea id="feedback-input" rows="2" data-i18n-placeholder="พิมพ์ข้อเสนอแนะเพื่อปรับดีไซน์…" placeholder="พิมพ์ข้อเสนอแนะเพื่อปรับดีไซน์…" data-i18n-aria-label="ข้อเสนอแนะสำหรับดีไซน์" aria-label="ข้อเสนอแนะสำหรับดีไซน์"></textarea>
+              <div class="feedback-foot">
+                <span class="muted tiny" data-i18n="Ctrl+Enter เพื่อส่ง">Ctrl+Enter เพื่อส่ง</span>
+                <button id="send-feedback-btn" class="chip-btn btn-primary" type="button" data-i18n="ส่งข้อเสนอแนะ" disabled>ส่งข้อเสนอแนะ</button>
+              </div>
+            </div>
+          </aside>
         </div>
-        <div class="files-viewer-tools">
-          <div id="files-viewer-mode" class="segmented" role="group" data-i18n-aria-label="โหมดแสดงผล" aria-label="โหมดแสดงผล" hidden>
-            <button id="files-mode-rendered" class="segment is-active" type="button">Rendered</button>
-            <button id="files-mode-raw" class="segment" type="button">Raw</button>
-          </div>
-          <button id="files-attach" class="chip-btn" type="button" data-i18n-title="แนบไฟล์นี้เป็น context" title="แนบไฟล์นี้เป็น context" data-i18n="แนบเป็น context">แนบเป็น context</button>
-        </div>
-        <div id="files-viewer-md" class="files-viewer-body markdown-body" hidden></div>
-        <pre id="files-viewer-raw" class="files-viewer-body" hidden></pre>
-      </div>
-    </aside>
 
-    <aside class="drawer preview-drawer" id="preview-drawer" data-i18n-aria-label="พรีวิว UI" aria-label="พรีวิว UI">
-      <div class="drawer-head">
-        <div class="preview-head-text">
-          <h2 data-i18n="Preview">Preview</h2>
-          <p class="muted tiny" id="preview-target-label">—</p>
+        <div class="workspace-tab-panel" id="workspace-panel-files" data-tab-panel="files" role="tabpanel" hidden>
+          <aside class="drawer files-drawer" id="files-drawer" data-i18n-aria-label="ไฟล์ใน workspace" aria-label="ไฟล์ใน workspace">
+            <div class="drawer-head">
+              <div class="files-head-text">
+                <h2 data-i18n="ไฟล์">ไฟล์</h2>
+                <p class="muted tiny" id="files-root-label" title="workspace root">—</p>
+              </div>
+              <div class="drawer-head-actions">
+                <button id="files-open-folder" class="icon-btn ghost" type="button" data-i18n-title="เปิดโฟลเดอร์อื่นเป็น workspace" title="เปิดโฟลเดอร์อื่นเป็น workspace">📂</button>
+                <button id="files-refresh" class="icon-btn ghost" type="button" data-i18n-title="รีเฟรช" title="รีเฟรช">↻</button>
+                <button id="files-expand" class="icon-btn ghost" type="button" data-i18n-title="ขยายแผงไฟล์" title="ขยายแผงไฟล์" aria-pressed="false">⤢</button>
+                <button id="files-close" class="icon-btn ghost" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
+              </div>
+            </div>
+            <div class="files-toolbar">
+              <input id="files-search" type="search" data-i18n-placeholder="ค้นหาไฟล์…" placeholder="ค้นหาไฟล์…" autocomplete="off" />
+            </div>
+            <div id="files-tree" class="files-tree" role="tree"></div>
+            <div id="files-viewer" class="files-viewer" hidden>
+              <div class="files-viewer-head">
+                <button id="files-back" class="icon-btn ghost" type="button" data-i18n-title="กลับไปรายการไฟล์" title="กลับไปรายการไฟล์">←</button>
+                <div class="files-viewer-title">
+                  <span id="files-viewer-name" class="files-viewer-name"></span>
+                  <span id="files-viewer-meta" class="muted tiny files-viewer-meta"></span>
+                </div>
+                <button id="files-copy" class="icon-btn ghost" type="button" data-i18n-title="คัดลอกเนื้อหา" title="คัดลอกเนื้อหา">⧉</button>
+              </div>
+              <div class="files-viewer-tools">
+                <div id="files-viewer-mode" class="segmented" role="group" data-i18n-aria-label="โหมดแสดงผล" aria-label="โหมดแสดงผล" hidden>
+                  <button id="files-mode-rendered" class="segment is-active" type="button">Rendered</button>
+                  <button id="files-mode-raw" class="segment" type="button">Raw</button>
+                </div>
+                <button id="files-attach" class="chip-btn" type="button" data-i18n-title="แนบไฟล์นี้เป็น context" title="แนบไฟล์นี้เป็น context" data-i18n="แนบเป็น context">แนบเป็น context</button>
+              </div>
+              <div id="files-viewer-md" class="files-viewer-body markdown-body" hidden></div>
+              <pre id="files-viewer-raw" class="files-viewer-body" hidden></pre>
+            </div>
+          </aside>
         </div>
-        <div class="drawer-head-actions">
-          <button id="preview-clear" class="icon-btn ghost" type="button" data-i18n-title="ล้าง proposal" title="ล้าง proposal" hidden>🗑</button>
-          <button id="preview-close" class="icon-btn ghost" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
+
+        <div class="workspace-tab-panel" id="workspace-panel-approvals" data-tab-panel="approvals" role="tabpanel" hidden>
+          <aside class="drawer" id="approvals-drawer" data-i18n-aria-label="รายการรออนุมัติ" aria-label="รายการรออนุมัติ">
+            <div class="drawer-head">
+              <div>
+                <h2 data-i18n="รออนุมัติ">รออนุมัติ</h2>
+                <p class="muted tiny" data-i18n="agent หยุดรอ เพราะต้องได้รับการยืนยันจากคุณ">agent หยุดรอ เพราะต้องได้รับการยืนยันจากคุณ</p>
+              </div>
+              <button id="drawer-close" class="icon-btn ghost" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
+            </div>
+            <div id="pending-approvals" class="approval-list">
+              <p class="empty" data-i18n="ไม่มีรายการ">ไม่มีรายการ</p>
+            </div>
+          </aside>
         </div>
-      </div>
-      <div class="preview-body">
-        <div id="preview-empty" class="preview-empty">
-          <p class="preview-empty-title" data-i18n="ยังไม่มี proposal">ยังไม่มี proposal</p>
-          <p class="muted tiny" data-i18n="เมื่อ agent เสนอ UI ผ่าน propose_ui_variants ตัวเลือกจะปรากฏที่นี่">เมื่อ agent เสนอ UI ผ่าน propose_ui_variants ตัวเลือกจะปรากฏที่นี่</p>
-        </div>
-        <div id="preview-content" class="preview-content" hidden>
-          <div id="variant-selector" class="variant-selector" aria-label="UI variants"></div>
-          <div class="iframe-container">
-            <iframe id="preview-iframe" title="UI variant preview" sandbox="allow-scripts"></iframe>
+
+        <div class="workspace-tab-panel" id="workspace-panel-browser" data-tab-panel="browser" role="tabpanel" hidden>
+          <div class="workspace-placeholder">
+            <span class="workspace-placeholder-icon">🌐</span>
+            <h3 data-i18n="เบราว์เซอร์">เบราว์เซอร์</h3>
+            <p class="muted" data-i18n="แท็บนี้พร้อมสำหรับเพิ่มเบราว์เซอร์ในขั้นถัดไป">แท็บนี้พร้อมสำหรับเพิ่มเบราว์เซอร์ในขั้นถัดไป</p>
           </div>
         </div>
-      </div>
-      <div class="confirm-row">
-        <button id="confirm-btn" class="chip-btn btn-primary" type="button" data-i18n="ยืนยัน & ใช้งาน" hidden>ยืนยัน & ใช้งาน</button>
-      </div>
-      <div class="feedback-section">
-        <textarea id="feedback-input" rows="2" data-i18n-placeholder="พิมพ์ข้อเสนอแนะเพื่อปรับดีไซน์…" placeholder="พิมพ์ข้อเสนอแนะเพื่อปรับดีไซน์…" data-i18n-aria-label="ข้อเสนอแนะสำหรับดีไซน์" aria-label="ข้อเสนอแนะสำหรับดีไซน์"></textarea>
-        <div class="feedback-foot">
-          <span class="muted tiny" data-i18n="Ctrl+Enter เพื่อส่ง">Ctrl+Enter เพื่อส่ง</span>
-          <button id="send-feedback-btn" class="chip-btn btn-primary" type="button" data-i18n="ส่งข้อเสนอแนะ" disabled>ส่งข้อเสนอแนะ</button>
+
+        <div class="workspace-tab-panel" id="workspace-panel-terminal" data-tab-panel="terminal" role="tabpanel" hidden>
+          <div class="workspace-placeholder">
+            <span class="workspace-placeholder-icon">&gt;_</span>
+            <h3 data-i18n="เทอร์มินัล">เทอร์มินัล</h3>
+            <p class="muted" data-i18n="แท็บนี้พร้อมสำหรับเพิ่มเทอร์มินัลในขั้นถัดไป">แท็บนี้พร้อมสำหรับเพิ่มเทอร์มินัลในขั้นถัดไป</p>
+          </div>
         </div>
       </div>
     </aside>
@@ -646,6 +681,7 @@
     </div>
 
     <script src="/ui/js/traces.js"></script>
+    <script src="/ui/js/workspace.js"></script>
     <script type="module" src="/ui/js/voice.js"></script>
     <script type="module" src="/ui/js/app.js"></script>
   </body>

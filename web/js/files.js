@@ -429,6 +429,7 @@
       loadRoot();
     },
     openPicker,
+    open: openPanel,
     close: closePanel,
     refresh: () => loadRoot().then(() => loadTree(files.path)),
   };

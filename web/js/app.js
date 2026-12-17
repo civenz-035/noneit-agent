@@ -210,11 +210,14 @@ function bind() {
     closeSidebar();
     if (window.PARPreview) window.PARPreview.close();
     if (window.PARFiles) window.PARFiles.close();
+    if (window.PARWorkspace) window.PARWorkspace.close();
   });
 
   $("#view-tab-chat").addEventListener("click", () => {
+    closeApprovals();
     if (window.PARPreview) window.PARPreview.close();
     if (window.PARFiles) window.PARFiles.close();
+    if (window.PARWorkspace) window.PARWorkspace.close();
   });
 
   $("#stop-run").addEventListener("click", async () => {
@@ -282,6 +285,7 @@ function bind() {
     closeApprovals();
     if (window.PARPreview) window.PARPreview.close();
     if (window.PARFiles) window.PARFiles.close();
+    if (window.PARWorkspace) window.PARWorkspace.close();
     if (window.innerWidth < 900) closeSidebar();
   });
 
@@ -428,11 +432,12 @@ async function init() {
   window.PARComposer.init({ fetchJson: api });
   window.renderMarkdownSimple = renderMarkdown;
   if (window.PARFiles) window.PARFiles.init();
-  window.PARApp = { submitPrompt };
+  window.PARApp = { submitPrompt, openApprovals, closeApprovals };
   if (window.PARPreview) window.PARPreview.init();
   if (window.PARTraces) window.PARTraces.init({ fetchJson: api });
   if (window.PARChannels) window.PARChannels.init({ fetchJson: api });
   if (window.PARScheduler) window.PARScheduler.init({ fetchJson: api });
+  if (window.PARWorkspace) window.PARWorkspace.init();
 
   await Promise.all([
     loadModels(),

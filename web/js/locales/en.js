@@ -349,4 +349,15 @@ window.PAR_LOCALES.en = {
   "ใช้งาน UI สำเร็จ!": "UI applied successfully!",
   "ใช้งาน UI สำเร็จ! สำรองไฟล์ไว้ที่ {path}": "UI applied! Backup saved to {path}",
   "ใช้งานไม่สำเร็จ: {message}": "Apply failed: {message}",
+
+  // ------------------------------------------------------- workspace pane
+  "ปรับความกว้างแผงด้านขวา": "Resize right pane",
+  "แผงทำงาน": "Workspace pane",
+  "แท็บในแผงทำงาน": "Workspace tabs",
+  "เพิ่มแท็บ": "Add tab",
+  "ปิดแท็บ {name}": "Close {name} tab",
+  "เร็ว ๆ นี้": "Coming soon",
+  "เทอร์มินัล": "Terminal",
+  "แท็บนี้พร้อมสำหรับเพิ่มเบราว์เซอร์ในขั้นถัดไป": "This tab is ready for the browser view in the next step.",
+  "แท็บนี้พร้อมสำหรับเพิ่มเทอร์มินัลในขั้นถัดไป": "This tab is ready for the terminal view in the next step.",
 };
