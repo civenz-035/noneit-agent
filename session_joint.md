@@ -4,8 +4,8 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-18 03:18 · commit `0798c99` (master)
-> **ไฟล์ค้างแก้:** 27 · **commit ล่าสุด:** docs: update handoff facts for Phase 1
+> **อัปเดตล่าสุด:** 2026-12-18 03:49 · commit `98d1338` (master)
+> **ไฟล์ค้างแก้:** 11 · **commit ล่าสุด:** feat(ui): Phase 2 responsive preview switcher, 3-tier discovery, and QA fixes
 > **tests:** 323 passed
 <!-- HANDOFF:FACTS:END -->
 
