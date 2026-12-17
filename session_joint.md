@@ -4,9 +4,9 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-18 01:39 · commit `e0579df` (master)
-> **ไฟล์ค้างแก้:** 19 · **commit ล่าสุด:** feat(ui): Phase 1 multi-tab workspace bar and multi-level file tree
-> **tests:** 318 passed
+> **อัปเดตล่าสุด:** 2026-12-18 03:18 · commit `0798c99` (master)
+> **ไฟล์ค้างแก้:** 27 · **commit ล่าสุด:** docs: update handoff facts for Phase 1
+> **tests:** 323 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## เปิด session ใหม่ ทำ 4 อย่างนี้ (60 วินาที)
@@ -78,6 +78,18 @@ python -m pytest -q                    # baseline ต้องเขียว
 - container query: แผงแคบ ≤470px สลับ explorer ↔ viewer ด้วยคลาส `.is-viewing`; มือถือ `<900px` เป็น full-screen fixed
 - เทสต์: `tests/test_workspace_tree.py` (binary flag, search + skip heavy dirs, encoded traversal 400)
 
+## Workspace UI Upgrade — Phase 2 (เสร็จแล้ว)
+
+**Backend (`app/api/routes/workspace_preview.py`, ลงทะเบียนใน `app/main.py`)**
+- `GET /api/agent/workspace/preview/discover` (READER) — 3 tier: (1) server ที่รันอยู่ (registry `data/preview_registry.json` + สแกนพอร์ต listening เทียบ cwd ผ่าน `/proc` บน Linux; Windows ใช้ registry เท่านั้น), (2) static `index.html` ใน `.`/`web/`/`public/`/`dist/`/`build/`/`site/`/`docs` ลึก ≤3 ข้าม source `.tsx/.vue/.jsx` ที่ยังไม่ build, (3) โปรเจกต์ที่ยังไม่รัน (`package.json` dev/start, `FastAPI`/`Flask` ใน `main.py|app.py|server.py`)
+- `GET /api/agent/workspace/preview-static/<path>` (READER, cookie auth) — เสิร์ฟไฟล์ static ใน workspace แบบกัน traversal
+- `POST /api/agent/workspace/preview/autostart` (ADMIN) — จำ opt-in ใน `data/preview_autostart.json` ต่อ workspace root; `POST /api/agent/workspace/preview/start` (ADMIN) — รันคำสั่ง Tier 3 บนพอร์ตว่าง รอ ≤20s แล้วคืน URL
+
+**UI (`web/js/preview_app.js`, CSS ใน `web/css/workspace.css`, markup `#preview-app` ใน `web/index.html`)**
+- แถบควบคุม: globe + ชื่อแอป, ปุ่ม inspect (ส่ง event `par:preview-inspect` + `getViewportTransformState()` สำหรับ Phase 3), เต็มจอ (`body.preview-app-fullscreen`), สลับ Mobile 390×844 / Tablet 820×1180 / Desktop 100%, reload
+- iframe จริงปรับขนาดตามอุปกรณ์ + `ResizeObserver` ย่อด้วย `transform: scale()` ให้พอดี; เรียก discover ตอน init และเมื่อ `par:workspaceroot` (ยิงจาก `files.js` เมื่อเปลี่ยน workspace)
+- เทสต์: `tests/test_workspace_preview.py` + `tests/test_workspace_tree.py` → 14 passed; `node --check` ผ่านทุกไฟล์ JS ที่แก้; ยังไม่มี browser QA (ดู **ต้องทำด่วน** ข้อ 1)
+
 ## บริการที่รันอยู่
 
 | เครื่อง | URL | โหมด |
@@ -87,17 +99,18 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 ## ต้องทำด่วน (ทำก่อนฟีเจอร์ใหม่)
 
-1. **จัดการไฟล์ค้างแก้ฝั่ง UI (`web/css/app.css`, `web/css/chat.css`, `web/js/core.js`)** — ตรวจ diff แล้วตัดสินใจ commit หรือ discard รวมถึงเก็บกวาดไฟล์ชั่วคราว (`qa_json_tmp.txt`, `server9001.log`, `personal-agent/`, `skills/session-summary/`, `skills/verify-and-deploy/`)
+1. **Phase 2 Preview ยังไม่ได้ browser QA (`web/js/preview_app.js`)** — เปิดหน้า `/ui/` เช็ก control bar, ปุ่ม Mobile/Tablet/Desktop, fullscreen, empty state ที่ 1280/390 (console ต้อง 0) แล้ว deploy ขึ้น `dice-lab`
 2. **ตรวจสถานะ Auth บน `dice-lab` (`app/api/routes/auth.py`)** — เช็ก `/api/auth/status` ว่า `PAR_API_TOKEN` ทำงานตามต้องการหลัง deploy
 3. **เพิ่มทางเข้าแท็บรีวิวบนมือถือ (`web/js/workspace.js`, `web/js/review.js`)** — ตอนนี้รีวิวใช้ได้เฉพาะ desktop (แท็บอยู่ในแผงขวา); มือถือมี CSS fixed panel แล้วแต่ยังไม่มีปุ่มเปิด
 
 ## ปัญหา / ข้อจำกัดที่รู้อยู่
 
-- **Baseline tests:** `318 passed` (ทั้ง Windows และ `dice-lab` Linux) — `tests/conftest.py` ล้าง `PAR_API_TOKEN`/`PAR_READONLY_TOKEN` อัตโนมัติระหว่างเทสต์
+- **Baseline tests:** `323 passed` (Windows; `dice-lab` ยังไม่ได้รันหลัง Phase 2) — `tests/conftest.py` ล้าง `PAR_API_TOKEN`/`PAR_READONLY_TOKEN` อัตโนมัติระหว่างเทสต์
+- **Phase 2 Preview (`app/api/routes/workspace_preview.py`, `web/js/preview_app.js`):** discover tier 1 (server รันอยู่) บน Windows ใช้ registry `data/preview_registry.json` เท่านั้น (สแกน `/proc` มีเฉพาะ Linux); `getViewportTransformState()` คืน `{ device, deviceWidth, deviceHeight, scale, inspect, fullscreen, viewportRect, frameRect }` (ไม่มี `tabId` และชื่อต่างจากสเปก `deviceMode/scaleFactor/iframeRect` — Phase 3 ต้องอ่านชื่อนี้หรือเพิ่ม alias)
 - **Workspace pane / Review:** split pane ทำงานเฉพาะ desktop ≥900px (มือถือใช้ drawer เดิม); Browser/Terminal ยังเป็น placeholder; โหมดตรวจสอบของรีวิวจะ intercept คลิกใน `.main`/`.sidebar` (ยกเว้น `.view-tabs` กับแผงขวา) จนกว่าจะกดหยุดตรวจสอบ — ค่า layout เก็บใน `localStorage` key `par_workspace_v1` (version 2)
 - **i18n:** เพิ่มคีย์ใหม่ต้องลง `web/js/locales/en.js` ทุกครั้ง ไม่งั้น `tests/test_i18n_ui.py` fail
 - **UI Proposals:** built-in `UIProposalStore` อยู่ใน memory ของ process เดียว (หายเมื่อ restart, multi-worker ไม่ได้); preview iframe ใช้ `srcdoc` + `sandbox="allow-scripts"` (ไม่มี `allow-same-origin` — รัน JS ของ variant ได้แต่แยก origin); ปุ่มยืนยันเขียนไฟล์จริงและ backup ลง `.backups/ui-proposals/` (runtime data — อย่า commit)
-- **Untracked ที่ห้าม commit:** `server9001.log`, `personal-agent/`, `qa_json_tmp.txt`, `skills/session-summary/`, `skills/verify-and-deploy/` — เป็นไฟล์ของ process/งานอื่น ไม่ใช่ของ session นี้
+- **Untracked ที่ห้าม commit:** `.tmp/pa_smoke.log`, `docs/prompts/*.png`, `docs/ui-design-tool/`, `skills/session-summary/`, `skills/verify-and-deploy/`, `server9001.log` (ไฟล์ log/ภาพ/ของ process อื่น) — ไม่ใช่ source ของ session นี้
 - **Shared runtime:** event buffer + active-turn state อยู่ใน memory ของ process เดียว — ต้องรัน uvicorn worker เดียว (multi-worker ต้องใช้ bus ภายนอก); deploy ขึ้น dice-lab แล้ว (`abb2e43`, unit รัน worker เดียว) — CLI เรียกได้ด้วย `.venv/bin/python -m par --url http://100.119.5.0:8000`; Web UI sync ตรวจใน Chrome จริงผ่าน (2 แท็บ + approval ข้ามแท็บ)
 - **Files viewer:** อ่านได้สูงสุด 64KB, ยังแก้ไข/ดาวน์โหลดไม่ได้; `Filter files` เรียก `/api/agent/workspace/search` แบบ recursive (ข้าม `.git/.venv/node_modules/...`, depth 10 / 5,000 entries / 200 results)
 - **i18n:** Thai = source keys, บาง string dynamic (Voice state labels) อาจยังไม่มี mapping ครบ — ตรวจดูเบราว์เซอร์จริงแล้ว fix
@@ -126,11 +139,12 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 ## Backlog (เรียงตามลำดับที่ควรทำ)
 
-1. Draft persistence + rename session + export แชท (JSON/MD)
-2. Composer: drag & drop ไฟล์เข้ากล่องพิมพ์ (เลือกไฟล์จาก workspace เสร็จแล้วผ่านแผงไฟล์ / ปุ่ม +)
-3. หน้า Settings: จัดการ token, ดู path/DB, health ของ proxy
-4. Auth แบบจริงจัง (ถ้าจะเปิดนอก tailnet)
-5. เพิ่ม Discord / Telegram adapter ใน `app/channels/` (โครงสร้าง `ChannelRegistry` + `ChannelPolicyStore` พร้อมแล้ว)
+1. **Workspace UI Upgrade Phase 3** — built-in browser, shared element inspector, comment-to-chat ตาม `docs/prompts/workspace-ui-upgrade.md` (`web/js/preview_app.js`, `web/js/review.js`, `app/api/routes/workspace_preview.py`)
+2. Draft persistence + rename session + export แชท (JSON/MD)
+3. Composer: drag & drop ไฟล์เข้ากล่องพิมพ์ (เลือกไฟล์จาก workspace เสร็จแล้วผ่านแผงไฟล์ / ปุ่ม +)
+4. หน้า Settings: จัดการ token, ดู path/DB, health ของ proxy
+5. Auth แบบจริงจัง (ถ้าจะเปิดนอก tailnet)
+6. เพิ่ม Discord / Telegram adapter ใน `app/channels/` (โครงสร้าง `ChannelRegistry` + `ChannelPolicyStore` พร้อมแล้ว)
 
 ## แผนที่ไฟล์สำคัญ
 
@@ -179,6 +193,8 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 ## Changelog (ใหม่ → เก่า)
 
+- `0798c99` docs: update handoff facts for Phase 1
+- `e0579df` feat(ui): Phase 1 — แถบแท็บ workspace หลายแท็บ + file tree หลายระดับ (`web/js/files.js`, `web/js/workspace.js`, `web/css/workspace.css`, `app/api/routes/workspace.py`, `tests/test_workspace_tree.py`)
 - `docs: session summary 2026-12-18` — Phase 1 ยังไม่ commit (ไฟล์ค้างแก้): `is_binary` ใน `GET /api/agent/workspace/file` (`app/api/routes/workspace.py`) + `GET /api/agent/workspace/search` (`app/api/routes/workspace_search.py`, ลงทะเบียนใน `app/main.py`) + `tests/test_workspace_tree.py` 3 เทสต์ใหม่ — `318 passed`
 - `a4990bc` docs: session summary 2026-12-17
 - `7bb4ae1` feat(ui): แท็บ **รีวิว UI** — ชี้ดูชื่อ element, คลิกคอมเมนต์แล้วส่งเข้าแชทอัตโนมัติ (`web/js/review.js`, `web/css/review.css`, `web/js/workspace.js`, `web/index.html`, `web/js/locales/en.js`) — 315 passed, browser QA desktop/mobile console 0, deploy dice-lab

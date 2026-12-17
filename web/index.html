@@ -532,6 +532,7 @@
     <script src="/ui/js/composer.js"></script>
     <script src="/ui/js/files.js"></script>
     <script src="/ui/js/preview.js"></script>
+    <script src="/ui/js/preview_app.js"></script>
     <script src="/ui/js/channels.js"></script>
     <script src="/ui/js/scheduler.js"></script>
     <div class="workspace-resizer" id="workspace-resizer" role="separator" aria-orientation="vertical" tabindex="0" data-i18n-aria-label="ปรับความกว้างแผงด้านขวา" aria-label="ปรับความกว้างแผงด้านขวา"></div>
@@ -555,6 +556,54 @@
               <div class="drawer-head-actions">
                 <button id="preview-clear" class="icon-btn ghost" type="button" data-i18n-title="ล้าง proposal" title="ล้าง proposal" hidden>🗑</button>
                 <button id="preview-close" class="icon-btn ghost" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
+              </div>
+            </div>
+            <div id="preview-app" class="preview-app" hidden>
+              <div class="preview-app-bar">
+                <span class="preview-app-globe" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.7 2.6 4 5.7 4 9s-1.3 6.4-4 9c-2.7-2.6-4-5.7-4-9s1.3-6.4 4-9z"/></svg>
+                </span>
+                <span id="preview-app-name" class="preview-app-name">App preview</span>
+                <span class="preview-app-actions">
+                  <button id="preview-inspect" class="preview-app-btn" type="button" aria-pressed="false" data-i18n-title="นำทางเพื่อตรวจสอบ element (Phase 3)" title="Inspect element (Phase 3)">⌖</button>
+                  <button id="preview-fullscreen" class="preview-app-btn" type="button" aria-pressed="false" data-i18n-title="เต็มจอ" title="Fullscreen">⛶</button>
+                  <span class="preview-app-sep" aria-hidden="true"></span>
+                  <button id="preview-device-mobile" class="preview-app-btn preview-device-btn" type="button" aria-pressed="true" data-i18n-title="มือถือ 390×844" title="Mobile 390×844">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>
+                  </button>
+                  <button id="preview-device-tablet" class="preview-app-btn preview-device-btn" type="button" aria-pressed="false" data-i18n-title="แท็บเล็ต 820×1180" title="Tablet 820×1180">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4.5" y="3" width="15" height="18" rx="2"/><path d="M11 18h2"/></svg>
+                  </button>
+                  <button id="preview-device-desktop" class="preview-app-btn preview-device-btn" type="button" aria-pressed="false" data-i18n-title="เดสก์ท็อป 100%" title="Desktop 100%">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2.5" y="4" width="19" height="12.5" rx="2"/><path d="M9 20.5h6M12 16.5v4"/></svg>
+                  </button>
+                  <span class="preview-app-sep" aria-hidden="true"></span>
+                  <button id="preview-reload" class="preview-app-btn" type="button" data-i18n-title="โหลดใหม่" title="Reload">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 5v6h-6"/></svg>
+                  </button>
+                </span>
+              </div>
+              <div id="preview-app-viewport" class="preview-app-viewport">
+                <div id="preview-app-frame" class="preview-app-frame">
+                  <iframe id="preview-app-iframe" title="App preview" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+                </div>
+                <div id="preview-app-empty" class="preview-app-empty" hidden>
+                  <span class="preview-app-empty-globe" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.7 2.6 4 5.7 4 9s-1.3 6.4-4 9c-2.7-2.6-4-5.7-4-9s1.3-6.4 4-9z"/></svg>
+                  </span>
+                  <p class="preview-app-empty-title" data-i18n="ยังไม่มีพรีวิวให้แสดง">ยังไม่มีพรีวิวให้แสดง</p>
+                  <p class="muted tiny" id="preview-app-empty-hint">—</p>
+                  <div class="preview-app-start-row" id="preview-app-start-row" hidden>
+                    <button id="preview-app-start" class="chip-btn btn-primary" type="button">▶ Run</button>
+                    <label class="preview-app-autostart tiny">
+                      <input type="checkbox" id="preview-app-autostart" />
+                      <span data-i18n="เริ่มอัตโนมัติเมื่อเปิด workspace">เริ่มอัตโนมัติเมื่อเปิด workspace</span>
+                    </label>
+                  </div>
+                  <p class="preview-app-ask tiny" id="preview-app-ask" hidden>
+                    <button type="button" data-prompt="ช่วยตั้งค่าพรีวิวสำหรับ workspace นี้ให้หน่อย">Ask agent to set up preview &gt;</button>
+                  </p>
+                </div>
               </div>
             </div>
             <div class="preview-body">

@@ -381,4 +381,22 @@ window.PAR_LOCALES.en = {
   "ปิดโหมดตรวจสอบ": "Inspection is off.",
   "ยังไม่ได้พิมพ์คอมเมนต์": "Type a comment first.",
   "ส่งคอมเมนต์ให้ agent แล้ว": "Comment sent to the agent.",
+  "นำทางเพื่อตรวจสอบ element (Phase 3)": "Inspect element (Phase 3)",
+  "มือถือ 390×844": "Mobile 390×844",
+  "แท็บเล็ต 820×1180": "Tablet 820×1180",
+  "เดสก์ท็อป 100%": "Desktop 100%",
+  "เต็มจอ": "Fullscreen",
+  "เริ่มอัตโนมัติเมื่อเปิด workspace": "Start automatically when the workspace opens",
+  "ยังไม่มีพรีวิวให้แสดง": "Your build, brought to life.",
+  "App preview": "App preview",
+  "พบแอป {framework} ที่ยังไม่ได้เริ่ม ({command})":
+    "Found a {framework} app that is not running yet ({command})",
+  "กำลังค้นหา UI ใน workspace…": "Looking for UI in the workspace…",
+  "ไม่พบเซิร์ฟเวอร์, เว็บ static หรือโปรเจกต์แอปใน workspace นี้":
+    "No preview is running. Start it to see the app.",
+  "ช่วยตั้งค่าพรีวิวสำหรับ workspace นี้ให้หน่อย":
+    "Set up a preview for this workspace.",
+  "บันทึกออโต้สตาร์ทไม่สำเร็จ: {message}": "Could not save auto-start: {message}",
+  "เริ่มแอปแล้ว: {command}": "App started: {command}",
+  "เริ่มแอปไม่สำเร็จ: {message}": "Could not start the app: {message}",
 };

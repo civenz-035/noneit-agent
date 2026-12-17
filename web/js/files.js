@@ -677,6 +677,7 @@
       files.view = null;
       await loadRoot();
       await loadTree({ force: true });
+      document.dispatchEvent(new CustomEvent("par:workspaceroot"));
     } catch (err) {
       error.textContent = t("เปิดไม่ได้: {message}", { message: err.message });
     }

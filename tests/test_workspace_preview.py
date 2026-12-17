@@ -1,0 +1,83 @@
+"""Tests for workspace preview discovery (Phase 2)."""
+from fastapi.testclient import TestClient
+import pytest
+
+from app.api.routes import workspace_preview
+from app.config import get_settings
+from app.main import app
+from app.settings_store import clear_override
+
+
+@pytest.fixture()
+def client(tmp_path, monkeypatch):
+    monkeypatch.setattr(workspace_preview, "AUTOSTART_STORE", tmp_path / "autostart.json")
+    monkeypatch.setattr(workspace_preview, "REGISTRY_STORE", tmp_path / "registry.json")
+    monkeypatch.setattr(workspace_preview, "_started", {})
+    clear_override("WORKSPACE_ROOT")
+    get_settings.cache_clear()
+    with TestClient(app) as test_client:
+        yield test_client
+    clear_override("WORKSPACE_ROOT")
+    get_settings.cache_clear()
+
+
+def _use(client, path):
+    res = client.post("/api/agent/workspace/root", json={"path": str(path)})
+    assert res.status_code == 200
+
+
+def test_static_site_discovered_and_served(client, tmp_path):
+    ws = tmp_path / "ws"
+    (ws / "web").mkdir(parents=True)
+    (ws / "web" / "index.html").write_text("<h1>hi</h1>", encoding="utf-8")
+    _use(client, ws)
+
+    data = client.get("/api/agent/workspace/preview/discover").json()
+    assert data["tier"] == 2
+    assert data["status"] == "static"
+    served = client.get(data["app"]["url"])
+    assert served.status_code == 200
+    assert "<h1>hi</h1>" in served.text
+    assert client.get("/api/agent/workspace/preview-static/../etc/passwd").status_code in (400, 404)
+
+
+def test_unbuilt_tsx_folder_is_skipped(client, tmp_path):
+    ws = tmp_path / "ws"
+    (ws / "web" / "src").mkdir(parents=True)
+    (ws / "web" / "index.html").write_text("<div id=root></div>", encoding="utf-8")
+    (ws / "web" / "src" / "App.tsx").write_text("export {}", encoding="utf-8")
+    _use(client, ws)
+    assert client.get("/api/agent/workspace/preview/discover").json()["status"] == "empty"
+
+
+def test_unstarted_vite_app_detected(client, tmp_path):
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    (ws / "package.json").write_text(
+        '{"scripts": {"dev": "vite"}, "devDependencies": {"vite": "^5"}}', encoding="utf-8"
+    )
+    _use(client, ws)
+    data = client.get("/api/agent/workspace/preview/discover").json()
+    assert data["tier"] == 3 and data["status"] == "unstarted"
+    assert data["app"]["command"] == "npm run dev"
+
+
+def test_autostart_opt_in_persists_per_workspace(client, tmp_path):
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    _use(client, ws)
+    assert client.post("/api/agent/workspace/preview/autostart", json={"enabled": True}).status_code == 200
+    assert client.get("/api/agent/workspace/preview/discover").json()["autostart"] is True
+    client.post("/api/agent/workspace/preview/autostart", json={"enabled": False})
+    assert client.get("/api/agent/workspace/preview/discover").json()["autostart"] is False
+
+
+def test_running_server_from_registry_wins(client, tmp_path, monkeypatch):
+    ws = tmp_path / "ws"
+    (ws / "web").mkdir(parents=True)
+    (ws / "web" / "index.html").write_text("<h1>hi</h1>", encoding="utf-8")
+    _use(client, ws)
+    monkeypatch.setattr(workspace_preview, "_is_port_listening", lambda port: port == 5123)
+    workspace_preview._started[str(ws.resolve())] = {"port": 5123, "command": "npm run dev", "pid": 1}
+    data = client.get("/api/agent/workspace/preview/discover").json()
+    assert data["tier"] == 1 and data["app"]["url"] == "http://127.0.0.1:5123"
