@@ -135,3 +135,39 @@ def test_confirm_403_protected_prompts_dir(env):
     assert confirm.status_code == 403
     assert not (ws / "data" / "prompts" / "SOUL.md").exists()
     assert client.get("/api/agent/ui/propose").json() is not None
+
+
+def test_tool_invoke_saves_proposal_for_preview(env):
+    """Regression: the agent calls the tool through invoke() with raw dict args."""
+    import asyncio
+
+    from app.tools.builtin.ui_proposals import ProposeUIVariantsTool
+
+    client, _, _ = env
+    tool = ProposeUIVariantsTool()
+    output = asyncio.run(tool.invoke(_payload("web/header.html")))
+    assert output.startswith("Saved UI proposal")
+    assert "Preview panel" in output
+
+    proposal = get_ui_proposal_store().get_proposal()
+    assert proposal is not None
+    assert proposal["target_file_path"] == "web/header.html"
+    assert [v["id"] for v in proposal["variants"]] == ["variant-1", "variant-2"]
+    assert proposal["variants"][0]["title"] == "Clean"
+
+    # The Preview drawer polls this endpoint and needs code_content for each variant.
+    fetched = client.get("/api/agent/ui/propose").json()
+    assert fetched["proposal_id"] == proposal["proposal_id"]
+    assert fetched["variants"][0]["code_content"].startswith("<div class='p-4'")
+
+
+def test_tool_invoke_rejects_absolute_target(env):
+    import asyncio
+
+    from app.tools.builtin.ui_proposals import ProposeUIVariantsTool
+
+    _, _, _ = env
+    payload = _payload("/home/ubuntu/web/header.html")
+    output = asyncio.run(ProposeUIVariantsTool().invoke(payload))
+    assert output.startswith("Error: Access denied")
+    assert get_ui_proposal_store().get_proposal() is None
