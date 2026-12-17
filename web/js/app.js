@@ -240,6 +240,15 @@ function bind() {
 
   document.addEventListener("click", (event) => {
     if (!event.target.closest(".menu-wrap")) closeMenus();
+    const action = event.target.closest("[data-action]");
+    if (action) {
+      if (action.dataset.action === "preview") {
+        if (window.PARPreview) window.PARPreview.open();
+      } else if (action.dataset.action === "voice") {
+        openVoiceModal();
+      }
+      return;
+    }
     const target = event.target.closest("[data-prompt]");
     if (target) {
       $("#prompt").value = t(target.dataset.prompt);

@@ -66,6 +66,7 @@ window.PAR_LOCALES.en = {
   "วันนี้ให้ช่วยอะไรดีครับ": "What can I help you with today?",
   "พิมพ์คำสั่ง แล้ว agent จะคิด ใช้เครื่องมือ และตอบกลับให้": "Type a message and the agent will think, use tools, and respond.",
   "ตอนนี้กี่โมงแล้ว": "What time is it?",
+  "ตั้งค่าเสียง": "Voice settings",
   "ช่วยคำนวณ 347 คูณ 29 ให้หน่อย": "Calculate 347 × 29",
   "คำนวณ 347 × 29": "Calculate 347 × 29",
   "ช่วยดูว่ามีไฟล์อะไรในโฟลเดอร์นี้บ้าง": "List the files in this folder",

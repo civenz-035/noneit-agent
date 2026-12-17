@@ -28,6 +28,8 @@ const SUGGESTION_ICONS = {
   calc: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M8.5 8h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 15.5h.01M12 15.5h.01M15.5 15.5h.01"/></svg>`,
   folder: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h4l2 2h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-9Z"/></svg>`,
   note: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h9l3.5 3.5v13.5H6V3.5Z"/><path d="M9 10h6M9 13.5h6M9 17h4"/></svg>`,
+  preview: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.5"/><path d="m4.5 17 4.5-4.5 3.5 3.5 3-2.5 4 4"/></svg>`,
+  mic: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5M8.5 20.5h7"/></svg>`,
 };
 
 function brandNode(className) {
@@ -319,12 +321,8 @@ export function buildWelcome() {
 
   const suggestions = el("div", "suggestions");
   const prompts = [
-    { prompt: "ตอนนี้กี่โมงแล้ว", icon: "clock" },
-    {
-      prompt: "ช่วยคำนวณ 347 คูณ 29 ให้หน่อย",
-      label: "คำนวณ 347 × 29",
-      icon: "calc",
-    },
+    { action: "preview", label: "พรีวิว", icon: "preview" },
+    { action: "voice", label: "ตั้งค่าเสียง", icon: "mic" },
     {
       prompt: "ช่วยดูว่ามีไฟล์อะไรในโฟลเดอร์นี้บ้าง",
       label: "ดูไฟล์ในโฟลเดอร์",
@@ -339,7 +337,8 @@ export function buildWelcome() {
   for (const item of prompts) {
     const button = el("button");
     button.type = "button";
-    button.dataset.prompt = item.prompt;
+    if (item.action) button.dataset.action = item.action;
+    else button.dataset.prompt = item.prompt;
     const icon = el("span", "suggestion-icon");
     icon.setAttribute("aria-hidden", "true");
     icon.innerHTML = SUGGESTION_ICONS[item.icon] || "";
