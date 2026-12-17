@@ -16,15 +16,16 @@
     approvals: "approvals-open",
   };
   const DRAWER_TABS = ["preview", "files", "approvals"];
-  const TAB_ORDER = ["preview", "files", "approvals", "browser", "terminal"];
+  const TAB_ORDER = ["preview", "files", "review", "approvals", "browser", "terminal"];
   const TABS = {
     preview: { icon: "🎨", label: "พรีวิว", kind: "drawer" },
     files: { icon: "📁", label: "ไฟล์", kind: "drawer" },
+    review: { icon: "🔍", label: "รีวิว UI", kind: "panel" },
     approvals: { icon: "✅", label: "รออนุมัติ", kind: "drawer" },
     browser: { icon: "🌐", label: "เบราว์เซอร์", kind: "placeholder", badge: "เร็ว ๆ นี้" },
     terminal: { icon: ">_", label: "เทอร์มินัล", kind: "placeholder", badge: "เร็ว ๆ นี้" },
   };
-  const DEFAULT_TABS = ["preview", "files", "approvals"];
+  const DEFAULT_TABS = ["preview", "files", "review", "approvals"];
 
   const state = {
     width: DEFAULT_WIDTH,
@@ -67,6 +68,10 @@
           state.active = raw.active;
         }
         if (typeof raw.open === "boolean") state.open = raw.open;
+        if (raw.version !== 2 && !state.tabs.includes("review")) {
+          const filesIndex = state.tabs.indexOf("files");
+          state.tabs.splice(filesIndex === -1 ? state.tabs.length : filesIndex + 1, 0, "review");
+        }
       }
     } catch {
       /* ignore corrupt or unavailable storage */
@@ -80,6 +85,7 @@
       localStorage.setItem(
         STORAGE_KEY,
         JSON.stringify({
+          version: 2,
           width: state.width,
           tabs: state.tabs,
           active: state.active,
@@ -173,6 +179,8 @@
     if (btn && menu) btn.setAttribute("aria-expanded", String(!menu.hidden));
   }
 
+  let lastNotified = "";
+
   function render() {
     applyWidth();
     document.body.classList.toggle("workspace-open", state.open);
@@ -180,6 +188,15 @@
     renderPanels();
     syncTopTabs();
     updateMenuButton();
+    const key = `${state.open}:${state.active}`;
+    if (key !== lastNotified) {
+      lastNotified = key;
+      document.dispatchEvent(
+        new CustomEvent("par:workspace-change", {
+          detail: { active: state.active, open: state.open },
+        })
+      );
+    }
   }
 
   // ------------------------------------------------------------ panel sync
@@ -284,7 +301,7 @@
   function openTabContent(id) {
     const meta = TABS[id];
     if (!meta) return;
-    if (meta.kind === "placeholder") {
+    if (meta.kind !== "drawer") {
       state.active = id;
       state.open = true;
       saveState();
@@ -531,7 +548,7 @@
     });
     if (window.innerWidth >= 900 && state.open) {
       const active = state.active;
-      if (TABS[active] && TABS[active].kind === "placeholder") {
+      if (TABS[active] && TABS[active].kind !== "drawer") {
         clearDrawerClasses();
         lastPresent = new Set();
         render();

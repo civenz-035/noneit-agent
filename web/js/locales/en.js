@@ -360,4 +360,20 @@ window.PAR_LOCALES.en = {
   "เทอร์มินัล": "Terminal",
   "แท็บนี้พร้อมสำหรับเพิ่มเบราว์เซอร์ในขั้นถัดไป": "This tab is ready for the browser view in the next step.",
   "แท็บนี้พร้อมสำหรับเพิ่มเทอร์มินัลในขั้นถัดไป": "This tab is ready for the terminal view in the next step.",
+
+  // ---------------------------------------------------------- UI review tab
+  "รีวิว UI": "UI review",
+  "ชี้หรือแตะ element ในหน้าแชทเพื่อดูชื่อ แล้วคลิกเพื่อเพิ่มคอมเมนต์ส่งให้ agent อัตโนมัติ":
+    "Hover or tap an element in the chat page to see its name, then click to add a comment and send it to the agent automatically.",
+  "หยุดตรวจสอบ": "Stop inspecting",
+  "เริ่มตรวจสอบ": "Start inspecting",
+  "ยังไม่มีคอมเมนต์": "No comments yet",
+  "พิมพ์คอมเมนต์ถึง agent…": "Write a comment for the agent…",
+  "คอมเมนต์รีวิว": "Review comment",
+  "ส่งให้ agent": "Send to agent",
+  "กำลังตรวจสอบ — ชี้ที่ element แล้วคลิกเพื่อคอมเมนต์":
+    "Inspecting — hover an element, then click to comment.",
+  "ปิดโหมดตรวจสอบ": "Inspection is off.",
+  "ยังไม่ได้พิมพ์คอมเมนต์": "Type a comment first.",
+  "ส่งคอมเมนต์ให้ agent แล้ว": "Comment sent to the agent.",
 };
