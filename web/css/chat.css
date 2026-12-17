@@ -307,6 +307,8 @@
   color: var(--code-text);
   font-family: var(--font-mono);
   font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .msg.agent .text pre {
@@ -350,6 +352,42 @@
 .code-copy:hover {
   background: var(--surface-3);
   color: var(--text);
+}
+
+/* markdown tables: scroll sideways on narrow screens instead of squashing */
+.msg.agent .text .md-table-wrap {
+  margin: 10px 0;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  -webkit-overflow-scrolling: touch;
+}
+
+.msg.agent .text table {
+  border-collapse: collapse;
+  min-width: 100%;
+  font-size: var(--text-sm);
+}
+
+.msg.agent .text th,
+.msg.agent .text td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border-soft);
+  text-align: left;
+  vertical-align: top;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.msg.agent .text th {
+  background: var(--surface-2);
+  font-weight: 650;
+}
+
+.msg.agent .text tbody tr:last-child td {
+  border-bottom: 0;
 }
 
 /* streaming caret + thinking */

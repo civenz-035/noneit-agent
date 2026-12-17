@@ -4,9 +4,9 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-17 18:45 · commit `7bb4ae1` (master)
-> **ไฟล์ค้างแก้:** 8 · **commit ล่าสุด:** feat(ui): add Review tab to inspect elements and send comments to agent
-> **tests:** 315 passed
+> **อัปเดตล่าสุด:** 2026-12-17 23:57 · commit `a4990bc` (master)
+> **ไฟล์ค้างแก้:** 29 · **commit ล่าสุด:** docs: session summary 2026-12-17
+> **tests:** 318 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## เปิด session ใหม่ ทำ 4 อย่างนี้ (60 วินาที)
@@ -56,6 +56,28 @@ python -m pytest -q                    # baseline ต้องเขียว
 - **แท็บรีวิว UI (commit `7bb4ae1`):** `web/js/review.js` + `web/css/review.css` — ชี้เมาส์เห็น highlight + ชื่อ element, คลิกเปิด popover เขียนคอมเมนต์แล้วส่งเข้าแชทผ่าน `PARApp.submitPrompt` อัตโนมัติ, เก็บรายการคอมเมนต์ในแท็บ, โหมดตรวจสอบเปิดอัตโนมัติเมื่อเข้าแท็บ (ข้าม `.view-tabs` และแผงขวา)
 - **Deploy:** `dice-lab` (LightSail) รันด้วย systemd — deploy ล่าสุด `7bb4ae1` (`315 passed` ทั้ง Windows และ Linux, `personal-agent.service` `active`, `/api/health` 200 ok); browser QA 1440×900 + 478px console 0, network 200 ครบ
 
+## Workspace UI Upgrade — Phase 1 (เสร็จแล้ว)
+
+สเปกเต็มอยู่ที่ `docs/prompts/workspace-ui-upgrade.md` — ทำเฉพาะ Phase 1 (แท็บหลายแท็บ + `Open file` tree หลายระดับ) ยังไม่ทำ Phase 2/3
+
+**Tab Registry API (`window.PARWorkspace`, `web/js/workspace.js`)**
+- `open(id)` / `closeTab(id)` / `close()` / `setCollapsed(bool)` / `getState()` → `{ width, open, active, tabs }`
+- `registerLifecycle(id, { onMount, onActivate, onDestroy })` → คืนฟังก์ชัน unregister; เรียกตอนเปิดแท็บครั้งแรก / ทุกครั้งที่ activate / ตอนปิดแท็บ (Phase 2–3 ใช้ cleanup iframe, ResizeObserver, listener)
+- event `par:workspace-tab` บน `document` (`detail: { id, event: "mount" | "activate" | "destroy" }`)
+- `+` menu: `Review` (`CTRL ALT R`), `Browser` (`CTRL ALT B`), `Terminal` (`CTRL ALT T`), `Open file` (`CTRL ALT P`); shortcut ถูกข้ามเมื่อโฟกัสอยู่ใน input/textarea/contenteditable; ปิดแท็บด้วย middle-click ได้; ปุ่มยุบแผง `#workspace-collapse` ท้ายแท็บบาร์
+- แท็บ `files` เปลี่ยนชื่อเป็น `Open file` (id เดิม `files`, panel `#workspace-panel-files`)
+
+**File Tree / Search endpoints (`app/api/routes/workspace.py`, `app/api/routes/workspace_search.py`)**
+- `GET /api/agent/workspace/tree?path=<dir>` — children ของโฟลเดอร์เดียว (lazy load ทีละชั้น, dirs ก่อนแล้ว files, sandbox ใน `WORKSPACE_ROOT`; `..`/absolute/symlink ออกนอกได้ 400)
+- `GET /api/agent/workspace/file?path=<file>` — ตอนนี้คืน `is_binary` (NUL/UTF-8 ไม่ผ่าน → `content=""`), `truncated` ที่ 64KB
+- `GET /api/agent/workspace/search?query=<substr>` (ใหม่, READER) — ค้นชื่อไฟล์แบบ recursive, skip `.git/.venv/venv/node_modules/__pycache__/.pytest_cache/.ruff_cache`, cap depth 10 / 5,000 entries / 200 results → `{ root, matches: [{ path, name, type }], limit_hit }`
+
+**UI (`web/js/files.js`, `web/css/workspace.css`, `web/index.html`)**
+- Split view: ซ้าย `#files-explorer` (ชื่อ root, `Filter files`, tree พับ/กางได้ไม่จำกัดชั้น + indent guide, lazy load, ไอคอน `$_`/`</>`/`M↓`/`{}`, keyboard `ArrowUp/Down/Right/Left/Enter`) — ขวา `#files-viewer` (empty state `Open file` / `Select a file to open`, viewer มีเลขบรรทัด, fallback binary/ตัด 64KB)
+- `Filter files` ยิง `/search` (debounce 180ms), ล้างแล้วคืน expanded state เดิม; คลิกผลค้นหา → expand ไปยังไฟล์/โฟลเดอร์นั้น
+- container query: แผงแคบ ≤470px สลับ explorer ↔ viewer ด้วยคลาส `.is-viewing`; มือถือ `<900px` เป็น full-screen fixed
+- เทสต์: `tests/test_workspace_tree.py` (binary flag, search + skip heavy dirs, encoded traversal 400)
+
 ## บริการที่รันอยู่
 
 | เครื่อง | URL | โหมด |
@@ -71,13 +93,13 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 ## ปัญหา / ข้อจำกัดที่รู้อยู่
 
-- **Baseline tests:** `315 passed` (ทั้ง Windows และ `dice-lab` Linux) — `tests/conftest.py` ล้าง `PAR_API_TOKEN`/`PAR_READONLY_TOKEN` อัตโนมัติระหว่างเทสต์
+- **Baseline tests:** `318 passed` (ทั้ง Windows และ `dice-lab` Linux) — `tests/conftest.py` ล้าง `PAR_API_TOKEN`/`PAR_READONLY_TOKEN` อัตโนมัติระหว่างเทสต์
 - **Workspace pane / Review:** split pane ทำงานเฉพาะ desktop ≥900px (มือถือใช้ drawer เดิม); Browser/Terminal ยังเป็น placeholder; โหมดตรวจสอบของรีวิวจะ intercept คลิกใน `.main`/`.sidebar` (ยกเว้น `.view-tabs` กับแผงขวา) จนกว่าจะกดหยุดตรวจสอบ — ค่า layout เก็บใน `localStorage` key `par_workspace_v1` (version 2)
 - **i18n:** เพิ่มคีย์ใหม่ต้องลง `web/js/locales/en.js` ทุกครั้ง ไม่งั้น `tests/test_i18n_ui.py` fail
 - **UI Proposals:** built-in `UIProposalStore` อยู่ใน memory ของ process เดียว (หายเมื่อ restart, multi-worker ไม่ได้); preview iframe ใช้ `srcdoc` + `sandbox="allow-scripts"` (ไม่มี `allow-same-origin` — รัน JS ของ variant ได้แต่แยก origin); ปุ่มยืนยันเขียนไฟล์จริงและ backup ลง `.backups/ui-proposals/` (runtime data — อย่า commit)
 - **Untracked ที่ห้าม commit:** `server9001.log`, `personal-agent/`, `qa_json_tmp.txt`, `skills/session-summary/`, `skills/verify-and-deploy/` — เป็นไฟล์ของ process/งานอื่น ไม่ใช่ของ session นี้
 - **Shared runtime:** event buffer + active-turn state อยู่ใน memory ของ process เดียว — ต้องรัน uvicorn worker เดียว (multi-worker ต้องใช้ bus ภายนอก); deploy ขึ้น dice-lab แล้ว (`abb2e43`, unit รัน worker เดียว) — CLI เรียกได้ด้วย `.venv/bin/python -m par --url http://100.119.5.0:8000`; Web UI sync ตรวจใน Chrome จริงผ่าน (2 แท็บ + approval ข้ามแท็บ)
-- **Files viewer:** อ่านได้สูงสุด 64KB, ยังแก้ไข/ดาวน์โหลดไม่ได้; search ยังไม่ recursive
+- **Files viewer:** อ่านได้สูงสุด 64KB, ยังแก้ไข/ดาวน์โหลดไม่ได้; `Filter files` เรียก `/api/agent/workspace/search` แบบ recursive (ข้าม `.git/.venv/node_modules/...`, depth 10 / 5,000 entries / 200 results)
 - **i18n:** Thai = source keys, บาง string dynamic (Voice state labels) อาจยังไม่มี mapping ครบ — ตรวจดูเบราว์เซอร์จริงแล้ว fix
 - **ปุ่มคัดลอก (`navigator.clipboard`):** บน `http://<tailscale-ip>:8000` อาจบล็อก (secure context) — มี fallback
 - **Brave Search:** ต้องมี `BRAVE_SEARCH_API_KEY` บนเครื่องนั้น ไม่งั้น fallback DuckDuckGo
@@ -157,6 +179,8 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 ## Changelog (ใหม่ → เก่า)
 
+- `docs: session summary 2026-12-18` — Phase 1 ยังไม่ commit (ไฟล์ค้างแก้): `is_binary` ใน `GET /api/agent/workspace/file` (`app/api/routes/workspace.py`) + `GET /api/agent/workspace/search` (`app/api/routes/workspace_search.py`, ลงทะเบียนใน `app/main.py`) + `tests/test_workspace_tree.py` 3 เทสต์ใหม่ — `318 passed`
+- `a4990bc` docs: session summary 2026-12-17
 - `7bb4ae1` feat(ui): แท็บ **รีวิว UI** — ชี้ดูชื่อ element, คลิกคอมเมนต์แล้วส่งเข้าแชทอัตโนมัติ (`web/js/review.js`, `web/css/review.css`, `web/js/workspace.js`, `web/index.html`, `web/js/locales/en.js`) — 315 passed, browser QA desktop/mobile console 0, deploy dice-lab
 - `82c1285` feat(ui): แผงทำงานด้านขวาแบบ OpenCode — split pane, resizer ลากปรับความกว้าง, แท็บ + เมนู `+` (Browser/Terminal placeholder) (`web/js/workspace.js`, `web/css/workspace.css`, `web/index.html`, `web/js/app.js`, `web/js/files.js`, `web/js/locales/en.js`) — 315 passed, deploy dice-lab
 - `45c3609` feat(ui): เปลี่ยน quick action หน้า welcome เป็น Preview / Voice settings (`web/index.html`, `web/js/app.js`, `web/js/locales/en.js`)

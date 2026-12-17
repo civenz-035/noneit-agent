@@ -17,15 +17,66 @@
   };
   const DRAWER_TABS = ["preview", "files", "approvals"];
   const TAB_ORDER = ["preview", "files", "review", "approvals", "browser", "terminal"];
-  const TABS = {
-    preview: { icon: "🎨", label: "พรีวิว", kind: "drawer" },
-    files: { icon: "📁", label: "ไฟล์", kind: "drawer" },
-    review: { icon: "🔍", label: "รีวิว UI", kind: "panel" },
-    approvals: { icon: "✅", label: "รออนุมัติ", kind: "drawer" },
-    browser: { icon: "🌐", label: "เบราว์เซอร์", kind: "placeholder", badge: "เร็ว ๆ นี้" },
-    terminal: { icon: ">_", label: "เทอร์มินัล", kind: "placeholder", badge: "เร็ว ๆ นี้" },
+  const svg = (body) =>
+    `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  const ICONS = {
+    preview: svg('<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/>'),
+    review: svg('<path d="M4 6h10M4 12h10M4 18h6"/><path d="m15 15 2 2 4-4"/>'),
+    browser: svg('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>'),
+    terminal: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/>'),
+    files: svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
+    approvals: svg('<path d="M20 6 9 17l-5-5"/>'),
+    collapse: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>'),
   };
+  const TABS = {
+    preview: { icon: "preview", label: "พรีวิว", kind: "drawer" },
+    files: { icon: "files", label: "Open file", kind: "drawer" },
+    review: { icon: "review", label: "รีวิว UI", kind: "panel" },
+    approvals: { icon: "approvals", label: "รออนุมัติ", kind: "drawer" },
+    browser: { icon: "browser", label: "เบราว์เซอร์", kind: "placeholder" },
+    terminal: { icon: "terminal", label: "เทอร์มินัล", kind: "placeholder" },
+  };
+  const MENU_ITEMS = [
+    { id: "review", label: "Review", shortcut: "CTRL ALT R" },
+    { id: "browser", label: "Browser", shortcut: "CTRL ALT B" },
+    { id: "terminal", label: "Terminal", shortcut: "CTRL ALT T" },
+    { id: "files", label: "Open file", shortcut: "CTRL ALT P" },
+  ];
+  const SHORTCUTS = { r: "review", b: "browser", t: "terminal", p: "files" };
   const DEFAULT_TABS = ["preview", "files", "review", "approvals"];
+
+  // Tab lifecycle: Phases 2/3 tabs (Preview, Browser) register cleanup here.
+  const lifecycle = new Map();
+  const mounted = new Set();
+
+  function fireHook(id, hook) {
+    const fn = lifecycle.get(id)?.[hook];
+    if (typeof fn !== "function") return;
+    try {
+      fn(id);
+    } catch (error) {
+      console.error(`[workspace] ${id}.${hook} failed`, error);
+    }
+  }
+
+  function dispatchTabEvent(id, event) {
+    document.dispatchEvent(
+      new CustomEvent("par:workspace-tab", { detail: { id, event } })
+    );
+  }
+
+  function registerLifecycle(id, hooks = {}) {
+    if (!TABS[id] || !hooks || typeof hooks !== "object") return () => {};
+    const existing = lifecycle.get(id) || {};
+    lifecycle.set(id, { ...existing, ...hooks });
+    return () => {
+      const current = lifecycle.get(id);
+      if (!current) return;
+      for (const key of Object.keys(hooks)) {
+        if (current[key] === hooks[key]) delete current[key];
+      }
+    };
+  }
 
   const state = {
     width: DEFAULT_WIDTH,
@@ -133,7 +184,7 @@
 
       const icon = document.createElement("span");
       icon.className = "workspace-tab-icon";
-      icon.textContent = meta.icon;
+      icon.innerHTML = ICONS[meta.icon] || "";
       const title = document.createElement("span");
       title.className = "workspace-tab-title";
       title.textContent = label;
@@ -147,6 +198,15 @@
       close.title = t("ปิดแท็บ {name}", { name: label });
       close.addEventListener("click", (event) => {
         event.stopPropagation();
+        closeTab(id);
+      });
+
+      tab.addEventListener("mousedown", (event) => {
+        if (event.button === 1) event.preventDefault();
+      });
+      tab.addEventListener("auxclick", (event) => {
+        if (event.button !== 1) return;
+        event.preventDefault();
         closeTab(id);
       });
 
@@ -337,18 +397,31 @@
 
   function openTab(id) {
     if (!TABS[id]) return;
-    if (!state.tabs.includes(id)) state.tabs.push(id);
+    const isNew = !state.tabs.includes(id);
+    if (isNew) state.tabs.push(id);
     state.active = id;
     state.open = true;
     saveState();
     render();
     openTabContent(id);
+    if (isNew && !mounted.has(id)) {
+      mounted.add(id);
+      fireHook(id, "onMount");
+      dispatchTabEvent(id, "mount");
+    }
+    fireHook(id, "onActivate");
+    dispatchTabEvent(id, "activate");
   }
 
   function closeTab(id) {
     const index = state.tabs.indexOf(id);
     if (index === -1) return;
     state.tabs.splice(index, 1);
+    if (mounted.has(id)) {
+      mounted.delete(id);
+      fireHook(id, "onDestroy");
+      dispatchTabEvent(id, "destroy");
+    }
     if (state.active !== id) {
       saveState();
       render();
@@ -383,39 +456,31 @@
     const menu = $("#workspace-menu");
     if (!menu) return;
     menu.replaceChildren();
-    for (const id of TAB_ORDER) {
-      const meta = TABS[id];
+    for (const item of MENU_ITEMS) {
+      const meta = TABS[item.id];
       if (!meta) continue;
-      if (id === "browser") {
-        const sep = document.createElement("div");
-        sep.className = "workspace-menu-sep";
-        sep.setAttribute("role", "separator");
-        menu.appendChild(sep);
-      }
-      const item = document.createElement("button");
-      item.type = "button";
-      item.className = "workspace-menu-item";
-      item.setAttribute("role", "menuitem");
-      item.dataset.tab = id;
+      const node = document.createElement("button");
+      node.type = "button";
+      node.className = "workspace-menu-item";
+      node.setAttribute("role", "menuitem");
+      node.dataset.tab = item.id;
 
       const icon = document.createElement("span");
       icon.className = "workspace-menu-icon";
-      icon.textContent = meta.icon;
+      icon.innerHTML = ICONS[meta.icon] || "";
       const label = document.createElement("span");
       label.className = "workspace-menu-label";
-      label.textContent = t(meta.label);
-      item.append(icon, label);
-      if (meta.badge) {
-        const badge = document.createElement("span");
-        badge.className = "workspace-menu-kbd";
-        badge.textContent = t(meta.badge);
-        item.appendChild(badge);
-      }
-      item.addEventListener("click", () => {
+      label.textContent = t(item.label);
+      node.append(icon, label);
+      const badge = document.createElement("span");
+      badge.className = "workspace-menu-kbd";
+      badge.textContent = item.shortcut;
+      node.appendChild(badge);
+      node.addEventListener("click", () => {
         closeMenu();
-        openTab(id);
+        openTab(item.id);
       });
-      menu.appendChild(item);
+      menu.appendChild(node);
     }
   }
 
@@ -523,6 +588,39 @@
     });
   }
 
+  function bindShortcuts() {
+    document.addEventListener(
+      "keydown",
+      (event) => {
+        if (!(event.ctrlKey && event.altKey) || event.shiftKey || event.metaKey) return;
+        const target = event.target;
+        if (target && target.closest && target.closest("input, textarea, select, [contenteditable='true'], [contenteditable='']")) {
+          return;
+        }
+        const id = SHORTCUTS[event.key.toLowerCase()];
+        if (!id) return;
+        event.preventDefault();
+        openTab(id);
+      },
+      true
+    );
+  }
+
+  function setCollapsed(collapsed) {
+    state.open = !collapsed;
+    saveState();
+    if (!state.open) clearDrawerClasses();
+    render();
+    if (state.open) openTabContent(state.active);
+  }
+
+  function bindCollapse() {
+    const btn = $("#workspace-collapse");
+    if (!btn) return;
+    btn.innerHTML = ICONS.collapse;
+    btn.addEventListener("click", () => setCollapsed(!state.open));
+  }
+
   // ------------------------------------------------------------ init
 
   function init() {
@@ -532,6 +630,8 @@
     renderMenu();
     bindMenu();
     bindResizer();
+    bindShortcuts();
+    bindCollapse();
     observeBody();
     render();
     document.addEventListener("par:langchange", () => {
@@ -564,6 +664,8 @@
     close: closePane,
     closeTab,
     syncFromBody,
+    registerLifecycle,
+    setCollapsed,
     getState: () => ({
       width: state.width,
       open: state.open,

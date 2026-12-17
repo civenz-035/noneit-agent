@@ -18,6 +18,7 @@ from app.api.routes import (
     ui_proposals,
     voice,
     workspace,
+    workspace_search,
     whatsapp,
 )
 from app.channels import ChannelPolicyStore
@@ -62,6 +63,7 @@ app.include_router(chat.router, prefix="/api")
 app.include_router(agent.router, prefix="/api")
 app.include_router(shared_sessions.router, prefix="/api")
 app.include_router(workspace.router, prefix="/api")
+app.include_router(workspace_search.router, prefix="/api")
 app.include_router(channels.router, prefix="/api")
 app.include_router(commands.router, prefix="/api")
 app.include_router(settings_routes.router, prefix="/api")

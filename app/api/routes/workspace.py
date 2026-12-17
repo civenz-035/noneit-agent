@@ -45,6 +45,17 @@ def _sorted_entries(target: Path) -> List[Dict[str, Any]]:
     return entries
 
 
+def _looks_binary(chunk: bytes) -> bool:
+    """Heuristic: NUL bytes or a text-decode of the sample with runs of \ufffd."""
+    if b"\x00" in chunk:
+        return True
+    try:
+        chunk.decode("utf-8")
+    except UnicodeDecodeError:
+        return True
+    return False
+
+
 def _root_and_candidate(path: str) -> tuple:
     root = get_settings().workspace_root.resolve()
     candidate = (root / path).resolve()
@@ -66,11 +77,14 @@ def read_workspace_file(path: str = Query(..., min_length=1)) -> Dict[str, Any]:
 
     raw = candidate.read_bytes()
     truncated = len(raw) > MAX_ATTACH_BYTES
+    sample = raw[:MAX_ATTACH_BYTES]
+    binary = _looks_binary(sample)
     return {
         "path": candidate.relative_to(root).as_posix(),
         "size": len(raw),
         "truncated": truncated,
-        "content": raw[:MAX_ATTACH_BYTES].decode("utf-8", errors="replace"),
+        "is_binary": binary,
+        "content": "" if binary else sample.decode("utf-8", errors="replace"),
     }
 
 

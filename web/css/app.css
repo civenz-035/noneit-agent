@@ -2692,6 +2692,41 @@ body.files-wide .files-drawer {
   border: 1px solid var(--border-soft);
   font-family: "Cascadia Code", Consolas, monospace;
   font-size: 12px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.files-viewer-body.markdown-body .md-table-wrap {
+  margin: 10px 0;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+}
+
+.files-viewer-body.markdown-body table {
+  border-collapse: collapse;
+  min-width: 100%;
+  font-size: 13px;
+}
+
+.files-viewer-body.markdown-body th,
+.files-viewer-body.markdown-body td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border-soft);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.files-viewer-body.markdown-body th {
+  background: var(--surface-2);
+  font-weight: 650;
+}
+
+.files-viewer-body.markdown-body tbody tr:last-child td {
+  border-bottom: 0;
 }
 
 .files-viewer-body.markdown-body pre {

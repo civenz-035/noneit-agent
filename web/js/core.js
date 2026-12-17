@@ -137,6 +137,40 @@ function renderInline(text) {
 const HEADING_RE = /^\s{0,3}(#{1,6})\s+(.*)$/;
 const BULLET_RE = /^\s{0,3}[-*+]\s+(.*)$/;
 const NUMBER_RE = /^\s{0,3}\d+[.)]\s+(.*)$/;
+const TABLE_ROW_RE = /^\s*\|.*\|\s*$/;
+const TABLE_SEP_RE = /^\s*\|?(?:[\s:|]*-[\s:|-]*)\|?\s*$/;
+
+function splitTableRow(line) {
+  return line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map((cell) => cell.trim());
+}
+
+function renderTable(lines, headerIndex) {
+  const header = splitTableRow(lines[headerIndex]);
+  const rows = [];
+  let i = headerIndex + 2; // header + |---| separator
+  while (i < lines.length && TABLE_ROW_RE.test(lines[i])) {
+    rows.push(splitTableRow(lines[i]));
+    i += 1;
+  }
+  const th = header.map((cell) => `<th>${renderInline(cell)}</th>`).join("");
+  const body = rows
+    .map((cells) =>
+      header
+        .map((_, idx) => `<td>${renderInline(cells[idx] ?? "")}</td>`)
+        .join("")
+    )
+    .map((cells) => `<tr>${cells}</tr>`)
+    .join("");
+  return {
+    html: `<div class="md-table-wrap"><table><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table></div>`,
+    next: i,
+  };
+}
 
 // Groups consecutive list lines (blank lines between them allowed) into
 // real <ul>/<ol> so the transcript stays compact instead of showing every
@@ -148,6 +182,17 @@ function renderBlocks(text) {
   let i = 0;
 
   while (i < lines.length) {
+    if (
+      TABLE_ROW_RE.test(lines[i]) &&
+      i + 1 < lines.length &&
+      TABLE_SEP_RE.test(lines[i + 1])
+    ) {
+      const table = renderTable(lines, i);
+      out.push(table.html);
+      i = table.next;
+      continue;
+    }
+
     const heading = lines[i].match(HEADING_RE);
     if (heading) {
       const level = heading[1].length;

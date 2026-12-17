@@ -105,3 +105,40 @@ def test_reader_cannot_browse_or_set_root(client, monkeypatch):
     assert (
         client.post("/api/agent/workspace/root", json={"path": "C:/"}).status_code == 403
     )
+
+
+def test_file_endpoint_flags_binary_content(client, workspace):
+    client.post("/api/agent/workspace/root", json={"path": str(workspace)})
+    (workspace / "blob.bin").write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")
+
+    got = client.get("/api/agent/workspace/file", params={"path": "blob.bin"}).json()
+    assert got["is_binary"] is True
+    assert got["content"] == ""
+    assert client.get("/api/agent/workspace/file", params={"path": "notes.md"}).json()["is_binary"] is False
+
+
+def test_search_returns_nested_matches_and_skips_heavy_dirs(client, workspace):
+    client.post("/api/agent/workspace/root", json={"path": str(workspace)})
+    nested = workspace / "sub" / "deep" / "deeper"
+    nested.mkdir(parents=True)
+    (nested / "target_file.txt").write_text("x", encoding="utf-8")
+    heavy = workspace / "node_modules" / "pkg"
+    heavy.mkdir(parents=True)
+    (heavy / "target_in_heavy.txt").write_text("x", encoding="utf-8")
+
+    got = client.get("/api/agent/workspace/search", params={"query": "target"}).json()
+    paths = [m["path"] for m in got["matches"]]
+    assert "sub/deep/deeper/target_file.txt" in paths
+    assert all("node_modules" not in p for p in paths)
+
+    # directory name match reports the dir type
+    dir_hits = client.get("/api/agent/workspace/search", params={"query": "deep"}).json()["matches"]
+    assert any(m["path"] == "sub/deep" and m["type"] == "dir" for m in dir_hits)
+
+
+def test_search_rejects_encoded_traversal_and_empty_query(client, workspace):
+    client.post("/api/agent/workspace/root", json={"path": str(workspace)})
+    assert client.get("/api/agent/workspace/search", params={"query": ""}).status_code == 422
+    # tree/file endpoints reject URL-encoded traversal too (raw encoded query)
+    assert client.get("/api/agent/workspace/tree?path=%2e%2e%2f").status_code == 400
+    assert client.get("/api/agent/workspace/file?path=..%2f..%2fsecret").status_code == 400

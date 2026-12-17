@@ -542,6 +542,7 @@
           <button id="workspace-add" class="workspace-icon-btn" type="button" aria-haspopup="menu" aria-expanded="false" data-i18n-title="เพิ่มแท็บ" title="เพิ่มแท็บ">+</button>
           <div id="workspace-menu" class="workspace-menu" role="menu" hidden></div>
         </div>
+        <button id="workspace-collapse" class="workspace-icon-btn" type="button" data-i18n-title="ย่อแผงทำงาน" data-i18n-aria-label="ย่อแผงทำงาน" title="ย่อแผงทำงาน" aria-label="ย่อแผงทำงาน"></button>
       </div>
       <div class="workspace-bodies" id="workspace-bodies">
         <div class="workspace-tab-panel" id="workspace-panel-preview" data-tab-panel="preview" role="tabpanel" hidden>
@@ -582,43 +583,58 @@
         </div>
 
         <div class="workspace-tab-panel" id="workspace-panel-files" data-tab-panel="files" role="tabpanel" hidden>
-          <aside class="drawer files-drawer" id="files-drawer" data-i18n-aria-label="ไฟล์ใน workspace" aria-label="ไฟล์ใน workspace">
-            <div class="drawer-head">
-              <div class="files-head-text">
-                <h2 data-i18n="ไฟล์">ไฟล์</h2>
-                <p class="muted tiny" id="files-root-label" title="workspace root">—</p>
-              </div>
-              <div class="drawer-head-actions">
-                <button id="files-open-folder" class="icon-btn ghost" type="button" data-i18n-title="เปิดโฟลเดอร์อื่นเป็น workspace" title="เปิดโฟลเดอร์อื่นเป็น workspace">📂</button>
-                <button id="files-refresh" class="icon-btn ghost" type="button" data-i18n-title="รีเฟรช" title="รีเฟรช">↻</button>
-                <button id="files-expand" class="icon-btn ghost" type="button" data-i18n-title="ขยายแผงไฟล์" title="ขยายแผงไฟล์" aria-pressed="false">⤢</button>
-                <button id="files-close" class="icon-btn ghost" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
-              </div>
-            </div>
-            <div class="files-toolbar">
-              <input id="files-search" type="search" data-i18n-placeholder="ค้นหาไฟล์…" placeholder="ค้นหาไฟล์…" autocomplete="off" />
-            </div>
-            <div id="files-tree" class="files-tree" role="tree"></div>
-            <div id="files-viewer" class="files-viewer" hidden>
-              <div class="files-viewer-head">
-                <button id="files-back" class="icon-btn ghost" type="button" data-i18n-title="กลับไปรายการไฟล์" title="กลับไปรายการไฟล์">←</button>
-                <div class="files-viewer-title">
-                  <span id="files-viewer-name" class="files-viewer-name"></span>
-                  <span id="files-viewer-meta" class="muted tiny files-viewer-meta"></span>
+          <div class="files-split" id="files-split">
+            <aside class="files-explorer" id="files-explorer" data-i18n-aria-label="ไฟล์ใน workspace" aria-label="ไฟล์ใน workspace">
+              <div class="files-explorer-head">
+                <span class="files-explorer-glyph" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="16" rx="1.5"/><path d="M13 6h8M13 10h8M13 14h5"/></svg>
+                </span>
+                <h2 id="files-root-name" class="files-root-name" title="workspace root">workspace</h2>
+                <div class="drawer-head-actions">
+                  <button id="files-open-folder" class="icon-btn ghost" type="button" data-i18n-title="เปิดโฟลเดอร์อื่นเป็น workspace" title="เปิดโฟลเดอร์อื่นเป็น workspace">📂</button>
+                  <button id="files-refresh" class="icon-btn ghost" type="button" data-i18n-title="รีเฟรช" title="รีเฟรช">↻</button>
+                  <button id="files-expand" class="icon-btn ghost" type="button" data-i18n-title="ขยายแผงไฟล์" title="ขยายแผงไฟล์" aria-pressed="false">⤢</button>
+                  <button id="files-close" class="icon-btn ghost" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
                 </div>
-                <button id="files-copy" class="icon-btn ghost" type="button" data-i18n-title="คัดลอกเนื้อหา" title="คัดลอกเนื้อหา">⧉</button>
               </div>
-              <div class="files-viewer-tools">
-                <div id="files-viewer-mode" class="segmented" role="group" data-i18n-aria-label="โหมดแสดงผล" aria-label="โหมดแสดงผล" hidden>
-                  <button id="files-mode-rendered" class="segment is-active" type="button">Rendered</button>
-                  <button id="files-mode-raw" class="segment" type="button">Raw</button>
+              <div class="files-toolbar">
+                <span class="files-search-glyph" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                </span>
+                <input id="files-search" type="search" placeholder="Filter files" autocomplete="off" spellcheck="false" data-i18n-placeholder="กรองไฟล์…" data-i18n-aria-label="กรองไฟล์" aria-label="กรองไฟล์" />
+              </div>
+              <div id="files-tree" class="files-tree" role="tree" aria-label="ไฟล์" tabindex="0"></div>
+            </aside>
+            <section class="files-viewer" id="files-viewer" data-i18n-aria-label="เนื้อหาไฟล์" aria-label="เนื้อหาไฟล์">
+              <div id="files-viewer-empty" class="files-viewer-empty">
+                <span class="files-viewer-empty-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/></svg>
+                </span>
+                <p class="files-viewer-empty-title">Open file</p>
+                <p class="files-viewer-empty-sub">Select a file to open</p>
+              </div>
+              <div class="files-viewer-content" id="files-viewer-content" hidden>
+                <div class="files-viewer-head">
+                  <button id="files-back" class="icon-btn ghost" type="button" data-i18n-title="กลับไปรายการไฟล์" title="กลับไปรายการไฟล์">←</button>
+                  <div class="files-viewer-title">
+                    <span id="files-viewer-name" class="files-viewer-name"></span>
+                    <span id="files-viewer-meta" class="muted tiny files-viewer-meta"></span>
+                  </div>
+                  <div class="files-viewer-tools">
+                    <div id="files-viewer-mode" class="segmented" role="group" data-i18n-aria-label="โหมดแสดงผล" aria-label="โหมดแสดงผล" hidden>
+                      <button id="files-mode-rendered" class="segment is-active" type="button">Rendered</button>
+                      <button id="files-mode-raw" class="segment" type="button">Raw</button>
+                    </div>
+                    <button id="files-attach" class="chip-btn" type="button" data-i18n-title="แนบไฟล์นี้เป็น context" title="แนบไฟล์นี้เป็น context" data-i18n="แนบเป็น context">แนบเป็น context</button>
+                    <button id="files-copy" class="icon-btn ghost" type="button" data-i18n-title="คัดลอกเนื้อหา" title="คัดลอกเนื้อหา">⧉</button>
+                  </div>
                 </div>
-                <button id="files-attach" class="chip-btn" type="button" data-i18n-title="แนบไฟล์นี้เป็น context" title="แนบไฟล์นี้เป็น context" data-i18n="แนบเป็น context">แนบเป็น context</button>
+                <div id="files-viewer-notice" class="files-viewer-notice" hidden></div>
+                <div id="files-viewer-md" class="files-viewer-body markdown-body" hidden></div>
+                <div id="files-viewer-raw" class="files-viewer-body files-code" hidden></div>
               </div>
-              <div id="files-viewer-md" class="files-viewer-body markdown-body" hidden></div>
-              <pre id="files-viewer-raw" class="files-viewer-body" hidden></pre>
-            </div>
-          </aside>
+            </section>
+          </div>
         </div>
 
         <div class="workspace-tab-panel" id="workspace-panel-review" data-tab-panel="review" role="tabpanel" hidden>

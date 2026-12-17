@@ -1,28 +1,68 @@
-/* Files panel + workspace picker (open folder / open file like an IDE).
+/* Open file explorer — nested lazy file tree + split file viewer (IDE-style).
  * Classic script (no build step) loaded after composer.js and before app.js.
- * Talks to /api/agent/workspace/{tree,file,root,browse}. app.js calls
+ * Talks to /api/agent/workspace/{tree,file,root,browse,search}. app.js calls
  * PARFiles.init() once auth is settled.
  */
 (() => {
   const $ = (sel) => document.querySelector(sel);
   const t = (text, vars) => (window.PARI18n ? window.PARI18n.t(text, vars) : text);
 
+  const HEAVY_DIRS = new Set([
+    ".git", ".venv", "venv", "node_modules", "__pycache__",
+    ".pytest_cache", ".ruff_cache", "dist", "build", ".next",
+  ]);
+  const CODE_EXT = /\.(py|js|mjs|cjs|ts|tsx|jsx|json|css|scss|html|htm|vue|svelte|go|rs|java|c|h|cpp|hpp|rb|php|sql|xml|txt)$/i;
+
+  const svg = (body, size = 14) =>
+    `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  const ICONS = {
+    chevronRight: svg('<path d="m9 6 6 6-6 6"/>', 13),
+    chevronDown: svg('<path d="m6 9 6 6 6-6"/>', 13),
+    folder: svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
+    folderOpen: svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v2H5.5a2 2 0 0 0-1.9 1.4L3 15z"/><path d="M3.6 15.2 5.4 10h14.2l-1.8 5.8a2 2 0 0 1-1.9 1.4H5.5a2 2 0 0 1-1.9-1.4z"/>'),
+    file: svg('<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>'),
+  };
+
   const files = {
     root: "",
     rootSource: "env",
-    path: ".",            // relative dir shown in the tree
-    entries: [],
+    dirs: new Map(),      // dir path ("" = root) -> entries[] (sorted, dirs first)
+    errors: new Map(),    // dir path -> error message
+    loading: new Set(),
+    expanded: new Set(),
     query: "",
-    expanded: new Set(),  // expanded dir paths
-    view: null,           // { path, content, truncated, isMd, rendered }
+    search: { results: null, loading: false, error: "", token: 0 },
+    view: null,           // { path, content, size, lines, truncated, isBinary, isMd, mode }
     picker: { mode: "folder", path: "", parent: null },
   };
+  let searchTimer = null;
 
   function api(path, options) {
     return fetch(path, { credentials: "same-origin", ...options });
   }
 
-  // ------------------------------------------------------------ tree
+  function el(text, className) {
+    const node = document.createElement("div");
+    if (className) node.className = className;
+    node.textContent = text;
+    return node;
+  }
+
+  function joinPath(base, name) {
+    if (!base || base === ".") return name;
+    return `${base}/${name}`;
+  }
+
+  function parentPath(path) {
+    const idx = path.lastIndexOf("/");
+    return idx === -1 ? "." : path.slice(0, idx);
+  }
+
+  function dirKey(path) {
+    return !path || path === "." ? "" : path;
+  }
+
+  // ------------------------------------------------------------ root
 
   async function loadRoot() {
     try {
@@ -30,9 +70,10 @@
       const data = await res.json();
       files.root = data.root || "";
       files.rootSource = data.source || "env";
-      const label = $("#files-root-label");
+      const name = files.root.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || files.root;
+      const label = $("#files-root-name");
       if (label) {
-        label.textContent = files.root;
+        label.textContent = name;
         label.title = t("{root} (มาจาก {source})", {
           root: files.root,
           source: files.rootSource === "override" ? "UI" : ".env",
@@ -46,127 +87,349 @@
     }
   }
 
-  async function loadTree(path) {
-    const tree = $("#files-tree");
-    if (!tree) return;
+  // ------------------------------------------------------------ tree data
+
+  async function fetchDir(path) {
+    const key = dirKey(path);
+    if (files.dirs.has(key)) return files.dirs.get(key);
+    const res = await api(`/api/agent/workspace/tree?path=${encodeURIComponent(key || ".")}`);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+    const entries = data.entries || [];
+    files.dirs.set(key, entries);
+    files.errors.delete(key);
+    return entries;
+  }
+
+  async function loadTree({ force = false } = {}) {
+    if (force) {
+      files.dirs.clear();
+      files.errors.clear();
+      files.expanded.clear();
+    }
+    files.loading.add("");
+    renderTree();
     try {
-      const res = await api(`/api/agent/workspace/tree?path=${encodeURIComponent(path)}`);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
-      files.path = data.path;
-      files.entries = data.entries || [];
-      renderTree();
+      await fetchDir(".");
     } catch (error) {
-      tree.replaceChildren(
-        el(t("โหลดไม่ได้: {message}", { message: error.message }), "files-empty")
-      );
+      files.errors.set("", error.message);
+    } finally {
+      files.loading.delete("");
+      renderTree();
     }
   }
 
-  function el(text, className) {
-    const node = document.createElement("div");
-    if (className) node.className = className;
-    node.textContent = text;
-    return node;
+  async function toggleDir(path) {
+    if (files.expanded.has(path)) {
+      files.expanded.delete(path);
+      renderTree();
+      return;
+    }
+    files.expanded.add(path);
+    if (!files.dirs.has(path)) {
+      files.loading.add(path);
+      renderTree();
+      try {
+        await fetchDir(path);
+      } catch (error) {
+        files.expanded.delete(path);
+        files.errors.set(path, error.message);
+      } finally {
+        files.loading.delete(path);
+      }
+    }
+    renderTree();
   }
 
-  function entryIcon(entry) {
-    if (entry.type === "dir") return "📁";
-    return "📄";
+  // ------------------------------------------------------------ tree render
+
+  function fileBadge(name) {
+    const lower = name.toLowerCase();
+    if (/\.(sh|bash|zsh|ps1)$/.test(lower)) return '<span class="tree-file-badge is-shell">$_</span>';
+    if (lower.endsWith(".md")) return '<span class="tree-file-badge is-md">M&darr;</span>';
+    if (/\.(json|ya?ml|toml|ini|cfg)$/.test(lower)) return '<span class="tree-file-badge is-code">{}</span>';
+    if (CODE_EXT.test(lower)) return '<span class="tree-file-badge is-code">&lt;/&gt;</span>';
+    return `<span class="tree-file-badge is-generic">${ICONS.file}</span>`;
   }
 
-  function matches(entry) {
-    if (!files.query) return true;
-    return entry.name.toLowerCase().includes(files.query.toLowerCase());
+  function makeRow({ path, name, type, depth, expanded, onOpen }) {
+    const row = document.createElement("div");
+    row.className = "tree-row";
+    row.dataset.path = path;
+    row.dataset.type = type;
+    row.tabIndex = -1;
+    row.title = path;
+    row.style.setProperty("--depth", String(depth));
+    if (type === "dir") {
+      row.classList.add("is-dir");
+      row.setAttribute("role", "treeitem");
+      row.setAttribute("aria-expanded", expanded ? "true" : "false");
+    } else {
+      row.classList.add("is-file");
+      row.setAttribute("role", "treeitem");
+    }
+    if (files.view && files.view.path === path) row.classList.add("is-selected");
+
+    const twisty = document.createElement("span");
+    twisty.className = "tree-twisty";
+    twisty.innerHTML = type === "dir" ? (expanded ? ICONS.chevronDown : ICONS.chevronRight) : "";
+    const icon = document.createElement("span");
+    icon.className = "tree-icon";
+    icon.innerHTML = type === "dir" ? (expanded ? ICONS.folderOpen : ICONS.folder) : fileBadge(name);
+    const label = document.createElement("span");
+    label.className = "tree-name";
+    label.textContent = name;
+    row.append(twisty, icon, label);
+
+    row.addEventListener("click", () => {
+      if (onOpen) onOpen();
+      else if (type === "dir") toggleDir(path);
+      else openFile(path);
+    });
+    row.addEventListener("focus", () => setActiveRow(path));
+    return row;
+  }
+
+  function renderDirChildren(container, path, depth) {
+    const entries = files.dirs.get(path) || [];
+    for (const entry of entries) {
+      const childPath = joinPath(path, entry.name);
+      const isDir = entry.type === "dir";
+      const expanded = isDir && files.expanded.has(childPath);
+      container.appendChild(
+        makeRow({ path: childPath, name: entry.name, type: entry.type, depth, expanded })
+      );
+      if (isDir && expanded) {
+        const group = document.createElement("div");
+        group.className = "tree-children";
+        group.setAttribute("role", "group");
+        if (files.dirs.has(childPath)) {
+          if (!files.dirs.get(childPath).length) {
+            group.appendChild(el(t("โฟลเดอร์ว่าง"), "files-empty tree-empty"));
+          } else {
+            renderDirChildren(group, childPath, depth + 1);
+          }
+        } else if (files.errors.has(childPath)) {
+          group.appendChild(
+            el(t("เข้าไม่ได้: {message}", { message: files.errors.get(childPath) }), "files-empty tree-empty")
+          );
+        } else {
+          group.appendChild(el(t("กำลังโหลด…"), "files-empty tree-empty"));
+        }
+        container.appendChild(group);
+      }
+    }
+  }
+
+  function renderSearchResults(tree) {
+    if (files.search.loading) {
+      tree.appendChild(el(t("กำลังโหลด…"), "files-empty"));
+      return;
+    }
+    if (files.search.error) {
+      tree.appendChild(el(t("โหลดไม่ได้: {message}", { message: files.search.error }), "files-empty"));
+      return;
+    }
+    if (!files.search.results || !files.search.results.length) {
+      tree.appendChild(el(t("ไม่พบไฟล์"), "files-empty"));
+      return;
+    }
+    for (const match of files.search.results) {
+      const row = makeRow({
+        path: match.path,
+        name: match.name,
+        type: match.type,
+        depth: 0,
+        expanded: false,
+        onOpen: () => revealPath(match.path, match.type !== "dir"),
+      });
+      row.querySelector(".tree-twisty").innerHTML = "";
+      const nameEl = row.querySelector(".tree-name");
+      if (match.path.includes("/")) {
+        nameEl.textContent = match.path;
+        row.classList.add("has-prefix");
+      }
+      tree.appendChild(row);
+    }
   }
 
   function renderTree() {
     const tree = $("#files-tree");
     if (!tree) return;
     tree.replaceChildren();
-
-    if (files.path !== ".") {
-      const up = document.createElement("button");
-      up.type = "button";
-      up.className = "tree-row tree-up";
-      up.textContent = "↩ ..";
-      up.addEventListener("click", () => loadTree(parentPath(files.path)));
-      tree.appendChild(up);
+    if (files.query) {
+      renderSearchResults(tree);
+      syncTabIndex(tree);
+      return;
     }
-
-    const shown = files.entries.filter(matches);
-    if (shown.length === 0) {
+    if (!files.dirs.has("")) {
       tree.appendChild(
-        el(t(files.query ? "ไม่พบไฟล์" : "โฟลเดอร์ว่าง"), "files-empty")
+        el(files.errors.has("") ? t("โหลดไม่ได้: {message}", { message: files.errors.get("") }) : t("กำลังโหลด…"), "files-empty")
       );
       return;
     }
-
-    for (const entry of shown) {
-      const row = document.createElement("button");
-      row.type = "button";
-      row.className = "tree-row";
-      row.textContent = `${entryIcon(entry)} ${entry.name}`;
-      if (entry.type === "dir") {
-        row.classList.add("is-dir");
-        row.addEventListener("click", () => {
-          const next = joinPath(files.path, entry.name);
-          if (files.expanded.has(next)) {
-            files.expanded.delete(next);
-            loadTree(files.path);
-          } else {
-            files.expanded.add(next);
-            loadTree(next);
-          }
-        });
-      } else {
-        const rel = joinPath(files.path, entry.name);
-        row.addEventListener("click", () => openFile(rel));
-      }
-      tree.appendChild(row);
+    if (!files.dirs.get("").length) {
+      tree.appendChild(el(t("โฟลเดอร์ว่าง"), "files-empty"));
+      return;
     }
+    renderDirChildren(tree, "", 0);
+    syncTabIndex(tree);
   }
 
-  function joinPath(base, name) {
-    if (!base || base === ".") return name;
-    return `${base}/${name}`;
+  function syncTabIndex(tree) {
+    const rows = tree.querySelectorAll(".tree-row");
+    let focused = false;
+    for (const row of rows) {
+      row.tabIndex = -1;
+    }
+    for (const row of rows) {
+      if (row.classList.contains("is-selected") || row.dataset.path === activeRow) {
+        row.tabIndex = 0;
+        focused = true;
+        break;
+      }
+    }
+    if (!focused && rows.length) rows[0].tabIndex = 0;
   }
 
-  function parentPath(path) {
-    const idx = path.lastIndexOf("/");
-    return idx === -1 ? "." : path.slice(0, idx);
+  let activeRow = null;
+  function setActiveRow(path) {
+    activeRow = path;
+    syncTabIndex($("#files-tree"));
+  }
+
+  function focusPath(path) {
+    const row = document.querySelector(
+      `#files-tree .tree-row[data-path="${CSS.escape(path)}"]`
+    );
+    if (!row) return false;
+    row.tabIndex = 0;
+    row.focus();
+    row.scrollIntoView({ block: "nearest" });
+    return true;
+  }
+
+  // ------------------------------------------------------------ search
+
+  function onSearchInput(value) {
+    files.query = value.trim();
+    files.search.results = null;
+    files.search.error = "";
+    files.search.token += 1;
+    window.clearTimeout(searchTimer);
+    if (!files.query) {
+      files.search.loading = false;
+      renderTree();
+      return;
+    }
+    files.search.loading = true;
+    renderTree();
+    const token = files.search.token;
+    searchTimer = window.setTimeout(async () => {
+      try {
+        const res = await api(
+          `/api/agent/workspace/search?query=${encodeURIComponent(files.query)}`
+        );
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        if (token !== files.search.token) return;
+        files.search.results = data.matches || [];
+      } catch (error) {
+        if (token !== files.search.token) return;
+        files.search.results = [];
+        files.search.error = error.message;
+      } finally {
+        if (token === files.search.token) {
+          files.search.loading = false;
+          renderTree();
+        }
+      }
+    }, 180);
+  }
+
+  function clearSearch() {
+    files.query = "";
+    files.search.results = null;
+    files.search.error = "";
+    files.search.loading = false;
+    const input = $("#files-search");
+    if (input) input.value = "";
+  }
+
+  async function revealPath(target, isFile) {
+    const dirPath = isFile ? parentPath(target) : target;
+    const parts = !dirPath || dirPath === "." ? [] : dirPath.split("/");
+    let acc = "";
+    for (const part of parts) {
+      acc = joinPath(acc, part);
+      files.expanded.add(acc);
+      try {
+        await fetchDir(acc);
+      } catch {
+        break;
+      }
+    }
+    clearSearch();
+    renderTree();
+    focusPath(target);
+    if (isFile) openFile(target);
+  }
+
+  // ------------------------------------------------------------ keyboard nav
+
+  function visibleRows() {
+    return [...document.querySelectorAll("#files-tree .tree-row")];
+  }
+
+  function moveFocus(row) {
+    if (!row) return;
+    row.tabIndex = 0;
+    row.focus();
+    row.scrollIntoView({ block: "nearest" });
+  }
+
+  function onTreeKeydown(event) {
+    if (event.target && event.target.id === "files-search") return;
+    const rows = visibleRows();
+    if (!rows.length) return;
+    const current = event.target.closest?.(".tree-row");
+    const index = current ? rows.indexOf(current) : -1;
+    const key = event.key;
+
+    if (key === "ArrowDown" || key === "ArrowUp") {
+      event.preventDefault();
+      if (index === -1) {
+        moveFocus(rows[0]);
+        return;
+      }
+      const next = key === "ArrowDown" ? rows[index + 1] : rows[index - 1];
+      if (next) moveFocus(next);
+    } else if (key === "ArrowRight" && current) {
+      event.preventDefault();
+      if (current.dataset.type !== "dir") return;
+      const path = current.dataset.path;
+      if (current.getAttribute("aria-expanded") === "true") {
+        const child = rows[index + 1];
+        if (child && child.dataset.path.startsWith(`${path}/`)) moveFocus(child);
+      } else {
+        toggleDir(path).then(() => focusPath(path));
+      }
+    } else if (key === "ArrowLeft" && current) {
+      event.preventDefault();
+      const path = current.dataset.path;
+      if (current.dataset.type === "dir" && current.getAttribute("aria-expanded") === "true") {
+        toggleDir(path).then(() => focusPath(path));
+        return;
+      }
+      const parent = parentPath(path);
+      if (parent && parent !== ".") focusPath(parent);
+    } else if ((key === "Enter" || key === " ") && current) {
+      event.preventDefault();
+      current.click();
+    }
   }
 
   // ------------------------------------------------------------ viewer
-
-  async function openFile(relPath) {
-    const viewer = $("#files-viewer");
-    const tree = $("#files-tree");
-    if (!viewer || !tree) return;
-    try {
-      const res = await api(`/api/agent/workspace/file?path=${encodeURIComponent(relPath)}`);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
-      const content = data.content || "";
-      const lineCount = content
-        ? content.split(/\r?\n/).length - (content.endsWith("\n") ? 1 : 0)
-        : 0;
-      files.view = {
-        path: data.path,
-        content,
-        size: data.size ?? content.length,
-        lines: lineCount,
-        truncated: data.truncated,
-        isMd: data.path.toLowerCase().endsWith(".md"),
-        mode: "rendered",
-      };
-      renderViewer();
-      viewer.hidden = false;
-      tree.hidden = true;
-    } catch (error) {
-      window.alert(t("เปิดไฟล์ไม่ได้: {message}", { message: error.message }));
-    }
-  }
 
   function formatBytes(bytes) {
     const value = Number(bytes) || 0;
@@ -174,13 +437,82 @@
     return `${(value / 1024).toFixed(1)} KB`;
   }
 
+  function countLines(content) {
+    if (!content) return 0;
+    return content.split(/\r?\n/).length - (content.endsWith("\n") ? 1 : 0);
+  }
+
+  async function openFile(relPath) {
+    try {
+      const res = await api(`/api/agent/workspace/file?path=${encodeURIComponent(relPath)}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+      const content = data.content || "";
+      files.view = {
+        path: data.path,
+        content,
+        size: data.size ?? content.length,
+        lines: countLines(content),
+        truncated: Boolean(data.truncated),
+        isBinary: Boolean(data.is_binary),
+        isMd: data.path.toLowerCase().endsWith(".md") && !data.is_binary,
+        mode: "rendered",
+      };
+      renderViewer();
+    } catch (error) {
+      files.view = { error: error.message };
+      renderViewer();
+    }
+  }
+
+  function renderCodeView(container, content) {
+    container.replaceChildren();
+    const lines = content ? content.split(/\r?\n/) : [""];
+    if (lines.length > 1 && lines[lines.length - 1] === "") lines.pop();
+    const gutter = document.createElement("span");
+    gutter.className = "files-code-gutter";
+    gutter.setAttribute("aria-hidden", "true");
+    gutter.textContent = lines.map((_, i) => i + 1).join("\n");
+    const code = document.createElement("pre");
+    code.className = "files-code-text";
+    code.textContent = content || " ";
+    container.append(gutter, code);
+  }
+
   function renderViewer() {
     const view = files.view;
-    if (!view) return;
+    const empty = $("#files-viewer-empty");
+    const content = $("#files-viewer-content");
+    const notice = $("#files-viewer-notice");
     const mdBox = $("#files-viewer-md");
     const rawBox = $("#files-viewer-raw");
     const modeBox = $("#files-viewer-mode");
+    if (!empty || !content) return;
+
+    $("#files-split")?.classList.toggle("is-viewing", Boolean(view));
+    renderTree();
+    if (!view) {
+      empty.hidden = false;
+      content.hidden = true;
+      notice.hidden = true;
+      return;
+    }
+    empty.hidden = true;
+    content.hidden = false;
+
+    if (view.error) {
+      $("#files-viewer-name").textContent = "";
+      $("#files-viewer-meta").textContent = "";
+      modeBox.hidden = true;
+      mdBox.hidden = true;
+      rawBox.hidden = true;
+      notice.hidden = false;
+      notice.textContent = t("เปิดไฟล์ไม่ได้: {message}", { message: view.error });
+      return;
+    }
+
     $("#files-viewer-name").textContent = view.path;
+    $("#files-viewer-name").title = view.path;
     $("#files-viewer-meta").textContent = [
       t("{lines} บรรทัด", { lines: view.lines }),
       formatBytes(view.size),
@@ -189,21 +521,28 @@
       .filter(Boolean)
       .join(" · ");
 
-    if (modeBox) {
-      modeBox.hidden = !view.isMd;
-      $("#files-mode-rendered")?.classList.toggle(
-        "is-active",
-        view.mode !== "raw"
-      );
+    if (view.isBinary) {
+      modeBox.hidden = true;
+      mdBox.hidden = true;
+      rawBox.hidden = true;
+      notice.hidden = false;
+      notice.textContent = t("ไฟล์ไบนารี — ไม่แสดงเนื้อหา ({size})", { size: formatBytes(view.size) });
+      return;
+    }
+    notice.hidden = true;
+
+    const showRendered = view.isMd && view.mode !== "raw" && window.renderMarkdownSimple;
+    modeBox.hidden = !view.isMd;
+    if (view.isMd) {
+      $("#files-mode-rendered")?.classList.toggle("is-active", view.mode !== "raw");
       $("#files-mode-raw")?.classList.toggle("is-active", view.mode === "raw");
     }
-
-    if (view.isMd && view.mode !== "raw" && window.renderMarkdownSimple) {
+    if (showRendered) {
       mdBox.innerHTML = window.renderMarkdownSimple(view.content);
       mdBox.hidden = false;
       rawBox.hidden = true;
     } else {
-      rawBox.textContent = view.content;
+      renderCodeView(rawBox, view.content);
       rawBox.hidden = false;
       mdBox.hidden = true;
     }
@@ -211,8 +550,7 @@
 
   function closeViewer() {
     files.view = null;
-    $("#files-viewer").hidden = true;
-    $("#files-tree").hidden = false;
+    renderViewer();
   }
 
   // ------------------------------------------------------------ panel
@@ -228,7 +566,7 @@
     document.body.classList.add("files-open");
     syncActiveTab("view-tab-files");
     syncBackdrop();
-    if (!files.entries.length) loadTree(files.path);
+    if (!files.dirs.has("")) loadTree();
   }
 
   function closePanel() {
@@ -296,7 +634,7 @@
         const row = document.createElement("button");
         row.type = "button";
         row.className = `tree-row${entry.type === "dir" ? " is-dir" : ""}`;
-        row.textContent = `${entryIcon(entry)} ${entry.name}`;
+        row.textContent = `${entry.type === "dir" ? "📁" : "📄"} ${entry.name}`;
         const child = joinPath(data.path, entry.name);
         if (entry.type === "dir") {
           row.addEventListener("click", () => browsePicker(child));
@@ -336,9 +674,9 @@
       if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
       $("#ws-picker-modal").hidden = true;
       files.expanded.clear();
-      files.path = ".";
+      files.view = null;
       await loadRoot();
-      await loadTree(".");
+      await loadTree({ force: true });
     } catch (err) {
       error.textContent = t("เปิดไม่ได้: {message}", { message: err.message });
     }
@@ -356,39 +694,36 @@
     }
     $("#files-close")?.addEventListener("click", closePanel);
     $("#files-refresh")?.addEventListener("click", () => {
-      files.path = ".";
-      loadRoot().then(() => loadTree("."));
+      loadRoot().then(() => loadTree({ force: true }));
     });
     $("#files-open-folder")?.addEventListener("click", () => openPicker("folder"));
-    $("#files-expand")?.addEventListener("click", () => {
-      const wide = document.body.classList.toggle("files-wide");
-      const btn = $("#files-expand");
-      if (btn) {
-        btn.textContent = wide ? "⤡" : "⤢";
-        btn.title = t(wide ? "ย่อแผงไฟล์" : "ขยายแผงไฟล์");
-        btn.setAttribute("aria-pressed", wide ? "true" : "false");
-      }
+    $("#files-expand")?.addEventListener("click", (event) => {
+      const split = $("#files-split");
+      const wide = split?.classList.toggle("is-wide") || false;
+      event.currentTarget.setAttribute("aria-pressed", wide ? "true" : "false");
     });
     $("#files-mode-rendered")?.addEventListener("click", () => {
-      if (!files.view) return;
+      if (!files.view || files.view.isBinary) return;
       files.view.mode = "rendered";
       renderViewer();
     });
     $("#files-mode-raw")?.addEventListener("click", () => {
-      if (!files.view) return;
+      if (!files.view || files.view.isBinary) return;
       files.view.mode = "raw";
       renderViewer();
     });
     $("#files-back")?.addEventListener("click", closeViewer);
     $("#files-search")?.addEventListener("input", (event) => {
-      files.query = event.target.value.trim();
-      renderTree();
+      onSearchInput(event.target.value);
     });
+    $("#files-tree")?.addEventListener("keydown", onTreeKeydown);
     $("#files-attach")?.addEventListener("click", () => {
-      if (files.view) attachAndClose(files.view.path);
+      if (files.view && !files.view.error && !files.view.isBinary) {
+        attachAndClose(files.view.path);
+      }
     });
     $("#files-copy")?.addEventListener("click", async () => {
-      if (!files.view) return;
+      if (!files.view || files.view.error || files.view.isBinary) return;
       try {
         await navigator.clipboard.writeText(files.view.content);
         $("#files-copy").textContent = "✓";
@@ -431,14 +766,15 @@
     openPicker,
     open: openPanel,
     close: closePanel,
-    refresh: () => loadRoot().then(() => loadTree(files.path)),
+    refresh: () => loadRoot().then(() => loadTree({ force: true })),
+    openPath: (path) => revealPath(path, true),
   };
 
   // Retranslate the tree/viewer/picker chrome after a language switch.
   document.addEventListener("par:langchange", () => {
     loadRoot();
     if (files.view) renderViewer();
-    else if (files.entries.length) renderTree();
+    else renderTree();
     if (!$("#ws-picker-modal").hidden) {
       const mode = files.picker.mode;
       $("#ws-picker-hint").textContent = t(
