@@ -4,8 +4,8 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-18 18:24 · commit `d8363a9` (master)
-> **ไฟล์ค้างแก้:** 9 · **commit ล่าสุด:** fix(ui): prevent topbar-right from overlapping view-tabs when workspace is open
+> **อัปเดตล่าสุด:** 2026-12-18 19:56 · commit `cbdbd8a` (master)
+> **ไฟล์ค้างแก้:** 9 · **commit ล่าสุด:** test: isolate APPROVAL_MODE and SETTINGS_STORE_PATH in conftest
 > **tests:** 336 passed
 <!-- HANDOFF:FACTS:END -->
 
@@ -203,6 +203,8 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 ## Changelog (ใหม่ → เก่า)
 
+- `cbdbd8a` `test`: แยก `APPROVAL_MODE` และ `SETTINGS_STORE_PATH` ใน `tests/conftest.py` ไม่ให้ `data/settings.json` บนเซิร์ฟเวอร์ (`APPROVAL_MODE=autopilot`) รั่วเข้า test suite — `336 passed` ทั้ง Windows และ `dice-lab`
+- `eb58881` `feat(ui,security)`: เปลี่ยนเมนู Settings เป็น Modal แยก 4 Tab (`ทั่วไป`, `เอเจนต์`, `ความปลอดภัย`, `เสียงและช่องทาง`) พร้อมการ์ดเลือกโหมด `ask` / `auto_write` / `⚡ Auto-pilot / Turbo` (`web/css/settings.css`, `web/index.html`, `web/js/{settings,app,core,channels,scheduler,traces}.js`, `web/js/locales/en.js`) — browser QA desktop + mobile (`390×844`) 0 errors, `336 passed`, deploy `dice-lab` (`/api/health` ok)
 - `d8363a9` fix(ui): แก้ `.topbar` ใน `web/css/app.css` (`grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr)` + `width: 100%` บน `.topbar-left`) ไม่ให้ `.topbar-right` ล้นไปทับ `.view-tabs` (`#view-tab-files`, `#view-tab-preview`) เมื่อเปิดแผงขวา — browser QA console 0, `336 passed` (Windows & `dice-lab`), deploy `dice-lab` (`/api/health` ok)
 - `18e80b4`, `00efc59` fix(ui): Phase 4 QA fixes (`web/js/browser.js` ResizeObserver/cleanup, `web/js/inspector.js` `Escape` isolation, `tests/test_workspace_browser.py` 9 SSRF/proxy tests) — `332 passed` (Windows & `dice-lab`), browser QA 0 errors, deploy `dice-lab` (`/api/health` ok)
 - `6d736e0` feat(ui): Phase 3 — built-in Browser + local loopback proxy (`app/api/routes/workspace_browser.py`), shared element inspector + comment-to-chat (`web/js/inspector.js`, `web/js/browser.js`, `web/js/preview_app.js`, `web/js/composer.js`, `web/css/inspector.css`)
