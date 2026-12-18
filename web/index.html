@@ -581,7 +581,7 @@
                 </span>
                 <span id="preview-app-name" class="preview-app-name">App preview</span>
                 <span class="preview-app-actions">
-                  <button id="preview-inspect" class="preview-app-btn" type="button" aria-pressed="false" data-i18n-title="นำทางเพื่อตรวจสอบ element (Phase 3)" title="Inspect element (Phase 3)">⌖</button>
+                  <button id="preview-inspect" class="preview-app-btn" type="button" aria-pressed="false" data-i18n-title="ชี้คอมเมนต์หน้า Preview" title="ชี้คอมเมนต์หน้า Preview">⌖</button>
                   <button id="preview-fullscreen" class="preview-app-btn" type="button" aria-pressed="false" data-i18n-title="เต็มจอ" title="Fullscreen">⛶</button>
                   <span class="preview-app-sep" aria-hidden="true"></span>
                   <button id="preview-device-mobile" class="preview-app-btn preview-device-btn" type="button" aria-pressed="true" data-i18n-title="มือถือ 390×844" title="Mobile 390×844">
@@ -709,8 +709,11 @@
                 <h2 data-i18n="รีวิว UI">รีวิว UI</h2>
                 <p class="muted tiny" data-i18n="ชี้หรือแตะ element ในหน้าแชทเพื่อดูชื่อ แล้วคลิกเพื่อเพิ่มคอมเมนต์ส่งให้ agent อัตโนมัติ">ชี้หรือแตะ element ในหน้าแชทเพื่อดูชื่อ แล้วคลิกเพื่อเพิ่มคอมเมนต์ส่งให้ agent อัตโนมัติ</p>
               </div>
-              <button id="review-toggle" class="chip-btn" type="button" data-i18n="หยุดตรวจสอบ">หยุดตรวจสอบ</button>
-              <button id="review-close" class="icon-btn ghost workspace-mobile-close" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
+              <div class="review-panel-actions">
+                <button id="review-preview-btn" class="chip-btn" type="button" data-i18n="ชี้คอมเมนต์หน้า Preview">ชี้คอมเมนต์หน้า Preview</button>
+                <button id="review-toggle" class="chip-btn" type="button" data-i18n="หยุดตรวจสอบ">หยุดตรวจสอบ</button>
+                <button id="review-close" class="icon-btn ghost workspace-mobile-close" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
+              </div>
             </div>
             <div id="review-status" class="review-status" role="status"></div>
             <ul id="review-list" class="review-list">

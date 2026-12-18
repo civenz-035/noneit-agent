@@ -431,4 +431,5 @@ window.PAR_LOCALES.en = {
   "Auto-pilot: รันคำสั่งและแก้ไฟล์ทั้งหมดโดยไม่ถามยืนยัน": "Auto-pilot: run all commands and file edits without asking.",
   "บันทึกโหมดอนุมัติไม่ได้: {message}": "Could not save approval mode: {message}",
   "อนุมัติ + Auto-pilot": "Approve + Auto-pilot",
+  "ชี้คอมเมนต์หน้า Preview": "Inspect & comment on Preview",
 };

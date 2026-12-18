@@ -32,6 +32,7 @@
     if (els) return els;
     els = {
       toggle: $("#review-toggle"),
+      previewBtn: $("#review-preview-btn"),
       status: $("#review-status"),
       list: $("#review-list"),
       highlight: $("#review-highlight"),
@@ -324,8 +325,21 @@
   // ------------------------------------------------------------ events
 
   function bind() {
-    const { toggle, popoverClose, input, send } = nodes();
+    const { toggle, previewBtn, popoverClose, input, send } = nodes();
     if (toggle) toggle.addEventListener("click", toggleInspecting);
+    if (previewBtn) {
+      previewBtn.addEventListener("click", () => {
+        stopInspecting();
+        if (window.PARWorkspace && typeof window.PARWorkspace.open === "function") {
+          window.PARWorkspace.open("preview");
+        } else if (window.PARPreview && typeof window.PARPreview.open === "function") {
+          window.PARPreview.open();
+        }
+        if (window.PARPreviewApp && typeof window.PARPreviewApp.setInspect === "function") {
+          requestAnimationFrame(() => window.PARPreviewApp.setInspect(true));
+        }
+      });
+    }
     if (popoverClose) popoverClose.addEventListener("click", closePopover);
     if (input) {
       input.addEventListener("input", updateSendState);

@@ -118,11 +118,36 @@
     requestAnimationFrame(fitDevice);
   }
 
+  const LOOPBACK_HOSTS = ["localhost", "127.0.0.1", "::1"];
+  const PROXY_PATH = "/api/agent/workspace/browser/proxy";
+
+  function isLoopbackTarget(url) {
+    try {
+      const parsed = new URL(url, window.location.origin);
+      const host = String(parsed.hostname || "").toLowerCase().replace(/^\[|\]$/g, "");
+      return ["http:", "https:"].includes(parsed.protocol) && LOOPBACK_HOSTS.includes(host);
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function toFrameUrl(url) {
+    try {
+      const parsed = new URL(url, window.location.origin);
+      if (parsed.origin !== window.location.origin && isLoopbackTarget(parsed.href)) {
+        return `${PROXY_PATH}?url=${encodeURIComponent(parsed.href)}&_=${Date.now()}`;
+      }
+    } catch (error) {
+      // Fall back to direct URL below.
+    }
+    const sep = url.includes("?") ? "&" : "?";
+    return `${url}${sep}_=${Date.now()}`;
+  }
+
   function reload() {
     const iframe = $("#preview-app-iframe");
     if (iframe && state.appUrl) {
-      const sep = state.appUrl.includes("?") ? "&" : "?";
-      iframe.src = `${state.appUrl}${sep}_=${Date.now()}`;
+      iframe.src = toFrameUrl(state.appUrl);
     }
   }
 
@@ -386,6 +411,7 @@
     },
     refresh: discover,
     setDevice,
+    setInspect,
     reload,
     toggleFullscreen,
     getViewportTransformState,
