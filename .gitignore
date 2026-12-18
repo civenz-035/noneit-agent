@@ -11,6 +11,9 @@ data/*
 .pytest_cache/
 .coverage
 .tmp-pip/
+.tmp/
+*.log
+
 
 # WhatsApp Gateway
 whatsapp-gateway/node_modules/
