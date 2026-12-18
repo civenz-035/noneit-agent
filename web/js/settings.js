@@ -262,3 +262,51 @@ export async function saveVoiceSetting(patch) {
     loadVoiceSettings();
   }
 }
+
+// ------------------------------------------------------ approval mode
+
+const APPROVAL_MODE_NOTES = {
+  ask: "ถามยืนยันก่อนแก้ไขไฟล์หรือรันคำสั่ง",
+  auto_write: "เขียนไฟล์อัตโนมัติ · ยังถามก่อนรันคำสั่ง shell/remote",
+  autopilot: "Auto-pilot: รันคำสั่งและแก้ไฟล์ทั้งหมดโดยไม่ถามยืนยัน",
+};
+
+export function applyApprovalSettings(data) {
+  if (!data || !data.mode) return;
+  state.approvalMode = data.mode;
+  const select = $("#approval-mode");
+  if (select) select.value = data.mode;
+  const note = $("#approval-mode-note");
+  if (note) {
+    const key = APPROVAL_MODE_NOTES[data.mode] || APPROVAL_MODE_NOTES.ask;
+    note.dataset.i18n = key;
+    note.textContent = t(key);
+    note.classList.toggle("is-warn", data.mode === "autopilot");
+  }
+}
+
+export async function loadApprovalSettings() {
+  try {
+    const response = await api("/api/settings/approval");
+    applyApprovalSettings(await response.json());
+  } catch {
+    // Keep existing UI state if endpoint is temporarily unreachable.
+  }
+}
+
+export async function saveApprovalSetting(mode) {
+  try {
+    const response = await api("/api/settings/approval", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode }),
+    });
+    const data = await response.json();
+    applyApprovalSettings(data);
+    return data;
+  } catch (error) {
+    setStatus(t("บันทึกโหมดอนุมัติไม่ได้: {message}", { message: error.message }), "error");
+    loadApprovalSettings();
+    return null;
+  }
+}

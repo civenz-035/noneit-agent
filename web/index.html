@@ -128,6 +128,16 @@
               </label>
               <p class="dropdown-note" data-i18n="mesh = ให้หัวหน้า agent เรียก specialist ช่วยงาน">mesh = ให้หัวหน้า agent เรียก specialist ช่วยงาน</p>
               <hr class="dropdown-sep" />
+              <label class="field">
+                <span data-i18n="โหมดอนุมัติคำสั่ง">โหมดอนุมัติคำสั่ง</span>
+                <select id="approval-mode">
+                  <option value="ask" data-i18n="ถามทุกครั้ง (ปลอดภัย)">ถามทุกครั้ง (ปลอดภัย)</option>
+                  <option value="auto_write" data-i18n="เขียนไฟล์อัตโนมัติ">เขียนไฟล์อัตโนมัติ</option>
+                  <option value="autopilot" data-i18n="Auto-pilot (รันอัตโนมัติทั้งหมด)">Auto-pilot (รันอัตโนมัติทั้งหมด)</option>
+                </select>
+              </label>
+              <p id="approval-mode-note" class="dropdown-note" data-i18n="ถามยืนยันก่อนแก้ไขไฟล์หรือรันคำสั่ง">ถามยืนยันก่อนแก้ไขไฟล์หรือรันคำสั่ง</p>
+              <hr class="dropdown-sep" />
               <div class="dropdown-lang">
                 <span class="dropdown-lang-label" data-i18n="ภาษา / Language">ภาษา / Language</span>
                 <div id="lang-select" class="segmented" role="group" data-i18n-aria-label="ภาษา / Language" aria-label="ภาษา / Language">

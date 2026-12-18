@@ -39,6 +39,7 @@ import {
   checkedToolNames,
   closePromptModal,
   closeVoiceModal,
+  loadApprovalSettings,
   loadModels,
   loadPromptFiles,
   loadTools,
@@ -46,6 +47,7 @@ import {
   openPromptModal,
   openVoiceModal,
   promptMeta,
+  saveApprovalSetting,
   savePromptFile,
   saveVoiceSetting,
   selectPromptFile,
@@ -201,7 +203,13 @@ function bind() {
   );
   $("#settings-btn").addEventListener("click", () => {
     toggleMenu("#settings-btn", "#settings-menu");
-    if (!$("#settings-menu").hidden) loadVoiceSettings();
+    if (!$("#settings-menu").hidden) {
+      loadVoiceSettings();
+      loadApprovalSettings();
+    }
+  });
+  $("#approval-mode")?.addEventListener("change", (event) => {
+    saveApprovalSetting(event.target.value);
   });
 
   $("#backdrop").addEventListener("click", () => {
@@ -447,6 +455,7 @@ async function init() {
     loadSessions(),
     loadApprovals(),
     loadVoiceSettings(),
+    loadApprovalSettings(),
     voice.loadSettings(),
   ]);
   await restoreLastSession();

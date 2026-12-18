@@ -78,6 +78,7 @@ class AppSettings:
     scheduler_enabled: bool = False
     scheduler_db_path: Path = Path("data/scheduler.db")
     thinking_mode: str = "off"  # off | low | medium | high (sent as reasoning_effort)
+    approval_mode: str = "ask"  # ask | auto_write | autopilot
     # Web voice chat (mic button + spoken replies)
     voice_enabled: bool = True
     voice_gender: str = "female"  # female | male
@@ -115,6 +116,7 @@ class AppSettings:
             model_name=os.getenv("MODEL_NAME", "deepseek.v3.1"),
             model_timeout_sec=float(os.getenv("MODEL_TIMEOUT_SEC", "300")),
             thinking_mode=os.getenv("THINKING_MODE", "off").strip().lower(),
+            approval_mode=(os.getenv("APPROVAL_MODE", "ask").strip().lower() or "ask"),
             voice_enabled=_as_bool(os.getenv("VOICE_ENABLED", "true"), True),
             voice_gender=(os.getenv("VOICE_GENDER", "female").strip().lower() or "female"),
             voice_stt_provider=(
@@ -217,6 +219,11 @@ def validate_settings(settings: Optional[AppSettings] = None) -> AppSettings:
         raise ValueError(
             f"Invalid THINKING_MODE '{cfg.thinking_mode}': "
             "must be one of off, low, medium, high"
+        )
+    if cfg.approval_mode not in {"ask", "auto_write", "autopilot"}:
+        raise ValueError(
+            f"Invalid APPROVAL_MODE '{cfg.approval_mode}': "
+            "must be one of ask, auto_write, autopilot"
         )
     if cfg.voice_gender not in {"female", "male"}:
         raise ValueError(

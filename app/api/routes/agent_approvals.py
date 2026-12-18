@@ -95,7 +95,7 @@ async def resolve_approval(run_id: str, decision: ApprovalDecisionRequest):
                     call, allowed_names=allowed_tool_names
                 ),
                 context_manager=context_mgr,
-                security_policy=SecurityPolicy(),
+                security_policy=SecurityPolicy.from_settings(),
                 tool_risk_lookup=_build_risk_lookup(registry),
                 retry_policy=RetryPolicy(),
                 trace_store=trace_store,
@@ -231,7 +231,7 @@ async def resolve_approval_stream(run_id: str, decision: ApprovalDecisionRequest
                     call, allowed_names=pending.allowed_tools
                 ),
                 context_manager=context_mgr,
-                security_policy=SecurityPolicy(),
+                security_policy=SecurityPolicy.from_settings(),
                 tool_risk_lookup=_build_risk_lookup(registry),
                 retry_policy=RetryPolicy(),
                 trace_store=trace_store,

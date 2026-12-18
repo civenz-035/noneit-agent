@@ -156,7 +156,7 @@ async def run_prompt_turn(turn: TurnState, request: Any) -> Optional[TurnOutcome
                     call, allowed_names=allowed_tool_names
                 ),
                 context_manager=context_mgr,
-                security_policy=SecurityPolicy(),
+                security_policy=SecurityPolicy.from_settings(),
                 tool_risk_lookup=shared._build_risk_lookup(registry),
                 retry_policy=RetryPolicy(),
                 trace_store=trace_store,
@@ -335,7 +335,7 @@ async def run_approval_turn(
                     call, allowed_names=allowed_tool_names
                 ),
                 context_manager=context_mgr,
-                security_policy=SecurityPolicy(),
+                security_policy=SecurityPolicy.from_settings(),
                 tool_risk_lookup=shared._build_risk_lookup(registry),
                 retry_policy=RetryPolicy(),
                 trace_store=trace_store,

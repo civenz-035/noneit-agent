@@ -14,6 +14,7 @@ import {
   t,
 } from "./core.js";
 import { createAgentBubble, usageLine } from "./stream.js";
+import { saveApprovalSetting } from "./settings.js";
 import { resolveSharedApproval } from "./sync.js";
 
 function approvalCard(approval) {
@@ -46,6 +47,15 @@ function approvalCard(approval) {
   );
 
   cardActions.append(approve, reject);
+  if (state.approvalMode !== "autopilot") {
+    const autopilot = el("button", "approve-autopilot", t("อนุมัติ + Auto-pilot"));
+    autopilot.type = "button";
+    autopilot.addEventListener("click", async () => {
+      await saveApprovalSetting("autopilot");
+      await decideApproval(approval.run_id, true, approval.session_id);
+    });
+    cardActions.appendChild(autopilot);
+  }
   card.appendChild(cardActions);
   return card;
 }

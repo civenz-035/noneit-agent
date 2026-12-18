@@ -8,6 +8,7 @@ from app.config import get_settings
 from app.security import Role, require_auth
 from app.voice.tts import format_tts_pct, parse_tts_scale
 from app.settings_store import (
+    APPROVAL_MODES,
     VOICE_ENGINES,
     VOICE_GENDERS,
     VOICE_STT_PROVIDERS,
@@ -108,3 +109,46 @@ async def update_voice_settings(
         set_override("VOICE_TTS_PITCH", format_tts_pct(payload.pitch, 0.65, 1.35))
     get_settings.cache_clear()
     return _voice_state()
+
+
+class ApprovalSettingsUpdate(BaseModel):
+    """Patch for the tool approval mode."""
+
+    mode: Optional[str] = None
+    reset: bool = False
+
+
+def _approval_state() -> Dict[str, Any]:
+    cfg = get_settings()
+    overrides = load_overrides()
+    return {
+        "mode": cfg.approval_mode,
+        "modes": list(APPROVAL_MODES),
+        "source": "override" if "APPROVAL_MODE" in overrides else "env",
+    }
+
+
+@router.get("/settings/approval")
+async def read_approval_settings(
+    _auth=Depends(require_auth(Role.READER)),
+) -> Dict[str, Any]:
+    return _approval_state()
+
+
+@router.post("/settings/approval")
+async def update_approval_settings(
+    payload: ApprovalSettingsUpdate,
+    _auth=Depends(require_auth(Role.ADMIN)),
+) -> Dict[str, Any]:
+    if payload.reset:
+        clear_override("APPROVAL_MODE")
+    if payload.mode is not None:
+        normalized = payload.mode.strip().lower()
+        if normalized not in APPROVAL_MODES:
+            raise HTTPException(
+                status_code=400,
+                detail=f"mode must be one of {', '.join(APPROVAL_MODES)}",
+            )
+        set_override("APPROVAL_MODE", normalized)
+    get_settings.cache_clear()
+    return _approval_state()

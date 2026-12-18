@@ -112,7 +112,7 @@ class MeshWorkflowRunner:
             max_steps=profile.max_steps,
             tools=schemas or None,
             tool_executor=executor,
-            security_policy=SecurityPolicy(),
+            security_policy=SecurityPolicy.from_settings(),
             tool_risk_lookup=risk_lookup,
             retry_policy=RetryPolicy(),
             trace_store=self.trace_store,

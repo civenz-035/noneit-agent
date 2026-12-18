@@ -298,7 +298,7 @@ class ChannelGateway:
                             call, allowed_names=allowed_tool_names
                         ),
                         context_manager=ContextManager(),
-                        security_policy=SecurityPolicy(),
+                        security_policy=SecurityPolicy.from_settings(),
                         tool_risk_lookup=_risk_lookup,
                         retry_policy=RetryPolicy(),
                         trace_store=SQLiteTraceStore(),

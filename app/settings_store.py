@@ -14,6 +14,7 @@ from typing import Any, Dict, List, Mapping, Optional
 from app.config import AppSettings
 
 THINKING_LEVELS = ("off", "low", "medium", "high")
+APPROVAL_MODES = ("ask", "auto_write", "autopilot")
 VOICE_GENDERS = ("female", "male")
 VOICE_STT_PROVIDERS = ("transcribe", "whisper")
 VOICE_ENGINES = ("browser", "server")
@@ -86,6 +87,7 @@ CATALOG: List[SettingSpec] = [
     SettingSpec("SCHEDULER_POLL_SEC", "scheduler_poll_sec", "int", "ตัวจับเวลา", "ช่วงเวลา poll (วินาที)"),
     SettingSpec("PAR_API_TOKEN", "api_auth_token", "secret", "ความปลอดภัย", "admin token (ว่าง = open mode)", secret=True),
     SettingSpec("PAR_READONLY_TOKEN", "api_readonly_token", "secret", "ความปลอดภัย", "read-only token", secret=True),
+    SettingSpec("APPROVAL_MODE", "approval_mode", "choice", "ความปลอดภัย", "โหมดอนุมัติคำสั่ง: ask (ถามทุกครั้ง) | auto_write (เขียนไฟล์อัตโนมัติ) | autopilot (รันอัตโนมัติทั้งหมด)", choices=APPROVAL_MODES),
     SettingSpec("BAILEYS_GATEWAY_URL", "baileys_gateway_url", "text", "ช่องทาง", "Baileys gateway URL"),
     SettingSpec("BAILEYS_GATEWAY_TOKEN", "baileys_gateway_token", "secret", "ช่องทาง", "Baileys gateway token", secret=True),
     SettingSpec("WHATSAPP_ACCESS_TOKEN", "whatsapp_access_token", "secret", "ช่องทาง", "Cloud API access token", secret=True),

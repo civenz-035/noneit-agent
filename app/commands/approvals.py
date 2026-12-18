@@ -81,7 +81,7 @@ async def resolve_chat_approval(
                 tools=registry.to_openai_tools() or None,
                 tool_executor=registry.execute,
                 context_manager=ContextManager(),
-                security_policy=SecurityPolicy(),
+                security_policy=SecurityPolicy.from_settings(),
                 tool_risk_lookup=_risk_lookup,
                 retry_policy=RetryPolicy(),
                 trace_store=SQLiteTraceStore(),

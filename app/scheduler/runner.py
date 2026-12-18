@@ -45,7 +45,7 @@ async def _default_agent_factory(job: ScheduleJob) -> Tuple[AgentLoop, Any]:
         max_steps=job.max_steps,
         tools=registry.to_openai_tools(),
         tool_executor=registry.execute,
-        security_policy=SecurityPolicy(),
+        security_policy=SecurityPolicy.from_settings(),
         tool_risk_lookup=risk_lookup,
         session_id=job.session_id or f"scheduler-{job.id}",
         budget_guard=build_run_budget(settings),

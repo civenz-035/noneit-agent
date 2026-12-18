@@ -1,6 +1,6 @@
 """Security policy and tool risk classification."""
 from enum import Enum
-from typing import Iterable, Literal, Optional, Set
+from typing import Dict, Iterable, Literal, Optional, Set
 
 
 class RiskLevel(str, Enum):
@@ -12,6 +12,12 @@ class RiskLevel(str, Enum):
 
 
 PolicyDecision = Literal["allow", "require_approval", "deny"]
+
+APPROVAL_POLICY_RISKS: Dict[str, Set[RiskLevel]] = {
+    "ask": {RiskLevel.WRITE, RiskLevel.DANGEROUS},
+    "auto_write": {RiskLevel.DANGEROUS},
+    "autopilot": set(),
+}
 
 
 class SecurityPolicy:
@@ -28,6 +34,19 @@ class SecurityPolicy:
             else {RiskLevel.WRITE, RiskLevel.DANGEROUS}
         )
         self.blocked_tools: Set[str] = set(blocked_tools or [])
+
+    @classmethod
+    def from_settings(cls, mode: Optional[str] = None) -> "SecurityPolicy":
+        """Build a SecurityPolicy from the configured approval_mode (or an explicit mode)."""
+        if mode is None:
+            from app.config import get_settings
+
+            mode = get_settings().approval_mode
+        normalized = (mode or "ask").strip().lower()
+        risks = APPROVAL_POLICY_RISKS.get(
+            normalized, {RiskLevel.WRITE, RiskLevel.DANGEROUS}
+        )
+        return cls(require_approval_for=risks)
 
     def evaluate(self, tool_name: str, risk_level: RiskLevel) -> PolicyDecision:
         """Return policy decision for a given tool name and risk level."""

@@ -1688,11 +1688,12 @@ body.approvals-open #approvals-drawer {
 
 .approval-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
 .approval-actions button {
-  flex: 1;
+  flex: 1 1 96px;
   padding: 7px 8px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -1707,6 +1708,30 @@ body.approvals-open #approvals-drawer {
 
 .approval-actions .approve:hover {
   background: rgba(143, 191, 143, 0.12);
+}
+
+.approval-actions .approve-autopilot {
+  flex: 1 1 100%;
+  border-color: rgba(232, 168, 92, 0.45);
+  color: #e8a85c;
+}
+
+.approval-actions .approve-autopilot:hover {
+  background: rgba(232, 168, 92, 0.12);
+}
+
+.dropdown .field select {
+  width: 100%;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.dropdown-note.is-warn {
+  color: #e8a85c;
 }
 
 .approval-actions .reject {

@@ -420,4 +420,15 @@ window.PAR_LOCALES.en = {
   "เอาองค์ประกอบออก": "Remove element",
   "องค์ประกอบ UI ที่แนบจาก Inspector:": "UI elements attached from the inspector:",
   "คอมเมนต์:": "Comment:",
+
+  // ------------------------------------------------------- approval mode
+  "โหมดอนุมัติคำสั่ง": "Approval mode",
+  "ถามทุกครั้ง (ปลอดภัย)": "Ask every time (safe)",
+  "เขียนไฟล์อัตโนมัติ": "Auto-approve file writes",
+  "Auto-pilot (รันอัตโนมัติทั้งหมด)": "Auto-pilot (auto-run all)",
+  "ถามยืนยันก่อนแก้ไขไฟล์หรือรันคำสั่ง": "Ask before editing files or running commands.",
+  "เขียนไฟล์อัตโนมัติ · ยังถามก่อนรันคำสั่ง shell/remote": "Auto-approve file writes; still ask before shell/remote commands.",
+  "Auto-pilot: รันคำสั่งและแก้ไฟล์ทั้งหมดโดยไม่ถามยืนยัน": "Auto-pilot: run all commands and file edits without asking.",
+  "บันทึกโหมดอนุมัติไม่ได้: {message}": "Could not save approval mode: {message}",
+  "อนุมัติ + Auto-pilot": "Approve + Auto-pilot",
 };
