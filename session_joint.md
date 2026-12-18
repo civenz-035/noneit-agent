@@ -4,8 +4,8 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-19 01:37 · commit `b98582b` (master)
-> **ไฟล์ค้างแก้:** 9 · **commit ล่าสุด:** fix(tools): deny-list tool filtering so new builtins like open_preview stay enabled
+> **อัปเดตล่าสุด:** 2026-12-19 03:14 · commit `4b64dc0` (master)
+> **ไฟล์ค้างแก้:** 9 · **commit ล่าสุด:** docs: session summary 2026-12-19
 > **tests:** 337 passed
 <!-- HANDOFF:FACTS:END -->
 
@@ -54,7 +54,7 @@ python -m pytest -q                    # baseline ต้องเขียว
 - **UI Proposals เฟส 1–3 (deploy แล้ว `6b96feb`):** tool `propose_ui_variants` (`app/tools/builtin/ui_proposals.py`, `risk=READ_ONLY`) เก็บ 2–3 variant (`id`/`title`/`description`/`code_content`) ใน `UIProposalStore` แบบ in-memory (`app/memory/ui_proposals.py`); API `app/api/routes/ui_proposals.py` — `POST /api/agent/ui/propose` (201), `GET /api/agent/ui/propose` (คืน proposal หรือ `null`), `DELETE /api/agent/ui/propose`, `POST /api/agent/ui/confirm` (ADMIN, เขียนไฟล์ atomic + backup `.backups/ui-proposals/<name>.<ts>.bak` ก่อน overwrite, guard path traversal 400 / `data/prompts` 403 / ไม่มี proposal หรือ variant 404); UI drawer `#preview-drawer` (`web/js/preview.js`, poll ทุก 2 วิ, auto-open เมื่อมี proposal ใหม่, การ์ดเลือก variant, iframe `srcdoc` + `sandbox="allow-scripts"`, feedback ส่งเข้า chat, ปุ่ม "ยืนยัน & ใช้งาน" + toast); ตรวจใน Chrome จริงผ่านทั้ง 1280/390 และ live proposal flow (`console 0`, `network fail 0`); tests `tests/test_ui_proposals.py`
 - **แผงทำงานด้านขวาแบบ OpenCode (commit `82c1285`):** split pane desktop ≥900px — ลากขอบปรับความกว้าง + ดับเบิลคลิก/Range keys, แท็บ Preview/Files/Approvals + ปุ่ม `+` (มี Browser/Terminal เป็น placeholder), จำค่าใน `par_workspace_v1` (`web/js/workspace.js`, `web/css/workspace.css`, `web/index.html`); drawer เดิมถูก dock เข้าแท็บบน desktop, มือถือ <900px ยังเป็น drawer เต็มจอเหมือนเดิม; ผูกกับ body classes ผ่าน `MutationObserver` โดยไม่แก้ `core.js`
 - **แท็บรีวิว UI (commit `7bb4ae1`):** `web/js/review.js` + `web/css/review.css` — ชี้เมาส์เห็น highlight + ชื่อ element, คลิกเปิด popover เขียนคอมเมนต์แล้วส่งเข้าแชทผ่าน `PARApp.submitPrompt` อัตโนมัติ, เก็บรายการคอมเมนต์ในแท็บ, โหมดตรวจสอบเปิดอัตโนมัติเมื่อเข้าแท็บ (ข้าม `.view-tabs` และแผงขวา)
-- **Deploy:** `dice-lab` (LightSail) รันด้วย systemd — deploy ล่าสุด `7bb4ae1` (`315 passed` ทั้ง Windows และ Linux, `personal-agent.service` `active`, `/api/health` 200 ok); browser QA 1440×900 + 478px console 0, network 200 ครบ
+- **Deploy:** `dice-lab` (LightSail) รันด้วย systemd — deploy ล่าสุด `4b64dc0` (`337 passed` ทั้ง Windows และ Linux, `personal-agent.service` `active`, `/api/health` 200 ok); browser QA console 0, network fail 0
 
 ## Workspace UI Upgrade — Phase 1 (เสร็จแล้ว)
 
