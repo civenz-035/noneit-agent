@@ -4,9 +4,9 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-18 19:56 · commit `cbdbd8a` (master)
-> **ไฟล์ค้างแก้:** 9 · **commit ล่าสุด:** test: isolate APPROVAL_MODE and SETTINGS_STORE_PATH in conftest
-> **tests:** 336 passed
+> **อัปเดตล่าสุด:** 2026-12-19 01:37 · commit `b98582b` (master)
+> **ไฟล์ค้างแก้:** 9 · **commit ล่าสุด:** fix(tools): deny-list tool filtering so new builtins like open_preview stay enabled
+> **tests:** 337 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## เปิด session ใหม่ ทำ 4 อย่างนี้ (60 วินาที)
@@ -102,6 +102,12 @@ python -m pytest -q                    # baseline ต้องเขียว
 - Preview inspect button ใช้ `PARInspector` ตัวเดียวกัน; `web/js/workspace.js` เปลี่ยนแท็บ `browser` เป็น `kind: "panel"`
 - ตรวจแล้ว: `node --check`, `ruff check`, **Browser QA จริงผ่าน** (`0` console errors, `0` failed requests, scale-aware overlay บน Tablet `0.3178x`, click capture, comment-to-chat chip, `Escape` isolation), `tests/test_workspace_browser.py` (9 SSRF/proxy tests) + `pytest` **332 passed** (Windows & `dice-lab`), deploy `dice-lab` (`/api/health` 200 ok)
 
+## Enabled-tools bugfix (เสริมเมื่อ 2026-12-19, commit `b98582b`)
+
+- **อาการ:** agent หา tool `open_preview` ไม่เจอตอน runtime — ที่จริง tool ลงทะเบียนครบทุก entrypoint แต่ frontend ส่ง `enabled_tools` (allow-list เก่าจาก checkbox) ทุก turn ทำให้ `_resolve_allowed_tools` (`app/api/routes/agent_shared.py`) ตัด tool ที่เกิดทีหลังออกจาก schema
+- **แก้แล้ว:** filtering เป็น deny-list — request มี field ใหม่ `disabled_tools`; legacy `enabled_tools` ยัง validate ชื่อ unknown แต่ไม่จำกัด schema อีกต่อไป; UI (`web/js/app.js`, `web/js/settings.js`) ส่ง `disabled_tools: uncheckedToolNames()`; `DEFAULT_SYSTEM_PROMPT` บอกพารามิเตอร์ `open_preview` ชัดเจน
+- **Regression test:** `tests/test_m7_web_ui.py::test_legacy_enabled_tools_list_cannot_hide_new_builtins` — `pytest` 337 passed
+
 ## บริการที่รันอยู่
 
 | เครื่อง | URL | โหมด |
@@ -115,7 +121,7 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 ## ปัญหา / ข้อจำกัดที่รู้อยู่
 
-- **Baseline tests:** `336 passed` (ทั้ง Windows และ `dice-lab` Linux) — `tests/conftest.py` ล้าง `PAR_API_TOKEN`/`PAR_READONLY_TOKEN` อัตโนมัติระหว่างเทสต์
+- **Baseline tests:** `337 passed` (ทั้ง Windows และ `dice-lab` Linux) — `tests/conftest.py` ล้าง `PAR_API_TOKEN`/`PAR_READONLY_TOKEN` อัตโนมัติระหว่างเทสต์
 - **Phase 2 Preview (`app/api/routes/workspace_preview.py`, `web/js/preview_app.js`):** discover tier 1 (server รันอยู่) บน Windows ใช้ registry `data/preview_registry.json` เท่านั้น (สแกน `/proc` มีเฉพาะ Linux); `getViewportTransformState()` คืน `{ device, deviceWidth, deviceHeight, scale, inspect, fullscreen, viewportRect, frameRect }` (ไม่มี `tabId` และชื่อต่างจากสเปก `deviceMode/scaleFactor/iframeRect` — Phase 3 ต้องอ่านชื่อนี้หรือเพิ่ม alias)
 - **Workspace pane / Review:** split pane ทำงานเฉพาะ desktop ≥900px (มือถือใช้ drawer เดิม); Browser ทำงานจริงแล้ว (Terminal ยังเป็น placeholder); inspector ตรวจได้เฉพาะหน้า same-origin หรือ localhost ที่ผ่าน proxy (หน้าภายนอก cross-origin จะขึ้น toast ว่าใช้ไม่ได้); proxy ใช้ได้เฉพาะพอร์ตที่ workspace รันอยู่ ไม่ใช่ทุกพอร์ต loopback; โหมดตรวจสอบของรีวิวจะ intercept คลิกใน `.main`/`.sidebar` (ยกเว้น `.view-tabs` กับแผงขวา) จนกว่าจะกดหยุดตรวจสอบ — ค่า layout เก็บใน `localStorage` key `par_workspace_v1` (version 2)
 - **i18n:** เพิ่มคีย์ใหม่ต้องลง `web/js/locales/en.js` ทุกครั้ง ไม่งั้น `tests/test_i18n_ui.py` fail
@@ -203,6 +209,7 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 ## Changelog (ใหม่ → เก่า)
 
+- `b98582b` `fix(tools)`: tool filtering เป็น deny-list (`disabled_tools` ใน `AgentRunRequest` ทุก route) — legacy `enabled_tools` allow-list ไม่ตัด builtin ใหม่ (`open_preview`) ออกจาก LLM schema อีก; UI ส่ง `uncheckedToolNames()`; `DEFAULT_SYSTEM_PROMPT` ระบุพารามิเตอร์ `open_preview`; regression test ใน `tests/test_m7_web_ui.py` — `337 passed`
 - `cbdbd8a` `test`: แยก `APPROVAL_MODE` และ `SETTINGS_STORE_PATH` ใน `tests/conftest.py` ไม่ให้ `data/settings.json` บนเซิร์ฟเวอร์ (`APPROVAL_MODE=autopilot`) รั่วเข้า test suite — `336 passed` ทั้ง Windows และ `dice-lab`
 - `eb58881` `feat(ui,security)`: เปลี่ยนเมนู Settings เป็น Modal แยก 4 Tab (`ทั่วไป`, `เอเจนต์`, `ความปลอดภัย`, `เสียงและช่องทาง`) พร้อมการ์ดเลือกโหมด `ask` / `auto_write` / `⚡ Auto-pilot / Turbo` (`web/css/settings.css`, `web/index.html`, `web/js/{settings,app,core,channels,scheduler,traces}.js`, `web/js/locales/en.js`) — browser QA desktop + mobile (`390×844`) 0 errors, `336 passed`, deploy `dice-lab` (`/api/health` ok)
 - `d8363a9` fix(ui): แก้ `.topbar` ใน `web/css/app.css` (`grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr)` + `width: 100%` บน `.topbar-left`) ไม่ให้ `.topbar-right` ล้นไปทับ `.view-tabs` (`#view-tab-files`, `#view-tab-preview`) เมื่อเปิดแผงขวา — browser QA console 0, `336 passed` (Windows & `dice-lab`), deploy `dice-lab` (`/api/health` ok)
