@@ -139,3 +139,27 @@ def test_browser_proxy_blocks_redirect_to_external_host(client, tmp_path, monkey
         params={"url": "http://127.0.0.1:5173/"},
     )
     assert res.status_code == 403
+
+
+def test_browser_proxy_blocks_sensitive_port_4098_and_metadata_ip(client, tmp_path, monkeypatch):
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    client.post("/api/agent/workspace/root", json={"path": str(ws)})
+    monkeypatch.setattr(workspace_preview, "_is_port_listening", lambda port: port == 4098)
+    workspace_preview._started[str(ws.resolve())] = {
+        "port": 4098,
+        "command": "proxy",
+        "pid": 1,
+    }
+
+    res_port = client.get(
+        "/api/agent/workspace/browser/proxy",
+        params={"url": "http://127.0.0.1:4098/shutdown"},
+    )
+    assert res_port.status_code == 403
+
+    res_meta = client.get(
+        "/api/agent/workspace/browser/proxy",
+        params={"url": "http://169.254.169.254/latest/meta-data/"},
+    )
+    assert res_meta.status_code == 403

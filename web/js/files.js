@@ -33,9 +33,14 @@
     query: "",
     search: { results: null, loading: false, error: "", token: 0 },
     view: null,           // { path, content, size, lines, truncated, isBinary, isMd, mode }
+    dirty: new Map(),     // file path -> unsaved editor content
+    mtimes: new Map(),    // file path -> last-known server mtime
     picker: { mode: "folder", path: "", parent: null },
   };
   let searchTimer = null;
+  let editor = null;
+  let editorPath = null;
+  let noticeTimer = null;
 
   function api(path, options) {
     return fetch(path, { credentials: "same-origin", ...options });
@@ -180,6 +185,13 @@
     label.className = "tree-name";
     label.textContent = name;
     row.append(twisty, icon, label);
+    if (type !== "dir" && files.dirty.has(path)) {
+      const dot = document.createElement("span");
+      dot.className = "tree-dirty-dot";
+      dot.title = t("ยังไม่บันทึก");
+      dot.setAttribute("aria-label", t("ยังไม่บันทึก"));
+      row.appendChild(dot);
+    }
 
     row.addEventListener("click", () => {
       if (onOpen) onOpen();
@@ -442,27 +454,172 @@
     return content.split(/\r?\n/).length - (content.endsWith("\n") ? 1 : 0);
   }
 
+  function byteLength(text) {
+    return new TextEncoder().encode(text || "").length;
+  }
+
   async function openFile(relPath) {
+    if (files.dirty.has(relPath)) {
+      const content = files.dirty.get(relPath);
+      const lower = relPath.toLowerCase();
+      files.view = {
+        path: relPath,
+        content,
+        size: byteLength(content),
+        lines: countLines(content),
+        truncated: false,
+        isBinary: false,
+        isMd: lower.endsWith(".md"),
+        mode: lower.endsWith(".md") ? "rendered" : "raw",
+      };
+      renderViewer();
+      return;
+    }
     try {
       const res = await api(`/api/agent/workspace/file?path=${encodeURIComponent(relPath)}`);
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
       const content = data.content || "";
+      if (data.mtime != null) files.mtimes.set(data.path, data.mtime);
+      const isMd = data.path.toLowerCase().endsWith(".md") && !data.is_binary;
       files.view = {
         path: data.path,
         content,
-        size: data.size ?? content.length,
+        size: data.size ?? byteLength(content),
         lines: countLines(content),
         truncated: Boolean(data.truncated),
         isBinary: Boolean(data.is_binary),
-        isMd: data.path.toLowerCase().endsWith(".md") && !data.is_binary,
-        mode: "rendered",
+        isMd,
+        mode: isMd ? "rendered" : "raw",
       };
       renderViewer();
     } catch (error) {
       files.view = { error: error.message };
       renderViewer();
     }
+  }
+
+  function disposeEditor() {
+    if (editor) editor.dispose();
+    editor = null;
+    editorPath = null;
+  }
+
+  function flashNotice(message, isError = false) {
+    const notice = $("#files-viewer-notice");
+    if (!notice) return;
+    window.clearTimeout(noticeTimer);
+    notice.textContent = message;
+    notice.classList.toggle("is-error", isError);
+    notice.hidden = false;
+    noticeTimer = window.setTimeout(() => {
+      if (files.view && !files.view.error && !files.view.isBinary && !files.view.truncated) {
+        notice.hidden = true;
+      }
+      notice.classList.remove("is-error");
+    }, isError ? 4000 : 1800);
+  }
+
+  function renderBreadcrumb(path) {
+    const box = $("#files-viewer-name");
+    if (!box) return;
+    box.replaceChildren();
+    const parts = String(path || "").split("/");
+    parts.forEach((part, index) => {
+      if (index) {
+        const sep = document.createElement("span");
+        sep.className = "files-crumb-sep";
+        sep.textContent = "/";
+        box.appendChild(sep);
+      }
+      const seg = document.createElement("span");
+      seg.className = `files-crumb${index === parts.length - 1 ? " is-leaf" : ""}`;
+      seg.textContent = part;
+      box.appendChild(seg);
+    });
+    box.title = path;
+  }
+
+  function updateHeader() {
+    const view = files.view;
+    if (!view || view.error) return;
+    const dirty = files.dirty.has(view.path);
+    const readOnly = Boolean(view.truncated);
+    const dot = $("#files-dirty-dot");
+    if (dot) dot.hidden = !dirty;
+    const save = $("#files-save");
+    if (save) save.disabled = !dirty || readOnly;
+    const meta = $("#files-viewer-meta");
+    if (meta) {
+      meta.textContent = [
+        t("{lines} บรรทัด", { lines: view.lines }),
+        formatBytes(view.size),
+        view.truncated ? t("ตัดที่ 64KB") : "",
+        dirty ? t("ยังไม่บันทึก") : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+    }
+  }
+
+  function onEditorChange(value) {
+    const view = files.view;
+    if (!view || view.error) return;
+    const wasDirty = files.dirty.has(view.path);
+    view.content = value;
+    view.size = byteLength(value);
+    view.lines = countLines(value);
+    files.dirty.set(view.path, value);
+    if (!wasDirty) renderTree();
+    updateHeader();
+  }
+
+  async function saveFile() {
+    const view = files.view;
+    if (!view || view.error || view.isBinary || view.truncated) return;
+    if (!files.dirty.has(view.path)) return;
+    const path = view.path;
+    const content = view.content;
+    const save = $("#files-save");
+    if (save) {
+      save.disabled = true;
+      save.classList.add("is-saving");
+    }
+    try {
+      const expectedMtime = files.mtimes.get(path);
+      const body = { path, content };
+      if (expectedMtime != null) body.expected_mtime = expectedMtime;
+      const res = await api("/api/agent/workspace/file", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+      if (data.mtime != null) files.mtimes.set(path, data.mtime);
+      if (files.dirty.get(path) === content) files.dirty.delete(path);
+      if (files.view && files.view.path === path) {
+        if (data.size != null) files.view.size = data.size;
+        if (data.lines != null) files.view.lines = data.lines;
+        if (!files.dirty.has(path)) renderTree();
+        updateHeader();
+      }
+      flashNotice(t("บันทึกแล้ว"));
+    } catch (error) {
+      flashNotice(t("บันทึกไม่ได้: {message}", { message: error.message }), true);
+    } finally {
+      if (save) save.classList.remove("is-saving");
+      updateHeader();
+    }
+  }
+
+  async function reloadFile() {
+    const view = files.view;
+    if (!view || view.error) return;
+    files.dirty.delete(view.path);
+    disposeEditor();
+    await openFile(view.path);
+    renderTree();
   }
 
   function renderCodeView(container, content) {
@@ -479,6 +636,13 @@
     container.append(gutter, code);
   }
 
+  function setEditorChromeVisible(visible) {
+    for (const id of ["#files-dirty-dot", "#files-lang-badge", "#files-save", "#files-reload"]) {
+      const node = $(id);
+      if (node) node.hidden = !visible;
+    }
+  }
+
   function renderViewer() {
     const view = files.view;
     const empty = $("#files-viewer-empty");
@@ -486,50 +650,60 @@
     const notice = $("#files-viewer-notice");
     const mdBox = $("#files-viewer-md");
     const rawBox = $("#files-viewer-raw");
+    const editorBox = $("#files-editor");
     const modeBox = $("#files-viewer-mode");
     if (!empty || !content) return;
+    window.clearTimeout(noticeTimer);
 
     $("#files-split")?.classList.toggle("is-viewing", Boolean(view));
     renderTree();
     if (!view) {
+      disposeEditor();
       empty.hidden = false;
       content.hidden = true;
       notice.hidden = true;
+      setEditorChromeVisible(false);
       return;
     }
     empty.hidden = true;
     content.hidden = false;
 
     if (view.error) {
+      disposeEditor();
       $("#files-viewer-name").textContent = "";
       $("#files-viewer-meta").textContent = "";
       modeBox.hidden = true;
       mdBox.hidden = true;
       rawBox.hidden = true;
+      if (editorBox) editorBox.hidden = true;
+      setEditorChromeVisible(false);
       notice.hidden = false;
+      notice.classList.remove("is-error");
       notice.textContent = t("เปิดไฟล์ไม่ได้: {message}", { message: view.error });
       return;
     }
 
-    $("#files-viewer-name").textContent = view.path;
-    $("#files-viewer-name").title = view.path;
-    $("#files-viewer-meta").textContent = [
-      t("{lines} บรรทัด", { lines: view.lines }),
-      formatBytes(view.size),
-      view.truncated ? t("ตัดที่ 64KB") : "",
-    ]
-      .filter(Boolean)
-      .join(" · ");
+    renderBreadcrumb(view.path);
+    setEditorChromeVisible(true);
+    const badge = $("#files-lang-badge");
+    if (badge) {
+      const langId = window.PAREditor ? window.PAREditor.languageFor(view.path) : "";
+      badge.textContent = langId ? window.PAREditor.languageLabel(langId) : "";
+      badge.hidden = view.isBinary || !langId;
+    }
+    updateHeader();
 
     if (view.isBinary) {
+      disposeEditor();
       modeBox.hidden = true;
       mdBox.hidden = true;
       rawBox.hidden = true;
+      if (editorBox) editorBox.hidden = true;
       notice.hidden = false;
+      notice.classList.remove("is-error");
       notice.textContent = t("ไฟล์ไบนารี — ไม่แสดงเนื้อหา ({size})", { size: formatBytes(view.size) });
       return;
     }
-    notice.hidden = true;
 
     const showRendered = view.isMd && view.mode !== "raw" && window.renderMarkdownSimple;
     modeBox.hidden = !view.isMd;
@@ -537,14 +711,47 @@
       $("#files-mode-rendered")?.classList.toggle("is-active", view.mode !== "raw");
       $("#files-mode-raw")?.classList.toggle("is-active", view.mode === "raw");
     }
+    if (view.truncated) {
+      notice.hidden = false;
+      notice.classList.remove("is-error");
+      notice.textContent = t("ไฟล์ใหญ่กว่า 64KB — เปิดอ่านได้อย่างเดียว แก้ไขไม่ได้");
+    } else {
+      notice.hidden = true;
+    }
+
     if (showRendered) {
+      disposeEditor();
       mdBox.innerHTML = window.renderMarkdownSimple(view.content);
       mdBox.hidden = false;
       rawBox.hidden = true;
+      if (editorBox) editorBox.hidden = true;
+      return;
+    }
+    mdBox.hidden = true;
+    rawBox.hidden = true;
+    if (window.PAREditor && editorBox) {
+      editorBox.hidden = false;
+      const readOnly = Boolean(view.truncated);
+      if (editor && editorPath === view.path) {
+        editor.setReadOnly(readOnly);
+        if (editor.getValue() !== view.content) editor.setValue(view.content, { silent: true });
+        editor.layout();
+      } else {
+        disposeEditor();
+        editor = window.PAREditor.create({
+          container: editorBox,
+          path: view.path,
+          value: view.content,
+          readOnly,
+          onChange: onEditorChange,
+          onSave: () => saveFile(),
+        });
+        editorPath = view.path;
+      }
     } else {
       renderCodeView(rawBox, view.content);
       rawBox.hidden = false;
-      mdBox.hidden = true;
+      if (editorBox) editorBox.hidden = true;
     }
   }
 
@@ -674,7 +881,10 @@
       if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
       $("#ws-picker-modal").hidden = true;
       files.expanded.clear();
+      files.dirty.clear();
+      files.mtimes.clear();
       files.view = null;
+      disposeEditor();
       await loadRoot();
       await loadTree({ force: true });
       document.dispatchEvent(new CustomEvent("par:workspaceroot"));
@@ -714,6 +924,8 @@
       renderViewer();
     });
     $("#files-back")?.addEventListener("click", closeViewer);
+    $("#files-save")?.addEventListener("click", saveFile);
+    $("#files-reload")?.addEventListener("click", reloadFile);
     $("#files-search")?.addEventListener("input", (event) => {
       onSearchInput(event.target.value);
     });
@@ -756,6 +968,14 @@
       if (event.key === "Escape" && !$("#ws-picker-modal").hidden) {
         $("#ws-picker-modal").hidden = true;
       }
+    });
+  }
+
+  if (window.PARWorkspace && typeof window.PARWorkspace.registerLifecycle === "function") {
+    window.PARWorkspace.registerLifecycle("files", {
+      onDestroy() {
+        disposeEditor();
+      },
     });
   }
 

@@ -36,6 +36,7 @@ STATIC_CANDIDATE_DIRS = (".", "web", "public", "dist", "build", "site", "docs")
 START_WAIT_SEC = 20.0
 AUTOSTART_STORE = Path("data/preview_autostart.json")
 REGISTRY_STORE = Path("data/preview_registry.json")
+BLOCKED_PORTS = {4098}  # internal model proxy with unauthenticated /shutdown
 
 # Commands we started ourselves: workspace root -> {"port", "command", "pid"}
 _started: Dict[str, Dict[str, Any]] = {}
@@ -150,7 +151,8 @@ def _cwd_of(pid: int) -> Optional[str]:
 
 def _registry_entry(root: str) -> Optional[Dict[str, Any]]:
     entry = _started.get(root) or _load_json(REGISTRY_STORE).get(root)
-    if not entry or not _is_port_listening(int(entry.get("port", 0))):
+    port = int(entry.get("port", 0)) if entry else 0
+    if not entry or port in BLOCKED_PORTS or not _is_port_listening(port):
         return None
     return entry
 
@@ -168,7 +170,7 @@ def _detect_running_server(root_str: str, root: Path) -> Optional[Dict[str, Any]
     own_port = int(getattr(get_settings(), "app_port", 0) or 0)
     lowered = root_str.lower()
     for port in _listening_ports():
-        if port == own_port:
+        if port == own_port or port in BLOCKED_PORTS:
             continue
         pid = _pid_for_port(port)
         cwd = _cwd_of(pid) if pid else None

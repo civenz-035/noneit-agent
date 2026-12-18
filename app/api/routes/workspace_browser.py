@@ -30,6 +30,8 @@ from app.security import AuthContext, Role, require_auth
 router = APIRouter()
 
 LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+BLOCKED_HOSTS = {"169.254.169.254", "metadata.google.internal"}
+BLOCKED_PORTS = {4098}  # internal model proxy with unauthenticated /shutdown
 MAX_BYTES = 8 * 1024 * 1024
 MAX_REDIRECTS = 3
 TIMEOUT_SEC = 15.0
@@ -51,7 +53,7 @@ def _authorized_ports(root_str: str, root: Path) -> Set[int]:
     app_port = int(getattr(get_settings(), "app_port", 0) or 0)
     if app_port:
         ports.add(app_port)
-    return ports
+    return ports - BLOCKED_PORTS
 
 
 def validate_target(url: str, root_str: str, root: Path) -> str:
@@ -65,10 +67,10 @@ def validate_target(url: str, root_str: str, root: Path) -> str:
     if parsed.username or parsed.password:
         raise HTTPException(status_code=400, detail="Credentials in URLs are not allowed")
     host = (parsed.hostname or "").lower().rstrip(".")
-    if host not in LOOPBACK_HOSTS:
+    if host in BLOCKED_HOSTS or host not in LOOPBACK_HOSTS:
         raise HTTPException(status_code=403, detail="Only localhost targets are allowed")
     port = parsed.port or (443 if parsed.scheme == "https" else 80)
-    if port not in _authorized_ports(root_str, root):
+    if port in BLOCKED_PORTS or port not in _authorized_ports(root_str, root):
         raise HTTPException(status_code=403, detail="Port is not an authorized workspace server")
     try:
         normalized = urlunsplit((parsed.scheme, parsed.netloc, parsed.path or "/", parsed.query, ""))

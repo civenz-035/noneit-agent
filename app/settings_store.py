@@ -49,6 +49,7 @@ class SettingSpec:
 
 
 CATALOG: List[SettingSpec] = [
+    SettingSpec("ENABLE_TERMINAL", "enable_terminal", "bool", "เวิร์กสเปซ", "เปิดแท็บเทอร์มินัลแบบ interactive ในเว็บ"),
     SettingSpec("MODEL_BASE_URL", "model_base_url", "text", "โมเดล", "OpenAI-compatible base URL"),
     SettingSpec("MODEL_API_KEY", "model_api_key", "secret", "โมเดล", "API key (ว่างได้กับ proxy ภายใน)", secret=True),
     SettingSpec("MODEL_NAME", "model_name", "text", "โมเดล", "ชื่อโมเดลเริ่มต้น"),

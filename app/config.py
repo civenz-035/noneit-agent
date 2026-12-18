@@ -98,6 +98,7 @@ class AppSettings:
     voice_web_engine: str = "browser"  # browser | server
     scheduler_utc_offset_hours: int = 7
     scheduler_poll_sec: int = 30
+    enable_terminal: bool = True
 
     @classmethod
     def from_env(cls) -> "AppSettings":
@@ -201,6 +202,7 @@ class AppSettings:
             ),
             scheduler_utc_offset_hours=int(os.getenv("SCHEDULER_UTC_OFFSET_HOURS", "7")),
             scheduler_poll_sec=max(5, int(os.getenv("SCHEDULER_POLL_SEC", "30"))),
+            enable_terminal=_as_bool(os.getenv("ENABLE_TERMINAL", "true"), True),
         )
 
 

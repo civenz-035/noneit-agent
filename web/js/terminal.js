@@ -1,0 +1,401 @@
+/* Built-in workspace Terminal tab: xterm.js over a WebSocket PTY.
+ * Classic script loaded after workspace.js and before app.js, which calls
+ * PARTerminal.init() once auth is settled. xterm.js is loaded lazily from a
+ * CDN; if that fails the tab falls back to a plain <pre> console with line
+ * input so the terminal still works.
+ */
+(() => {
+  const XTERM_VERSION = "5.5.0";
+  const FIT_VERSION = "0.10.0";
+  const XTERM_CSS = `https://cdn.jsdelivr.net/npm/@xterm/xterm@${XTERM_VERSION}/css/xterm.min.css`;
+  const XTERM_JS = `https://cdn.jsdelivr.net/npm/@xterm/xterm@${XTERM_VERSION}/lib/xterm.min.js`;
+  const FIT_JS = `https://cdn.jsdelivr.net/npm/@xterm/addon-fit@${FIT_VERSION}/lib/addon-fit.min.js`;
+  const PING_MS = 25000;
+
+  const $ = (sel) => document.querySelector(sel);
+  const t = (text) => (window.PARI18n ? window.PARI18n.t(text) : text);
+
+  const state = {
+    ws: null,
+    term: null,
+    fit: null,
+    mode: null, // "xterm" | "fallback"
+    ready: false,
+    pending: [],
+    pingTimer: null,
+    resizeObserver: null,
+    connecting: false,
+    disposed: false,
+  };
+
+  function setStatus(text, kind) {
+    const el = $("#terminal-status");
+    if (!el) return;
+    el.textContent = text;
+    el.dataset.kind = kind || "";
+  }
+
+  function setMeta(shell, cwd) {
+    const el = $("#terminal-meta");
+    if (!el) return;
+    const parts = [shell, cwd].filter(Boolean);
+    el.textContent = parts.join(" · ");
+    el.title = parts.join(" · ");
+  }
+
+  function loadCss(href) {
+    if (document.querySelector(`link[data-terminal-cdn="${href}"]`)) return;
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = href;
+    link.dataset.terminalCdn = href;
+    document.head.appendChild(link);
+  }
+
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const existing = document.querySelector(`script[data-terminal-cdn="${src}"]`);
+      if (existing) {
+        if (existing.dataset.loaded === "1") resolve();
+        else existing.addEventListener("load", () => resolve(), { once: true });
+        if (existing.dataset.failed === "1") reject(new Error("cdn failed"));
+        return;
+      }
+      const script = document.createElement("script");
+      script.src = src;
+      script.async = true;
+      script.dataset.terminalCdn = src;
+      script.addEventListener("load", () => {
+        script.dataset.loaded = "1";
+        resolve();
+      });
+      script.addEventListener("error", () => {
+        script.dataset.failed = "1";
+        reject(new Error(`failed to load ${src}`));
+      });
+      document.head.appendChild(script);
+    });
+  }
+
+  async function ensureXterm() {
+    if (window.Terminal && window.FitAddon) return true;
+    try {
+      loadCss(XTERM_CSS);
+      if (!window.Terminal) await loadScript(XTERM_JS);
+      if (!window.FitAddon) await loadScript(FIT_JS);
+      return Boolean(window.Terminal && window.FitAddon);
+    } catch (error) {
+      console.warn("[terminal] xterm CDN unavailable, using fallback console", error);
+      return false;
+    }
+  }
+
+  function themeColors() {
+    const styles = getComputedStyle(document.documentElement);
+    const bg = styles.getPropertyValue("--bg-elevated").trim() || "#111418";
+    const fg = styles.getPropertyValue("--text").trim() || "#e6e6e6";
+    return { background: bg, foreground: fg, cursor: fg };
+  }
+
+  function buildXterm(host) {
+    host.innerHTML = "";
+    const term = new window.Terminal({
+      cursorBlink: true,
+      convertEol: true,
+      fontFamily: "'Cascadia Code', 'Fira Code', Consolas, 'Courier New', monospace",
+      fontSize: 13,
+      scrollback: 5000,
+      theme: themeColors(),
+    });
+    const fit = new window.FitAddon.FitAddon();
+    term.loadAddon(fit);
+    term.open(host);
+    try {
+      fit.fit();
+    } catch (_) {}
+    term.onData((data) => sendInput(data));
+    term.focus();
+    return { term, fit };
+  }
+
+  function buildFallback(host) {
+    host.innerHTML = "";
+    const wrap = document.createElement("div");
+    wrap.className = "terminal-fallback";
+    const output = document.createElement("pre");
+    output.className = "terminal-fallback-output";
+    output.setAttribute("aria-live", "polite");
+    const row = document.createElement("form");
+    row.className = "terminal-fallback-input-row";
+    const prompt = document.createElement("span");
+    prompt.textContent = "$";
+    prompt.className = "terminal-fallback-prompt";
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "terminal-fallback-input";
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    input.setAttribute("aria-label", "Terminal input");
+    row.append(prompt, input);
+    wrap.append(output, row);
+    host.appendChild(wrap);
+    row.addEventListener("submit", (event) => {
+      event.preventDefault();
+      sendInput(input.value + "\n");
+      input.value = "";
+      output.scrollTop = output.scrollHeight;
+    });
+    input.addEventListener("keydown", (event) => {
+      if (event.ctrlKey && event.key.toLowerCase() === "c") {
+        event.preventDefault();
+        sendInput("\x03");
+      }
+    });
+    input.focus();
+    return { output, input };
+  }
+
+  function writeOutput(data) {
+    if (!data) return;
+    if (state.mode === "xterm" && state.term) {
+      state.term.write(data);
+    } else if (state.mode === "fallback" && state.fallbackOutput) {
+      state.fallbackOutput.textContent += data;
+      state.fallbackOutput.scrollTop = state.fallbackOutput.scrollHeight;
+    } else {
+      state.pending.push(data);
+    }
+  }
+
+  function flushPending() {
+    const chunks = state.pending.splice(0);
+    chunks.forEach(writeOutput);
+  }
+
+  function send(payload) {
+    if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+      state.ws.send(JSON.stringify(payload));
+    }
+  }
+
+  function sendInput(data) {
+    send({ type: "input", data });
+  }
+
+  function fitAndResize() {
+    if (!state.ready) return;
+    if (state.mode === "xterm" && state.term) {
+      try {
+        state.fit.fit();
+        send({ type: "resize", cols: state.term.cols, rows: state.term.rows });
+      } catch (_) {}
+    } else {
+      send({ type: "resize", cols: 100, rows: 30 });
+    }
+  }
+
+  async function connect() {
+    if (state.connecting || (state.ws && state.ws.readyState <= WebSocket.OPEN)) return;
+    const host = $("#terminal-host");
+    if (!host) return;
+    state.connecting = true;
+    setStatus(t("กำลังเชื่อมต่อ…"), "connecting");
+
+    const ok = await ensureXterm();
+    if (state.disposed) {
+      state.connecting = false;
+      return;
+    }
+    if (state.mode === "xterm" && state.term) {
+      state.term.dispose();
+      state.term = null;
+      state.fit = null;
+    }
+    if (ok) {
+      state.mode = "xterm";
+      const built = buildXterm(host);
+      state.term = built.term;
+      state.fit = built.fit;
+    } else {
+      state.mode = "fallback";
+      const built = buildFallback(host);
+      state.fallbackOutput = built.output;
+      state.fallbackInput = built.input;
+    }
+    state.pending = [];
+
+    const cols = state.mode === "xterm" ? state.term.cols : 100;
+    const rows = state.mode === "xterm" ? state.term.rows : 30;
+    const proto = location.protocol === "https:" ? "wss:" : "ws:";
+    const url = `${proto}//${location.host}/api/agent/workspace/terminal/ws?cols=${cols}&rows=${rows}`;
+
+    let ws;
+    try {
+      ws = new WebSocket(url);
+    } catch (error) {
+      state.connecting = false;
+      setStatus(t("เชื่อมต่อไม่สำเร็จ"), "error");
+      writeOutput(`\r\n[${error.message}]\r\n`);
+      return;
+    }
+    state.ws = ws;
+
+    ws.onopen = () => {
+      state.connecting = false;
+      setStatus(t("เชื่อมต่อแล้ว"), "connected");
+      fitAndResize();
+      startPing();
+    };
+    ws.onmessage = (event) => {
+      let msg;
+      try {
+        msg = JSON.parse(event.data);
+      } catch (_) {
+        return;
+      }
+      if (msg.type === "output") {
+        writeOutput(msg.data);
+      } else if (msg.type === "ready") {
+        state.ready = true;
+        setMeta(msg.shell, msg.cwd);
+        flushPending();
+        fitAndResize();
+        if (state.mode === "xterm" && state.term) state.term.focus();
+      } else if (msg.type === "exit") {
+        state.ready = false;
+        setStatus(t("ออกจากเชลล์แล้ว"), "exited");
+        writeOutput(`\r\n[exit ${msg.code}]\r\n`);
+      }
+    };
+    ws.onerror = () => {
+      state.connecting = false;
+      setStatus(t("การเชื่อมต่อมีปัญหา"), "error");
+    };
+    ws.onclose = (event) => {
+      state.connecting = false;
+      state.ready = false;
+      stopPing();
+      if (state.ws === ws) state.ws = null;
+      if (state.disposed) return;
+      if (event.code === 4401) setStatus(t("ต้องเข้าสู่ระบบก่อน"), "error");
+      else if (event.code === 4403) setStatus(event.reason || t("เทอร์มินัลถูกปิดใช้งาน"), "error");
+      else if (event.code === 4429) setStatus(t("เปิดเทอร์มินัลครบจำนวนสูงสุดแล้ว"), "error");
+      else if (event.code === 1011) setStatus(t("เซิร์ฟเวอร์ปิดการเชื่อมต่อ"), "error");
+      else setStatus(t("ตัดการเชื่อมต่อแล้ว"), "disconnected");
+    };
+  }
+
+  function startPing() {
+    stopPing();
+    state.pingTimer = setInterval(() => send({ type: "ping" }), PING_MS);
+  }
+
+  function stopPing() {
+    if (state.pingTimer) {
+      clearInterval(state.pingTimer);
+      state.pingTimer = null;
+    }
+  }
+
+  function disconnect() {
+    stopPing();
+    state.ready = false;
+    state.connecting = false;
+    state.pending = [];
+    if (state.ws) {
+      const ws = state.ws;
+      state.ws = null;
+      try {
+        ws.close(1000);
+      } catch (_) {}
+    }
+  }
+
+  function clearScreen() {
+    if (state.mode === "xterm" && state.term) {
+      state.term.clear();
+    } else if (state.fallbackOutput) {
+      state.fallbackOutput.textContent = "";
+    }
+  }
+
+  function sendCtrlC() {
+    sendInput("\x03");
+    if (state.mode === "fallback" && state.fallbackInput) state.fallbackInput.focus();
+  }
+
+  function restart() {
+    disconnect();
+    state.ready = false;
+    connect();
+  }
+
+  function teardownView() {
+    state.disposed = true;
+    disconnect();
+    if (state.resizeObserver) {
+      state.resizeObserver.disconnect();
+      state.resizeObserver = null;
+    }
+    if (state.term) {
+      try {
+        state.term.dispose();
+      } catch (_) {}
+      state.term = null;
+      state.fit = null;
+    }
+    state.fallbackOutput = null;
+    state.fallbackInput = null;
+    state.mode = null;
+  }
+
+  function bind() {
+    $("#terminal-restart")?.addEventListener("click", () => {
+      state.disposed = false;
+      restart();
+    });
+    $("#terminal-clear")?.addEventListener("click", clearScreen);
+    $("#terminal-ctrlc")?.addEventListener("click", sendCtrlC);
+    const host = $("#terminal-host");
+    if (host && "ResizeObserver" in window) {
+      state.resizeObserver = new ResizeObserver(() => {
+        if (!host.closest("[hidden]")) fitAndResize();
+      });
+      state.resizeObserver.observe(host);
+    }
+    window.addEventListener("resize", () => {
+      const host = $("#terminal-host");
+      if (host && !host.closest("[hidden]")) fitAndResize();
+    });
+  }
+
+  if (window.PARWorkspace && typeof window.PARWorkspace.registerLifecycle === "function") {
+    window.PARWorkspace.registerLifecycle("terminal", {
+      onMount() {
+        state.disposed = false;
+        connect();
+      },
+      onActivate() {
+        if (!state.disposed && !state.ws) connect();
+        if (state.mode === "xterm" && state.term) {
+          requestAnimationFrame(() => {
+            fitAndResize();
+            state.term.focus();
+          });
+        }
+        if (state.mode === "fallback" && state.fallbackInput) state.fallbackInput.focus();
+      },
+      onDestroy() {
+        teardownView();
+        setStatus(t("ตัดการเชื่อมต่อแล้ว"), "disconnected");
+        setMeta("", "");
+      },
+    });
+  }
+
+  window.PARTerminal = {
+    init() {
+      bind();
+    },
+  };
+})();

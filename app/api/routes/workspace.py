@@ -76,15 +76,62 @@ def read_workspace_file(path: str = Query(..., min_length=1)) -> Dict[str, Any]:
         raise HTTPException(status_code=404, detail="not a file: %s" % path)
 
     raw = candidate.read_bytes()
+    mtime = candidate.stat().st_mtime
     truncated = len(raw) > MAX_ATTACH_BYTES
     sample = raw[:MAX_ATTACH_BYTES]
     binary = _looks_binary(sample)
     return {
         "path": candidate.relative_to(root).as_posix(),
         "size": len(raw),
+        "mtime": mtime,
         "truncated": truncated,
         "is_binary": binary,
         "content": "" if binary else sample.decode("utf-8", errors="replace"),
+    }
+
+
+class WorkspaceFileWriteRequest(BaseModel):
+    path: str
+    content: str
+    expected_mtime: Optional[float] = None
+
+
+# Editing is capped so a save cannot push an unbounded body through the API.
+MAX_WRITE_BYTES = 2_000_000
+
+
+@router.put("/agent/workspace/file", dependencies=[Depends(require_auth(Role.ADMIN))])
+def write_workspace_file(request: WorkspaceFileWriteRequest) -> Dict[str, Any]:
+    """Overwrite an existing text file inside WORKSPACE_ROOT (traversal-safe)."""
+    raw_path = request.path.strip()
+    if not raw_path:
+        raise HTTPException(status_code=400, detail="path is required")
+    root, candidate = _root_and_candidate(raw_path)
+    if not candidate.is_file():
+        raise HTTPException(status_code=404, detail="not a file: %s" % raw_path)
+    stat = candidate.stat()
+    if stat.st_size > MAX_ATTACH_BYTES:
+        raise HTTPException(status_code=400, detail="file is too large to edit")
+    if (
+        request.expected_mtime is not None
+        and abs(stat.st_mtime - request.expected_mtime) > 1e-6
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="file was modified on disk; reload before saving",
+        )
+    if _looks_binary(candidate.read_bytes()[:4096]):
+        raise HTTPException(status_code=400, detail="binary files cannot be edited")
+    payload = request.content.encode("utf-8")
+    if len(payload) > MAX_WRITE_BYTES:
+        raise HTTPException(status_code=413, detail="content is too large")
+    candidate.write_bytes(payload)
+    lines = request.content.splitlines()
+    return {
+        "path": candidate.relative_to(root).as_posix(),
+        "size": len(payload),
+        "lines": len(lines),
+        "mtime": candidate.stat().st_mtime,
     }
 
 

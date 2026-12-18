@@ -21,6 +21,7 @@ from app.api.routes import (
     workspace_browser,
     workspace_preview,
     workspace_search,
+    workspace_terminal,
     whatsapp,
 )
 from app.channels import ChannelPolicyStore
@@ -68,6 +69,7 @@ app.include_router(workspace.router, prefix="/api")
 app.include_router(workspace_preview.router, prefix="/api")
 app.include_router(workspace_browser.router, prefix="/api")
 app.include_router(workspace_search.router, prefix="/api")
+app.include_router(workspace_terminal.router, prefix="/api")
 app.include_router(channels.router, prefix="/api")
 app.include_router(commands.router, prefix="/api")
 app.include_router(settings_routes.router, prefix="/api")

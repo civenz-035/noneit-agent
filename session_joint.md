@@ -4,9 +4,9 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-19 03:14 · commit `4b64dc0` (master)
-> **ไฟล์ค้างแก้:** 9 · **commit ล่าสุด:** docs: session summary 2026-12-19
-> **tests:** 337 passed
+> **อัปเดตล่าสุด:** 2026-12-19 04:39 · commit `a880b06` (master)
+> **ไฟล์ค้างแก้:** 33 · **commit ล่าสุด:** docs: session summary 2026-12-19
+> **tests:** 345 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## เปิด session ใหม่ ทำ 4 อย่างนี้ (60 วินาที)
@@ -118,18 +118,19 @@ python -m pytest -q                    # baseline ต้องเขียว
 ## ต้องทำด่วน (ทำก่อนฟีเจอร์ใหม่)
 
 1. **ตรวจสถานะ Auth บน `dice-lab` (`app/api/routes/auth.py`)** — เช็ก `/api/auth/status` ว่า `PAR_API_TOKEN` ทำงานตามต้องการหลัง deploy
+2. **ตรวจ Browser UI ซ้ำ (Monaco Editor + Terminal + Mobile `#view-tab-more`)** — รอบนี้ browser subagent ติด `RESOURCE_EXHAUSTED (429)` หลังผ่าน `pytest` 345 passed และ `ruff check app` แล้ว
 
 ## ปัญหา / ข้อจำกัดที่รู้อยู่
 
-- **Baseline tests:** `337 passed` (ทั้ง Windows และ `dice-lab` Linux) — `tests/conftest.py` ล้าง `PAR_API_TOKEN`/`PAR_READONLY_TOKEN` อัตโนมัติระหว่างเทสต์
-- **Phase 2 Preview (`app/api/routes/workspace_preview.py`, `web/js/preview_app.js`):** discover tier 1 (server รันอยู่) บน Windows ใช้ registry `data/preview_registry.json` เท่านั้น (สแกน `/proc` มีเฉพาะ Linux); `getViewportTransformState()` คืน `{ device, deviceWidth, deviceHeight, scale, inspect, fullscreen, viewportRect, frameRect }` (ไม่มี `tabId` และชื่อต่างจากสเปก `deviceMode/scaleFactor/iframeRect` — Phase 3 ต้องอ่านชื่อนี้หรือเพิ่ม alias)
-- **Workspace pane / Review:** split pane ทำงานเฉพาะ desktop ≥900px (มือถือใช้ drawer เดิม); Browser ทำงานจริงแล้ว (Terminal ยังเป็น placeholder); inspector ตรวจได้เฉพาะหน้า same-origin หรือ localhost ที่ผ่าน proxy (หน้าภายนอก cross-origin จะขึ้น toast ว่าใช้ไม่ได้); proxy ใช้ได้เฉพาะพอร์ตที่ workspace รันอยู่ ไม่ใช่ทุกพอร์ต loopback; โหมดตรวจสอบของรีวิวจะ intercept คลิกใน `.main`/`.sidebar` (ยกเว้น `.view-tabs` กับแผงขวา) จนกว่าจะกดหยุดตรวจสอบ — ค่า layout เก็บใน `localStorage` key `par_workspace_v1` (version 2)
+- **Baseline tests:** `345 passed` (Windows) — `tests/conftest.py` ล้าง `PAR_API_TOKEN`/`PAR_READONLY_TOKEN` อัตโนมัติระหว่างเทสต์; `ruff check app` clean
+- **Phase 2 Preview (`app/api/routes/workspace_preview.py`, `web/js/preview_app.js`):** discover tier 1 (server รันอยู่) บน Windows ใช้ registry `data/preview_registry.json` เท่านั้น (สแกน `/proc` มีเฉพาะ Linux); `getViewportTransformState()` คืน `{ device, deviceWidth, deviceHeight, scale, inspect, fullscreen, viewportRect, frameRect }`; `BLOCKED_PORTS = {4098}` กัน proxy/preview ชน internal model proxy
+- **Workspace pane / Review / Editor / Terminal:** split pane ทำงานเฉพาะ desktop ≥900px (มือถือใช้ drawer เดิม + `#view-tab-more`); Browser, Code Editor (`web/js/editor.js`, Monaco + textarea fallback), และ Interactive Web Terminal (`web/js/terminal.js`, `app/api/routes/workspace_terminal.py` WebSocket PTY/pipes) เชื่อมต่อแล้ว; inspector ตรวจได้เฉพาะหน้า same-origin หรือ localhost ที่ผ่าน proxy (บล็อกพอร์ต `4098` และ metadata IP `169.254.169.254`); ค่า layout เก็บใน `localStorage` key `par_workspace_v1` (version 2)
 - **i18n:** เพิ่มคีย์ใหม่ต้องลง `web/js/locales/en.js` ทุกครั้ง ไม่งั้น `tests/test_i18n_ui.py` fail
 - **UI Proposals:** built-in `UIProposalStore` อยู่ใน memory ของ process เดียว (หายเมื่อ restart, multi-worker ไม่ได้); preview iframe ใช้ `srcdoc` + `sandbox="allow-scripts"` (ไม่มี `allow-same-origin` — รัน JS ของ variant ได้แต่แยก origin); ปุ่มยืนยันเขียนไฟล์จริงและ backup ลง `.backups/ui-proposals/` (runtime data — อย่า commit)
 - **ห้ามรัน dev server บนพอร์ต `9001` และห้าม commit `*.log`:** พอร์ต `9001` ถูก Chrome DevTools / browser tool ยิง probe `GET /json/version` และ `GET /json/list` ตลอดเวลา ถ้ารัน `uvicorn` บนพอร์ต `9001` จะพ่น `404 Not Found` เต็ม log (เคยพุ่งเป็นแสนบรรทัดใน `server9001.log`) — ให้ใช้พอร์ต `8000` หรือ `8137` เสมอ และ `.gitignore` ignore `*.log` แล้ว
 - **Untracked ที่ห้าม commit:** `docs/prompts/*.png`, `docs/ui-design-tool/`, `skills/session-summary/`, `skills/verify-and-deploy/`, `qa_cli_tmp2.txt` (ไฟล์ภาพ/ของ process อื่น) — ไม่ใช่ source ของ session นี้
 - **Shared runtime:** event buffer + active-turn state อยู่ใน memory ของ process เดียว — ต้องรัน uvicorn worker เดียว (multi-worker ต้องใช้ bus ภายนอก); deploy ขึ้น dice-lab แล้ว (`abb2e43`, unit รัน worker เดียว) — CLI เรียกได้ด้วย `.venv/bin/python -m par --url http://100.119.5.0:8000`; Web UI sync ตรวจใน Chrome จริงผ่าน (2 แท็บ + approval ข้ามแท็บ)
-- **Files viewer:** อ่านได้สูงสุด 64KB, ยังแก้ไข/ดาวน์โหลดไม่ได้; `Filter files` เรียก `/api/agent/workspace/search` แบบ recursive (ข้าม `.git/.venv/node_modules/...`, depth 10 / 5,000 entries / 200 results)
+- **Files viewer/editor:** อ่านได้สูงสุด 64KB, แก้ไข/บันทึกผ่าน `PUT /api/agent/workspace/file` (จำกัด 2 MB, กัน traversal/binary, คืน `409` เมื่อ `expected_mtime` ไม่ตรง); `Filter files` เรียก `/api/agent/workspace/search` แบบ recursive (ข้าม `.git/.venv/node_modules/...`, depth 10 / 5,000 entries / 200 results)
 - **i18n:** Thai = source keys, บาง string dynamic (Voice state labels) อาจยังไม่มี mapping ครบ — ตรวจดูเบราว์เซอร์จริงแล้ว fix
 - **ปุ่มคัดลอก (`navigator.clipboard`):** บน `http://<tailscale-ip>:8000` อาจบล็อก (secure context) — มี fallback
 - **Brave Search:** ต้องมี `BRAVE_SEARCH_API_KEY` บนเครื่องนั้น ไม่งั้น fallback DuckDuckGo
@@ -209,6 +210,7 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 ## Changelog (ใหม่ → เก่า)
 
+- `HEAD` `qa(workspace)`: Phase 5 Unified QA & Security hardening — เพิ่ม `mtime`/`expected_mtime` + HTTP `409` conflict guard ใน `GET/PUT /api/agent/workspace/file` และ `web/js/files.js`, กัน resize payload ผิดรูปใน `app/api/routes/workspace_terminal.py`, บล็อกพอร์ต `4098` และ metadata IP (`169.254.169.254`) ใน `app/api/routes/workspace_browser.py` & `workspace_preview.py`, อัปเดต `.gitignore` (`.backups/`, `qa_cli_tmp*.txt`) และลบ `qa_cli_tmp2.txt`, เพิ่ม unit tests ใน `tests/test_workspace_files.py` & `tests/test_workspace_browser.py` — `345 passed`, `ruff check app` clean, `node --check` ผ่าน
 - `b98582b` `fix(tools)`: tool filtering เป็น deny-list (`disabled_tools` ใน `AgentRunRequest` ทุก route) — legacy `enabled_tools` allow-list ไม่ตัด builtin ใหม่ (`open_preview`) ออกจาก LLM schema อีก; UI ส่ง `uncheckedToolNames()`; `DEFAULT_SYSTEM_PROMPT` ระบุพารามิเตอร์ `open_preview`; regression test ใน `tests/test_m7_web_ui.py` — `337 passed`
 - `cbdbd8a` `test`: แยก `APPROVAL_MODE` และ `SETTINGS_STORE_PATH` ใน `tests/conftest.py` ไม่ให้ `data/settings.json` บนเซิร์ฟเวอร์ (`APPROVAL_MODE=autopilot`) รั่วเข้า test suite — `336 passed` ทั้ง Windows และ `dice-lab`
 - `eb58881` `feat(ui,security)`: เปลี่ยนเมนู Settings เป็น Modal แยก 4 Tab (`ทั่วไป`, `เอเจนต์`, `ความปลอดภัย`, `เสียงและช่องทาง`) พร้อมการ์ดเลือกโหมด `ask` / `auto_write` / `⚡ Auto-pilot / Turbo` (`web/css/settings.css`, `web/index.html`, `web/js/{settings,app,core,channels,scheduler,traces}.js`, `web/js/locales/en.js`) — browser QA desktop + mobile (`390×844`) 0 errors, `336 passed`, deploy `dice-lab` (`/api/health` ok)

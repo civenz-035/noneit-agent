@@ -12,7 +12,9 @@ data/*
 .coverage
 .tmp-pip/
 .tmp/
+.backups/
 *.log
+qa_cli_tmp*.txt
 
 
 # WhatsApp Gateway

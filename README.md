@@ -120,6 +120,7 @@ All settings are read by `app.config.AppSettings`. The process takes one setting
 | `SCHEDULER_UTC_OFFSET_HOURS` | `7` | Timezone used to evaluate cron expressions |
 | `SCHEDULER_POLL_SEC` | `30` | How often due jobs are checked (minimum 5) |
 | `WORKSPACE_ROOT` | current directory | Root accessible to file and shell tools |
+| `ENABLE_TERMINAL` | `true` | Enable the workspace Terminal tab (WebSocket PTY) |
 | `SESSIONS_DB_PATH` | `data/sessions.db` | Conversation history database |
 | `APPROVALS_DB_PATH` | `data/approvals.db` | Pending human approvals database |
 | `TRACES_DB_PATH` | `data/traces.db` | Run trace database |

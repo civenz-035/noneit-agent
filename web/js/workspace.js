@@ -34,7 +34,7 @@
     review: { icon: "review", label: "รีวิว UI", kind: "panel" },
     approvals: { icon: "approvals", label: "รออนุมัติ", kind: "drawer" },
     browser: { icon: "browser", label: "เบราว์เซอร์", kind: "panel" },
-    terminal: { icon: "terminal", label: "เทอร์มินัล", kind: "placeholder" },
+    terminal: { icon: "terminal", label: "เทอร์มินัล", kind: "panel" },
   };
   const MENU_ITEMS = [
     { id: "review", label: "Review", shortcut: "CTRL ALT R" },

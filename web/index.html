@@ -652,6 +652,7 @@
     </div>
 
     <script src="/ui/js/composer.js"></script>
+    <script src="/ui/js/editor.js"></script>
     <script src="/ui/js/files.js"></script>
     <script src="/ui/js/preview.js"></script>
     <script src="/ui/js/inspector.js"></script>
@@ -789,10 +790,14 @@
                 <div class="files-viewer-head">
                   <button id="files-back" class="icon-btn ghost" type="button" data-i18n-title="กลับไปรายการไฟล์" title="กลับไปรายการไฟล์">←</button>
                   <div class="files-viewer-title">
-                    <span id="files-viewer-name" class="files-viewer-name"></span>
+                    <span id="files-viewer-name" class="files-viewer-name files-viewer-breadcrumb"></span>
+                    <span id="files-dirty-dot" class="files-dirty-dot" hidden data-i18n-title="ยังไม่บันทึก" title="ยังไม่บันทึก" aria-label="ยังไม่บันทึก">●</span>
+                    <span id="files-lang-badge" class="files-lang-badge" hidden></span>
                     <span id="files-viewer-meta" class="muted tiny files-viewer-meta"></span>
                   </div>
                   <div class="files-viewer-tools">
+                    <button id="files-reload" class="chip-btn" type="button" data-i18n-title="โหลดไฟล์จากดิสก์ใหม่" title="โหลดไฟล์จากดิสก์ใหม่" data-i18n="โหลดใหม่">โหลดใหม่</button>
+                    <button id="files-save" class="chip-btn files-save-btn" type="button" data-i18n-title="บันทึก (Ctrl+S)" title="บันทึก (Ctrl+S)" disabled><span data-i18n="บันทึก">บันทึก</span> <kbd>Ctrl+S</kbd></button>
                     <div id="files-viewer-mode" class="segmented" role="group" data-i18n-aria-label="โหมดแสดงผล" aria-label="โหมดแสดงผล" hidden>
                       <button id="files-mode-rendered" class="segment is-active" type="button">Rendered</button>
                       <button id="files-mode-raw" class="segment" type="button">Raw</button>
@@ -802,6 +807,7 @@
                   </div>
                 </div>
                 <div id="files-viewer-notice" class="files-viewer-notice" hidden></div>
+                <div id="files-editor" class="files-editor" hidden></div>
                 <div id="files-viewer-md" class="files-viewer-body markdown-body" hidden></div>
                 <div id="files-viewer-raw" class="files-viewer-body files-code" hidden></div>
               </div>
@@ -872,11 +878,18 @@
         </div>
 
         <div class="workspace-tab-panel" id="workspace-panel-terminal" data-tab-panel="terminal" role="tabpanel" hidden>
-          <button id="terminal-close" class="icon-btn ghost workspace-mobile-close terminal-mobile-close" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
-          <div class="workspace-placeholder">
-            <span class="workspace-placeholder-icon">&gt;_</span>
-            <h3 data-i18n="เทอร์มินัล">เทอร์มินัล</h3>
-            <p class="muted" data-i18n="แท็บนี้พร้อมสำหรับเพิ่มเทอร์มินัลในขั้นถัดไป">แท็บนี้พร้อมสำหรับเพิ่มเทอร์มินัลในขั้นถัดไป</p>
+          <div class="terminal-shell">
+            <div class="terminal-toolbar">
+              <span id="terminal-status" class="terminal-status" data-kind="disconnected" role="status" aria-live="polite" data-i18n="ตัดการเชื่อมต่อแล้ว">ตัดการเชื่อมต่อแล้ว</span>
+              <span id="terminal-meta" class="terminal-meta muted tiny"></span>
+              <div class="terminal-actions">
+                <button id="terminal-ctrlc" class="chip-btn terminal-btn" type="button" data-i18n-title="ส่ง Ctrl+C" title="ส่ง Ctrl+C" data-i18n="Ctrl+C">Ctrl+C</button>
+                <button id="terminal-clear" class="chip-btn terminal-btn" type="button" data-i18n-title="ล้างหน้าจอ" title="ล้างหน้าจอ" data-i18n="ล้าง">ล้าง</button>
+                <button id="terminal-restart" class="chip-btn terminal-btn" type="button" data-i18n-title="เริ่มเชลล์ใหม่" title="เริ่มเชลล์ใหม่" data-i18n="เริ่มใหม่">เริ่มใหม่</button>
+                <button id="terminal-close" class="icon-btn ghost workspace-mobile-close terminal-mobile-close" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
+              </div>
+            </div>
+            <div id="terminal-host" class="terminal-host" aria-label="Terminal"></div>
           </div>
         </div>
       </div>
@@ -926,6 +939,7 @@
     <script src="/ui/js/traces.js"></script>
     <script src="/ui/js/workspace.js"></script>
     <script src="/ui/js/browser.js"></script>
+    <script src="/ui/js/terminal.js"></script>
     <script src="/ui/js/review.js"></script>
     <script type="module" src="/ui/js/voice.js"></script>
     <script type="module" src="/ui/js/app.js"></script>
