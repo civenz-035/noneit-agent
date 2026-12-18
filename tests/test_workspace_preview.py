@@ -1,4 +1,6 @@
 """Tests for workspace preview discovery (Phase 2)."""
+import asyncio
+
 from fastapi.testclient import TestClient
 import pytest
 
@@ -83,8 +85,7 @@ def test_running_server_from_registry_wins(client, tmp_path, monkeypatch):
     assert data["tier"] == 1 and data["app"]["url"] == "http://127.0.0.1:5123"
 
 
-@pytest.mark.asyncio
-async def test_open_preview_tool_file_and_url(client, tmp_path):
+def test_open_preview_tool_file_and_url(client, tmp_path):
     from app.tools.builtin.preview_tool import OpenPreviewTool
 
     ws = tmp_path / "ws"
@@ -94,27 +95,29 @@ async def test_open_preview_tool_file_and_url(client, tmp_path):
     _use(client, ws)
     workspace_preview.clear_preview_override()
 
-    tool = OpenPreviewTool(workspace_root=ws)
-    out = await tool.run(target="header-preview.html")
-    assert "Opened 'header-preview.html'" in out
+    async def _run():
+        tool = OpenPreviewTool(workspace_root=ws)
+        out = await tool.run(target="header-preview.html")
+        assert "Opened 'header-preview.html'" in out
 
-    data = client.get("/api/agent/workspace/preview/discover").json()
-    assert data["tier"] == 0
-    assert data["status"] == "static"
-    assert data["app"]["url"] == "/api/agent/workspace/preview-static/header-preview.html"
-    assert data["updated_at"] is not None
+        data = client.get("/api/agent/workspace/preview/discover").json()
+        assert data["tier"] == 0
+        assert data["status"] == "static"
+        assert data["app"]["url"] == "/api/agent/workspace/preview-static/header-preview.html"
+        assert data["updated_at"] is not None
 
-    url_out = await tool.run(target="http://127.0.0.1:4173", title="Vite App")
-    assert "Vite App" in url_out
-    data2 = client.get("/api/agent/workspace/preview/discover").json()
-    assert data2["tier"] == 0
-    assert data2["status"] == "running"
-    assert data2["app"]["url"] == "http://127.0.0.1:4173"
+        url_out = await tool.run(target="http://127.0.0.1:4173", title="Vite App")
+        assert "Vite App" in url_out
+        data2 = client.get("/api/agent/workspace/preview/discover").json()
+        assert data2["tier"] == 0
+        assert data2["status"] == "running"
+        assert data2["app"]["url"] == "http://127.0.0.1:4173"
 
-    err_missing = await tool.run(target="missing.html")
-    assert err_missing.startswith("Error:")
+        err_missing = await tool.run(target="missing.html")
+        assert err_missing.startswith("Error:")
 
-    err_escape = await tool.run(target="../outside.html")
-    assert err_escape.startswith("Error:")
+        err_escape = await tool.run(target="../outside.html")
+        assert err_escape.startswith("Error:")
 
+    asyncio.run(_run())
     workspace_preview.clear_preview_override()
