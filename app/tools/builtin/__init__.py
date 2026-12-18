@@ -13,6 +13,7 @@ from app.tools.builtin.file_tools import (
     WriteFileTool,
 )
 from app.tools.builtin.memory_tools import SaveMemoryTool, SearchMemoryTool
+from app.tools.builtin.preview_tool import OpenPreviewTool
 from app.tools.builtin.remote_tools import (
     RemoteExecTool,
     RemoteListDirTool,
@@ -53,6 +54,7 @@ def create_default_registry(
     registry.register(WebSearchTool())
     registry.register(FetchPageTool())
     registry.register(ProposeUIVariantsTool())
+    registry.register(OpenPreviewTool(workspace_root=root))
     resolved_ssot = resolve_ssot_dir(ssot_dir)
     if (resolved_ssot / "bootstrap" / "nodes").is_dir():
         registry.register(RemoteNodesTool(ssot_dir=resolved_ssot))
@@ -67,6 +69,7 @@ __all__ = [
     "GetCurrentTimeTool",
     "ListDirTool",
     "LoadSkillTool",
+    "OpenPreviewTool",
     "ProposeUIVariantsTool",
     "ReadFileTool",
     "RemoteExecTool",

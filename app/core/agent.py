@@ -19,7 +19,11 @@ DEFAULT_SYSTEM_PROMPT = (
     "You are a helpful personal AI agent. "
     "Use the available tools when needed, and give a clear final answer when done. "
     "For files, prefer the dedicated tools (write_file, read_file, list_dir, "
-    "search_text) over shell commands; only use run_command when no file tool fits."
+    "search_text) over shell commands; only use run_command when no file tool fits. "
+    "For UI previews in the Web UI: use open_preview to display an existing workspace "
+    "HTML file or local http(s):// server URL in the Preview panel, and use "
+    "propose_ui_variants when designing or comparing 2-3 UI variants. Never tell "
+    "the user to run 'open', 'start', or 'xdg-open' to view a file."
 )
 
 

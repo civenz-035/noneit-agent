@@ -23,6 +23,7 @@
     framework: null,
     observer: null,
     scale: 1,
+    lastUpdatedAt: null,
   };
 
   function api(path, options = {}) {
@@ -211,17 +212,36 @@
 
   // ------------------------------------------------------------ discovery
 
-  async function discover() {
-    if (state.status === "loading") return;
+  function openPreviewPanel() {
+    if (window.innerWidth >= 900 && window.PARWorkspace && typeof window.PARWorkspace.open === "function") {
+      window.PARWorkspace.open("preview");
+      return;
+    }
+    if (window.PARPreview && typeof window.PARPreview.open === "function") {
+      window.PARPreview.open();
+    }
+  }
+
+  async function discover(options = {}) {
+    if (state.status === "loading" && !options.open) return;
     setStatus("loading");
     try {
       const res = await api("/api/agent/workspace/preview/discover");
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       state.autostart = Boolean(data.autostart);
+      const nextUpdatedAt = data.updated_at || null;
+      const pushedNew =
+        nextUpdatedAt !== null &&
+        state.lastUpdatedAt !== null &&
+        nextUpdatedAt !== state.lastUpdatedAt;
+      state.lastUpdatedAt = nextUpdatedAt;
       setStatus(data.status, data);
       if (data.status === "unstarted" && state.autostart) {
         await startApp();
+      }
+      if (options.open || pushedNew) {
+        openPreviewPanel();
       }
     } catch (error) {
       setStatus("error");

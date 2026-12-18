@@ -408,6 +408,8 @@ window.PAR_LOCALES.en = {
   "เดสก์ท็อป": "Desktop",
   "ตรวจสอบ element (Phase 3)": "Inspect element (Phase 3)",
   "เปิดในแท็บใหม่": "Open in new tab",
+  "เครื่องมือมุมมอง": "View tools",
+  "เปิดเบราว์เซอร์ เทอร์มินัล หรือรีวิว": "Open Browser, Terminal, or Review",
   "พิมพ์ URL ของหน้าเว็บที่ต้องการดู": "Enter the URL of the page you want to view",
   "อธิบายสิ่งที่ต้องการแก้...": "Describe what to change…",
   "Enter เพื่อส่ง": "Enter to send",

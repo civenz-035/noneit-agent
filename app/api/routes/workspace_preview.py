@@ -39,6 +39,36 @@ REGISTRY_STORE = Path("data/preview_registry.json")
 
 # Commands we started ourselves: workspace root -> {"port", "command", "pid"}
 _started: Dict[str, Dict[str, Any]] = {}
+# Agent-pushed preview targets: workspace root -> {"name", "url", "path"?, "source", "updated_at"}
+_preview_override: Dict[str, Dict[str, Any]] = {}
+
+
+def set_preview_override(
+    root_str: str,
+    name: str,
+    url: str,
+    path: Optional[str] = None,
+    source: str = "agent",
+) -> Dict[str, Any]:
+    """Store an explicit preview target pushed by the agent or user."""
+    entry: Dict[str, Any] = {
+        "name": name,
+        "url": url,
+        "source": source,
+        "updated_at": time.time(),
+    }
+    if path is not None:
+        entry["path"] = path
+    _preview_override[root_str] = entry
+    return entry
+
+
+def clear_preview_override(root_str: Optional[str] = None) -> None:
+    """Clear the explicit preview target for one or all workspace roots."""
+    if root_str is None:
+        _preview_override.clear()
+    else:
+        _preview_override.pop(root_str, None)
 
 
 def _load_json(path: Path) -> Dict[str, Any]:
@@ -248,6 +278,17 @@ def discover_preview() -> Dict[str, Any]:
     root_str = _root_str()
     root = Path(root_str)
     base = {"workspace_root": root_str, "autostart": _autostart_enabled(root_str)}
+
+    override = _preview_override.get(root_str)
+    if override:
+        status = "static" if override.get("path") else "running"
+        return {
+            **base,
+            "tier": 0,
+            "status": status,
+            "app": override,
+            "updated_at": override.get("updated_at"),
+        }
 
     running = _detect_running_server(root_str, root)
     if running:

@@ -82,6 +82,10 @@
           <button id="view-tab-preview" class="view-tab" type="button" aria-haspopup="true" aria-controls="preview-drawer">
             🎨 <span class="view-tab-label" data-i18n="พรีวิว">พรีวิว</span>
           </button>
+          <div class="view-tab-more-wrap">
+            <button id="view-tab-more" class="view-tab" type="button" aria-haspopup="menu" aria-expanded="false" data-i18n-title="เครื่องมือมุมมอง" title="เครื่องมือมุมมอง" data-i18n-aria-label="เปิดเบราว์เซอร์ เทอร์มินัล หรือรีวิว" aria-label="เปิดเบราว์เซอร์ เทอร์มินัล หรือรีวิว">+</button>
+            <div id="view-tab-more-menu" class="workspace-menu view-tab-more-menu" role="menu" hidden></div>
+          </div>
         </nav>
 
         <div class="topbar-right">
@@ -696,6 +700,7 @@
                 <p class="muted tiny" data-i18n="ชี้หรือแตะ element ในหน้าแชทเพื่อดูชื่อ แล้วคลิกเพื่อเพิ่มคอมเมนต์ส่งให้ agent อัตโนมัติ">ชี้หรือแตะ element ในหน้าแชทเพื่อดูชื่อ แล้วคลิกเพื่อเพิ่มคอมเมนต์ส่งให้ agent อัตโนมัติ</p>
               </div>
               <button id="review-toggle" class="chip-btn" type="button" data-i18n="หยุดตรวจสอบ">หยุดตรวจสอบ</button>
+              <button id="review-close" class="icon-btn ghost workspace-mobile-close" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
             </div>
             <div id="review-status" class="review-status" role="status"></div>
             <ul id="review-list" class="review-list">
@@ -735,6 +740,7 @@
               </div>
               <button id="browser-inspect" class="icon-btn ghost" type="button" data-i18n-title="ตรวจสอบ element (Phase 3)" title="ตรวจสอบ element (Phase 3)" data-i18n-aria-label="ตรวจสอบ element (Phase 3)" aria-label="ตรวจสอบ element (Phase 3)" aria-pressed="false">◎</button>
               <button id="browser-open-external" class="icon-btn ghost" type="button" data-i18n-title="เปิดในแท็บใหม่" title="เปิดในแท็บใหม่" data-i18n-aria-label="เปิดในแท็บใหม่" aria-label="เปิดในแท็บใหม่">↗</button>
+              <button id="browser-close" class="icon-btn ghost workspace-mobile-close" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
             </div>
             <div id="browser-viewport" class="browser-viewport preview-app-viewport">
               <div id="browser-frame" class="browser-frame preview-app-frame">
@@ -746,6 +752,7 @@
         </div>
 
         <div class="workspace-tab-panel" id="workspace-panel-terminal" data-tab-panel="terminal" role="tabpanel" hidden>
+          <button id="terminal-close" class="icon-btn ghost workspace-mobile-close terminal-mobile-close" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
           <div class="workspace-placeholder">
             <span class="workspace-placeholder-icon">&gt;_</span>
             <h3 data-i18n="เทอร์มินัล">เทอร์มินัล</h3>

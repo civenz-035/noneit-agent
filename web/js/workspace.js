@@ -229,6 +229,9 @@
     let activeId = "view-tab-chat";
     if (state.open && state.active === "preview") activeId = "view-tab-preview";
     else if (state.open && state.active === "files") activeId = "view-tab-files";
+    else if (state.open && ["browser", "terminal", "review"].includes(state.active)) {
+      activeId = "view-tab-more";
+    }
     const active = document.getElementById(activeId);
     if (active) active.classList.add("is-active");
   }
@@ -237,6 +240,9 @@
     const menu = $("#workspace-menu");
     const btn = $("#workspace-add");
     if (btn && menu) btn.setAttribute("aria-expanded", String(!menu.hidden));
+    const moreMenu = $("#view-tab-more-menu");
+    const moreBtn = $("#view-tab-more");
+    if (moreBtn && moreMenu) moreBtn.setAttribute("aria-expanded", String(!moreMenu.hidden));
   }
 
   let lastNotified = "";
@@ -482,6 +488,32 @@
       });
       menu.appendChild(node);
     }
+
+    const moreMenu = $("#view-tab-more-menu");
+    if (!moreMenu) return;
+    moreMenu.replaceChildren();
+    for (const id of ["browser", "terminal", "review"]) {
+      const meta = TABS[id];
+      if (!meta) continue;
+      const node = document.createElement("button");
+      node.type = "button";
+      node.className = "workspace-menu-item";
+      node.setAttribute("role", "menuitem");
+      node.dataset.tab = id;
+
+      const icon = document.createElement("span");
+      icon.className = "workspace-menu-icon";
+      icon.innerHTML = ICONS[meta.icon] || "";
+      const label = document.createElement("span");
+      label.className = "workspace-menu-label";
+      label.textContent = t(meta.label);
+      node.append(icon, label);
+      node.addEventListener("click", () => {
+        closeMoreMenu();
+        openTab(id);
+      });
+      moreMenu.appendChild(node);
+    }
   }
 
   function openMenu() {
@@ -502,6 +534,24 @@
     btn.setAttribute("aria-expanded", "false");
   }
 
+  function openMoreMenu() {
+    const menu = $("#view-tab-more-menu");
+    const btn = $("#view-tab-more");
+    if (!menu || !btn) return;
+    menu.hidden = false;
+    btn.setAttribute("aria-expanded", "true");
+    const first = menu.querySelector(".workspace-menu-item");
+    if (first) first.focus();
+  }
+
+  function closeMoreMenu() {
+    const menu = $("#view-tab-more-menu");
+    const btn = $("#view-tab-more");
+    if (!menu || !btn) return;
+    menu.hidden = true;
+    btn.setAttribute("aria-expanded", "false");
+  }
+
   function bindMenu() {
     const btn = $("#workspace-add");
     btn?.addEventListener("click", (event) => {
@@ -510,13 +560,29 @@
       if (menu && menu.hidden) openMenu();
       else closeMenu();
     });
+    const moreBtn = $("#view-tab-more");
+    moreBtn?.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const menu = $("#view-tab-more-menu");
+      if (menu && menu.hidden) openMoreMenu();
+      else closeMoreMenu();
+    });
+    ["#review-close", "#browser-close", "#terminal-close"].forEach((sel) => {
+      $(sel)?.addEventListener("click", closePane);
+    });
     document.addEventListener("click", (event) => {
       if (!event.target.closest || !event.target.closest(".workspace-add-wrap")) {
         closeMenu();
       }
+      if (!event.target.closest || !event.target.closest(".view-tab-more-wrap")) {
+        closeMoreMenu();
+      }
     });
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") closeMenu();
+      if (event.key === "Escape") {
+        closeMenu();
+        closeMoreMenu();
+      }
     });
   }
 

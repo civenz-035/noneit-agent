@@ -632,6 +632,14 @@ export function handleAgentEvent(bubble, eventName, payload) {
         data.output,
         Boolean(data.is_error)
       );
+      if (
+        data.name === "open_preview" &&
+        !data.is_error &&
+        window.PARPreviewApp &&
+        typeof window.PARPreviewApp.refresh === "function"
+      ) {
+        window.PARPreviewApp.refresh({ open: true });
+      }
       break;
     case "awaiting_approval":
       state.pendingBubble = bubble;
