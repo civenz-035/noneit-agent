@@ -139,6 +139,7 @@ export async function loadPromptFiles() {
 
 export async function openPromptModal() {
   closeMenus();
+  closeSettingsModal();
   const modal = $("#prompt-modal");
   if (!modal) return;
   modal.hidden = false;
@@ -222,6 +223,7 @@ export function updateVoiceLabels() {
 
 export function openVoiceModal() {
   closeMenus();
+  closeSettingsModal();
   const modal = $("#voice-modal");
   if (!modal) return;
   modal.hidden = false;
@@ -276,6 +278,11 @@ export function applyApprovalSettings(data) {
   state.approvalMode = data.mode;
   const select = $("#approval-mode");
   if (select) select.value = data.mode;
+  for (const card of document.querySelectorAll("[data-approval-mode]")) {
+    const active = card.dataset.approvalMode === data.mode;
+    card.classList.toggle("is-active", active);
+    card.setAttribute("aria-checked", String(active));
+  }
   const note = $("#approval-mode-note");
   if (note) {
     const key = APPROVAL_MODE_NOTES[data.mode] || APPROVAL_MODE_NOTES.ask;
@@ -283,6 +290,37 @@ export function applyApprovalSettings(data) {
     note.textContent = t(key);
     note.classList.toggle("is-warn", data.mode === "autopilot");
   }
+}
+
+export function selectSettingsTab(tabId) {
+  for (const tab of document.querySelectorAll("[data-settings-tab]")) {
+    const active = tab.dataset.settingsTab === tabId;
+    tab.classList.toggle("is-active", active);
+    tab.setAttribute("aria-selected", String(active));
+  }
+  for (const pane of document.querySelectorAll("[data-settings-pane]")) {
+    pane.hidden = pane.dataset.settingsPane !== tabId;
+  }
+}
+
+export function openSettingsModal(tabId = null) {
+  closeMenus();
+  const modal = $("#settings-modal");
+  if (!modal) return;
+  if (tabId) selectSettingsTab(tabId);
+  modal.hidden = false;
+  $("#settings-btn")?.setAttribute("aria-expanded", "true");
+  document.body.classList.add("modal-open");
+  loadVoiceSettings();
+  loadApprovalSettings();
+}
+
+export function closeSettingsModal() {
+  const modal = $("#settings-modal");
+  if (!modal || modal.hidden) return;
+  modal.hidden = true;
+  $("#settings-btn")?.setAttribute("aria-expanded", "false");
+  document.body.classList.remove("modal-open");
 }
 
 export async function loadApprovalSettings() {

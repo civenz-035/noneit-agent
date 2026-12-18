@@ -38,6 +38,7 @@ import {
 import {
   checkedToolNames,
   closePromptModal,
+  closeSettingsModal,
   closeVoiceModal,
   loadApprovalSettings,
   loadModels,
@@ -45,12 +46,14 @@ import {
   loadTools,
   loadVoiceSettings,
   openPromptModal,
+  openSettingsModal,
   openVoiceModal,
   promptMeta,
   saveApprovalSetting,
   savePromptFile,
   saveVoiceSetting,
   selectPromptFile,
+  selectSettingsTab,
   updateVoiceLabels,
 } from "./settings.js";
 import {
@@ -202,12 +205,25 @@ function bind() {
     toggleMenu("#tools-btn", "#tools-menu")
   );
   $("#settings-btn").addEventListener("click", () => {
-    toggleMenu("#settings-btn", "#settings-menu");
-    if (!$("#settings-menu").hidden) {
-      loadVoiceSettings();
-      loadApprovalSettings();
+    const modal = $("#settings-modal");
+    if (modal && modal.hidden) {
+      openSettingsModal();
+    } else {
+      closeSettingsModal();
     }
   });
+  $("#settings-close")?.addEventListener("click", closeSettingsModal);
+  $("#settings-modal")?.addEventListener("click", (event) => {
+    if (event.target === $("#settings-modal")) closeSettingsModal();
+  });
+  for (const tab of document.querySelectorAll("[data-settings-tab]")) {
+    tab.addEventListener("click", () => selectSettingsTab(tab.dataset.settingsTab));
+  }
+  for (const card of document.querySelectorAll("[data-approval-mode]")) {
+    card.addEventListener("click", () => {
+      saveApprovalSetting(card.dataset.approvalMode);
+    });
+  }
   $("#approval-mode")?.addEventListener("change", (event) => {
     saveApprovalSetting(event.target.value);
   });
@@ -288,6 +304,7 @@ function bind() {
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
     closePromptModal();
+    closeSettingsModal();
     closeVoiceModal();
     closeMenus();
     closeApprovals();

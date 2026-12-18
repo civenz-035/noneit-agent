@@ -358,8 +358,10 @@ export function closeMenus() {
     ["#tools-btn", "#tools-menu"],
     ["#settings-btn", "#settings-menu"],
   ]) {
-    $(menu).hidden = true;
-    $(button).setAttribute("aria-expanded", "false");
+    const menuEl = $(menu);
+    const btnEl = $(button);
+    if (menuEl) menuEl.hidden = true;
+    if (btnEl) btnEl.setAttribute("aria-expanded", "false");
   }
 }
 

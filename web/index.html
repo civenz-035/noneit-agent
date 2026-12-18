@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="/ui/css/workspace.css" />
     <link rel="stylesheet" href="/ui/css/inspector.css" />
     <link rel="stylesheet" href="/ui/css/review.css" />
+    <link rel="stylesheet" href="/ui/css/settings.css" />
     <script src="/ui/js/locales/en.js"></script>
     <script src="/ui/js/i18n.js"></script>
     <script src="/ui/js/theme.js"></script>
@@ -114,61 +115,9 @@
           </div>
 
           <div class="menu-wrap">
-            <button id="settings-btn" class="chip-btn" type="button" aria-haspopup="true" aria-expanded="false">
+            <button id="settings-btn" class="chip-btn" type="button" aria-haspopup="dialog" aria-expanded="false">
               <span data-i18n="ตั้งค่า">ตั้งค่า</span>
             </button>
-            <div id="settings-menu" class="dropdown narrow" hidden>
-              <label class="field">
-                <span data-i18n="จำนวน step สูงสุด">จำนวน step สูงสุด</span>
-                <input id="max-steps" type="number" min="1" max="20" value="5" />
-              </label>
-              <label class="switch">
-                <input id="enable-mesh" type="checkbox" />
-                <span data-i18n="เปิด agent mesh">เปิด agent mesh</span>
-              </label>
-              <p class="dropdown-note" data-i18n="mesh = ให้หัวหน้า agent เรียก specialist ช่วยงาน">mesh = ให้หัวหน้า agent เรียก specialist ช่วยงาน</p>
-              <hr class="dropdown-sep" />
-              <label class="field">
-                <span data-i18n="โหมดอนุมัติคำสั่ง">โหมดอนุมัติคำสั่ง</span>
-                <select id="approval-mode">
-                  <option value="ask" data-i18n="ถามทุกครั้ง (ปลอดภัย)">ถามทุกครั้ง (ปลอดภัย)</option>
-                  <option value="auto_write" data-i18n="เขียนไฟล์อัตโนมัติ">เขียนไฟล์อัตโนมัติ</option>
-                  <option value="autopilot" data-i18n="Auto-pilot (รันอัตโนมัติทั้งหมด)">Auto-pilot (รันอัตโนมัติทั้งหมด)</option>
-                </select>
-              </label>
-              <p id="approval-mode-note" class="dropdown-note" data-i18n="ถามยืนยันก่อนแก้ไขไฟล์หรือรันคำสั่ง">ถามยืนยันก่อนแก้ไขไฟล์หรือรันคำสั่ง</p>
-              <hr class="dropdown-sep" />
-              <div class="dropdown-lang">
-                <span class="dropdown-lang-label" data-i18n="ภาษา / Language">ภาษา / Language</span>
-                <div id="lang-select" class="segmented" role="group" data-i18n-aria-label="ภาษา / Language" aria-label="ภาษา / Language">
-                  <button class="segment is-active" type="button" data-lang="th" aria-pressed="true">ไทย</button>
-                  <button class="segment" type="button" data-lang="en" aria-pressed="false">English</button>
-                </div>
-              </div>
-              <button id="theme-toggle" class="dropdown-action" type="button" aria-pressed="false">
-                🌙 ธีมมืด
-              </button>
-              <button id="voice-settings-open" class="dropdown-action" type="button" data-i18n="ตั้งค่าเสียง (Voice)">
-                ตั้งค่าเสียง (Voice)
-              </button>
-              <button id="prompt-open" class="dropdown-action" type="button" data-i18n="แก้ system prompt (SOUL / AGENTS)">
-                แก้ system prompt (SOUL / AGENTS)
-              </button>
-              <button id="whatsapp-open" class="dropdown-action" type="button" data-i18n="สถานะ WhatsApp / QR">
-                สถานะ WhatsApp / QR
-              </button>
-              <button id="scheduler-open" class="dropdown-action" type="button" data-i18n="ตารางงานอัตโนมัติ (Scheduler)">
-                ตารางงานอัตโนมัติ (Scheduler)
-              </button>
-              <button id="traces-open" class="dropdown-action" type="button" data-i18n="Traces ล่าสุด (debug)">
-                Traces ล่าสุด (debug)
-              </button>
-              <hr class="dropdown-sep" />
-              <div id="auth-status-row" class="auth-status-row">
-                <span class="muted tiny"><span data-i18n="สิทธิ์:">สิทธิ์:</span> <strong id="auth-role-badge">Local Dev</strong></span>
-                <button id="auth-logout-btn" class="chip-btn" type="button" data-i18n="ออกจากระบบ" hidden>ออกจากระบบ</button>
-              </div>
-            </div>
           </div>
         </div>
       </header>
@@ -512,6 +461,164 @@
           <div class="modal-actions">
             <button id="voice-reset-btn" class="chip-btn" type="button" data-i18n="ค่าเริ่มต้น">ค่าเริ่มต้น</button>
             <button id="voice-test-btn" class="chip-btn btn-primary" type="button" data-i18n="🔊 ทดสอบเสียง">🔊 ทดสอบเสียง</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal" id="settings-modal" hidden>
+      <div class="modal-card settings-modal-card" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+        <div class="modal-head settings-modal-head">
+          <div>
+            <h2 id="settings-modal-title" data-i18n="ตั้งค่าระบบ">ตั้งค่าระบบ</h2>
+            <p class="muted tiny" data-i18n="จัดการการตั้งค่าทั่วไป เอเจนต์ ความปลอดภัย และช่องทางเชื่อมต่อ">จัดการการตั้งค่าทั่วไป เอเจนต์ ความปลอดภัย และช่องทางเชื่อมต่อ</p>
+          </div>
+          <button id="settings-close" class="icon-btn ghost" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
+        </div>
+        <div class="settings-layout">
+          <nav class="settings-tabs" role="tablist" data-i18n-aria-label="หมวดหมู่การตั้งค่า" aria-label="หมวดหมู่การตั้งค่า">
+            <button class="settings-tab is-active" type="button" role="tab" aria-selected="true" data-settings-tab="general">
+              <span class="settings-tab-icon" aria-hidden="true">⚙</span>
+              <span data-i18n="ทั่วไป">ทั่วไป</span>
+            </button>
+            <button class="settings-tab" type="button" role="tab" aria-selected="false" data-settings-tab="agent">
+              <span class="settings-tab-icon" aria-hidden="true">🤖</span>
+              <span data-i18n="เอเจนต์">เอเจนต์</span>
+            </button>
+            <button class="settings-tab" type="button" role="tab" aria-selected="false" data-settings-tab="security">
+              <span class="settings-tab-icon" aria-hidden="true">🛡</span>
+              <span data-i18n="ความปลอดภัย">ความปลอดภัย</span>
+            </button>
+            <button class="settings-tab" type="button" role="tab" aria-selected="false" data-settings-tab="channels">
+              <span class="settings-tab-icon" aria-hidden="true">🎙</span>
+              <span data-i18n="เสียงและช่องทาง">เสียงและช่องทาง</span>
+            </button>
+          </nav>
+
+          <div class="settings-content">
+            <section class="settings-pane" data-settings-pane="general" role="tabpanel">
+              <div>
+                <h3 class="settings-section-title" data-i18n="การตั้งค่าทั่วไป">การตั้งค่าทั่วไป</h3>
+                <p class="settings-section-desc" data-i18n="ภาษา ธีมหน้าจอ และสถานะสิทธิ์การเข้าใช้งาน">ภาษา ธีมหน้าจอ และสถานะสิทธิ์การเข้าใช้งาน</p>
+              </div>
+              <div class="settings-group">
+                <div class="settings-row">
+                  <div class="settings-row-meta">
+                    <span class="settings-row-title" data-i18n="ภาษา / Language">ภาษา / Language</span>
+                    <span class="settings-row-desc" data-i18n="เลือกภาษาที่ใช้แสดงผลบนหน้าเว็บ">เลือกภาษาที่ใช้แสดงผลบนหน้าเว็บ</span>
+                  </div>
+                  <div id="lang-select" class="segmented" role="group" data-i18n-aria-label="ภาษา / Language" aria-label="ภาษา / Language">
+                    <button class="segment is-active" type="button" data-lang="th" aria-pressed="true">ไทย</button>
+                    <button class="segment" type="button" data-lang="en" aria-pressed="false">English</button>
+                  </div>
+                </div>
+                <div class="settings-row">
+                  <div class="settings-row-meta">
+                    <span class="settings-row-title" data-i18n="ธีมหน้าจอ">ธีมหน้าจอ</span>
+                    <span class="settings-row-desc" data-i18n="สลับระหว่างโหมดมืดและโหมดสว่าง">สลับระหว่างโหมดมืดและโหมดสว่าง</span>
+                  </div>
+                  <button id="theme-toggle" class="chip-btn" type="button" aria-pressed="false">
+                    🌙 ธีมมืด
+                  </button>
+                </div>
+              </div>
+              <div class="settings-group">
+                <div id="auth-status-row" class="auth-status-row">
+                  <span class="muted tiny"><span data-i18n="สิทธิ์:">สิทธิ์:</span> <strong id="auth-role-badge">Local Dev</strong></span>
+                  <button id="auth-logout-btn" class="chip-btn" type="button" data-i18n="ออกจากระบบ" hidden>ออกจากระบบ</button>
+                </div>
+              </div>
+            </section>
+
+            <section class="settings-pane" data-settings-pane="agent" role="tabpanel" hidden>
+              <div>
+                <h3 class="settings-section-title" data-i18n="การทำงานของเอเจนต์">การทำงานของเอเจนต์</h3>
+                <p class="settings-section-desc" data-i18n="กำหนดขีดจำกัดการทำงาน การประสานงาน และ prompt หลัก">กำหนดขีดจำกัดการทำงาน การประสานงาน และ prompt หลัก</p>
+              </div>
+              <div class="settings-group">
+                <label class="settings-row">
+                  <div class="settings-row-meta">
+                    <span class="settings-row-title" data-i18n="จำนวน step สูงสุด">จำนวน step สูงสุด</span>
+                    <span class="settings-row-desc" data-i18n="จำกัดจำนวนรอบคิดและใช้เครื่องมือต่อ 1 คำสั่ง (1–20)">จำกัดจำนวนรอบคิดและใช้เครื่องมือต่อ 1 คำสั่ง (1–20)</span>
+                  </div>
+                  <input id="max-steps" type="number" min="1" max="20" value="5" />
+                </label>
+                <label class="switch">
+                  <input id="enable-mesh" type="checkbox" />
+                  <span data-i18n="เปิด agent mesh">เปิด agent mesh</span>
+                </label>
+                <p class="dropdown-note" data-i18n="mesh = ให้หัวหน้า agent เรียก specialist ช่วยงาน">mesh = ให้หัวหน้า agent เรียก specialist ช่วยงาน</p>
+              </div>
+              <div class="settings-group">
+                <button id="prompt-open" class="settings-action-btn" type="button">
+                  <span data-i18n="แก้ system prompt (SOUL / AGENTS)">แก้ system prompt (SOUL / AGENTS)</span>
+                  <span aria-hidden="true">→</span>
+                </button>
+                <button id="scheduler-open" class="settings-action-btn" type="button">
+                  <span data-i18n="ตารางงานอัตโนมัติ (Scheduler)">ตารางงานอัตโนมัติ (Scheduler)</span>
+                  <span aria-hidden="true">→</span>
+                </button>
+                <button id="traces-open" class="settings-action-btn" type="button">
+                  <span data-i18n="Traces ล่าสุด (debug)">Traces ล่าสุด (debug)</span>
+                  <span aria-hidden="true">→</span>
+                </button>
+              </div>
+            </section>
+
+            <section class="settings-pane" data-settings-pane="security" role="tabpanel" hidden>
+              <div>
+                <h3 class="settings-section-title" data-i18n="ความปลอดภัยและการอนุมัติคำสั่ง">ความปลอดภัยและการอนุมัติคำสั่ง</h3>
+                <p class="settings-section-desc" data-i18n="เลือกระดับการขออนุญาตก่อนเอเจนต์แก้ไขไฟล์หรือรันคำสั่ง">เลือกระดับการขออนุญาตก่อนเอเจนต์แก้ไขไฟล์หรือรันคำสั่ง</p>
+              </div>
+              <div class="settings-group">
+                <div class="security-mode-grid" role="radiogroup" data-i18n-aria-label="โหมดอนุมัติคำสั่ง" aria-label="โหมดอนุมัติคำสั่ง">
+                  <button class="security-mode-card is-active" type="button" role="radio" aria-checked="true" data-approval-mode="ask">
+                    <div>
+                      <div class="security-mode-title" data-i18n="ถามทุกครั้ง (ปลอดภัย)">ถามทุกครั้ง (ปลอดภัย)</div>
+                      <div class="security-mode-desc" data-i18n="ถามยืนยันก่อนแก้ไขไฟล์หรือรันคำสั่ง">ถามยืนยันก่อนแก้ไขไฟล์หรือรันคำสั่ง</div>
+                    </div>
+                    <span class="security-badge">Safe</span>
+                  </button>
+                  <button class="security-mode-card" type="button" role="radio" aria-checked="false" data-approval-mode="auto_write">
+                    <div>
+                      <div class="security-mode-title" data-i18n="เขียนไฟล์อัตโนมัติ">เขียนไฟล์อัตโนมัติ</div>
+                      <div class="security-mode-desc" data-i18n="เขียนไฟล์อัตโนมัติ · ยังถามก่อนรันคำสั่ง shell/remote">เขียนไฟล์อัตโนมัติ · ยังถามก่อนรันคำสั่ง shell/remote</div>
+                    </div>
+                    <span class="security-badge">Write</span>
+                  </button>
+                  <button class="security-mode-card is-turbo" type="button" role="radio" aria-checked="false" data-approval-mode="autopilot">
+                    <div>
+                      <div class="security-mode-title" data-i18n="⚡ Auto-pilot / Turbo (รันอัตโนมัติทั้งหมด)">⚡ Auto-pilot / Turbo (รันอัตโนมัติทั้งหมด)</div>
+                      <div class="security-mode-desc" data-i18n="ไม่ต้องขออนุมัติ รันคำสั่ง shell แก้ไฟล์ และเรียกใช้เครื่องมือทั้งหมดอัตโนมัติทันที">ไม่ต้องขออนุมัติ รันคำสั่ง shell แก้ไฟล์ และเรียกใช้เครื่องมือทั้งหมดอัตโนมัติทันที</div>
+                    </div>
+                    <span class="security-badge">Turbo</span>
+                  </button>
+                </div>
+                <select id="approval-mode" hidden aria-hidden="true">
+                  <option value="ask" data-i18n="ถามทุกครั้ง (ปลอดภัย)">ถามทุกครั้ง (ปลอดภัย)</option>
+                  <option value="auto_write" data-i18n="เขียนไฟล์อัตโนมัติ">เขียนไฟล์อัตโนมัติ</option>
+                  <option value="autopilot" data-i18n="Auto-pilot (รันอัตโนมัติทั้งหมด)">Auto-pilot (รันอัตโนมัติทั้งหมด)</option>
+                </select>
+                <p id="approval-mode-note" class="dropdown-note" data-i18n="ถามยืนยันก่อนแก้ไขไฟล์หรือรันคำสั่ง">ถามยืนยันก่อนแก้ไขไฟล์หรือรันคำสั่ง</p>
+              </div>
+            </section>
+
+            <section class="settings-pane" data-settings-pane="channels" role="tabpanel" hidden>
+              <div>
+                <h3 class="settings-section-title" data-i18n="เสียงและช่องทางเชื่อมต่อ">เสียงและช่องทางเชื่อมต่อ</h3>
+                <p class="settings-section-desc" data-i18n="ตั้งค่าการพูด/ฟังเสียง และสถานะการเชื่อมต่อ WhatsApp">ตั้งค่าการพูด/ฟังเสียง และสถานะการเชื่อมต่อ WhatsApp</p>
+              </div>
+              <div class="settings-group">
+                <button id="voice-settings-open" class="settings-action-btn" type="button">
+                  <span data-i18n="ตั้งค่าเสียง (Voice)">ตั้งค่าเสียง (Voice)</span>
+                  <span aria-hidden="true">→</span>
+                </button>
+                <button id="whatsapp-open" class="settings-action-btn" type="button">
+                  <span data-i18n="สถานะ WhatsApp / QR">สถานะ WhatsApp / QR</span>
+                  <span aria-hidden="true">→</span>
+                </button>
+              </div>
+            </section>
           </div>
         </div>
       </div>

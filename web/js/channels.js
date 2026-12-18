@@ -120,6 +120,8 @@
 
   function openModal() {
     if (settingsMenu) settingsMenu.hidden = true;
+    const settingsModal = document.getElementById("settings-modal");
+    if (settingsModal) settingsModal.hidden = true;
     if (settingsBtn) settingsBtn.setAttribute("aria-expanded", "false");
     modal.hidden = false;
     refreshStatus();
