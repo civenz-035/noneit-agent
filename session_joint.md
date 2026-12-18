@@ -4,8 +4,8 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-18 16:16 · commit `47d813f` (master)
-> **ไฟล์ค้างแก้:** 10 · **commit ล่าสุด:** fix(review,preview): add inspect Preview button in UI review and proxy loopback preview
+> **อัปเดตล่าสุด:** 2026-12-18 18:24 · commit `d8363a9` (master)
+> **ไฟล์ค้างแก้:** 9 · **commit ล่าสุด:** fix(ui): prevent topbar-right from overlapping view-tabs when workspace is open
 > **tests:** 336 passed
 <!-- HANDOFF:FACTS:END -->
 
@@ -203,6 +203,7 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 ## Changelog (ใหม่ → เก่า)
 
+- `d8363a9` fix(ui): แก้ `.topbar` ใน `web/css/app.css` (`grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr)` + `width: 100%` บน `.topbar-left`) ไม่ให้ `.topbar-right` ล้นไปทับ `.view-tabs` (`#view-tab-files`, `#view-tab-preview`) เมื่อเปิดแผงขวา — browser QA console 0, `336 passed` (Windows & `dice-lab`), deploy `dice-lab` (`/api/health` ok)
 - `18e80b4`, `00efc59` fix(ui): Phase 4 QA fixes (`web/js/browser.js` ResizeObserver/cleanup, `web/js/inspector.js` `Escape` isolation, `tests/test_workspace_browser.py` 9 SSRF/proxy tests) — `332 passed` (Windows & `dice-lab`), browser QA 0 errors, deploy `dice-lab` (`/api/health` ok)
 - `6d736e0` feat(ui): Phase 3 — built-in Browser + local loopback proxy (`app/api/routes/workspace_browser.py`), shared element inspector + comment-to-chat (`web/js/inspector.js`, `web/js/browser.js`, `web/js/preview_app.js`, `web/js/composer.js`, `web/css/inspector.css`)
 - `98d1338`, `78baa1d` feat(ui): Phase 2 — responsive Preview switcher (Mobile/Tablet/Desktop + `ResizeObserver`), 3-tier discovery (`app/api/routes/workspace_preview.py`), และ QA fixes (self-preview loop guard, solo viewport height, scaled top anchor, process timeout) — `323 passed`
