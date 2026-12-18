@@ -4,9 +4,9 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-18 06:23 · commit `00efc59` (master)
-> **ไฟล์ค้างแก้:** 11 · **commit ล่าสุด:** docs: update handoff facts for Phase 3/4 QA
-> **tests:** 332 passed
+> **อัปเดตล่าสุด:** 2026-12-18 15:31 · commit `0e28ca1` (master)
+> **ไฟล์ค้างแก้:** 10 · **commit ล่าสุด:** feat(preview,ui): add open_preview tool and mobile more menu
+> **tests:** 333 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## เปิด session ใหม่ ทำ 4 อย่างนี้ (60 วินาที)
@@ -112,11 +112,10 @@ python -m pytest -q                    # baseline ต้องเขียว
 ## ต้องทำด่วน (ทำก่อนฟีเจอร์ใหม่)
 
 1. **ตรวจสถานะ Auth บน `dice-lab` (`app/api/routes/auth.py`)** — เช็ก `/api/auth/status` ว่า `PAR_API_TOKEN` ทำงานตามต้องการหลัง deploy
-2. **เพิ่มทางเข้าแท็บรีวิวบนมือถือ (`web/js/workspace.js`, `web/js/review.js`)** — ตอนนี้รีวิวใช้ได้เฉพาะ desktop (แท็บอยู่ในแผงขวา); มือถือมี CSS fixed panel แล้วแต่ยังไม่มีปุ่มเปิด
 
 ## ปัญหา / ข้อจำกัดที่รู้อยู่
 
-- **Baseline tests:** `332 passed` (ทั้ง Windows และ `dice-lab` Linux) — `tests/conftest.py` ล้าง `PAR_API_TOKEN`/`PAR_READONLY_TOKEN` อัตโนมัติระหว่างเทสต์
+- **Baseline tests:** `333 passed` (ทั้ง Windows และ `dice-lab` Linux) — `tests/conftest.py` ล้าง `PAR_API_TOKEN`/`PAR_READONLY_TOKEN` อัตโนมัติระหว่างเทสต์
 - **Phase 2 Preview (`app/api/routes/workspace_preview.py`, `web/js/preview_app.js`):** discover tier 1 (server รันอยู่) บน Windows ใช้ registry `data/preview_registry.json` เท่านั้น (สแกน `/proc` มีเฉพาะ Linux); `getViewportTransformState()` คืน `{ device, deviceWidth, deviceHeight, scale, inspect, fullscreen, viewportRect, frameRect }` (ไม่มี `tabId` และชื่อต่างจากสเปก `deviceMode/scaleFactor/iframeRect` — Phase 3 ต้องอ่านชื่อนี้หรือเพิ่ม alias)
 - **Workspace pane / Review:** split pane ทำงานเฉพาะ desktop ≥900px (มือถือใช้ drawer เดิม); Browser ทำงานจริงแล้ว (Terminal ยังเป็น placeholder); inspector ตรวจได้เฉพาะหน้า same-origin หรือ localhost ที่ผ่าน proxy (หน้าภายนอก cross-origin จะขึ้น toast ว่าใช้ไม่ได้); proxy ใช้ได้เฉพาะพอร์ตที่ workspace รันอยู่ ไม่ใช่ทุกพอร์ต loopback; โหมดตรวจสอบของรีวิวจะ intercept คลิกใน `.main`/`.sidebar` (ยกเว้น `.view-tabs` กับแผงขวา) จนกว่าจะกดหยุดตรวจสอบ — ค่า layout เก็บใน `localStorage` key `par_workspace_v1` (version 2)
 - **i18n:** เพิ่มคีย์ใหม่ต้องลง `web/js/locales/en.js` ทุกครั้ง ไม่งั้น `tests/test_i18n_ui.py` fail
@@ -227,6 +226,8 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 - `278d1ac` feat(shared): shared runtime `/api/shared/*` (event broker, coordinator, shared turn, SSE replay) + CLI `python -m par` (`par/`) + Web UI multi-client sync (`web/js/sync.js`) — 303 passed, live e2e ผ่านบน port 8159; ยังไม่ deploy dice-lab
 - `7bf0297` fix(css): ensure files-viewer hidden state — add `.files-viewer[hidden] { display:none }` (`web/css/app.css`)
+- `feat(preview,ui)`: เพิ่ม tool `open_preview` (`app/tools/builtin/preview_tool.py`, `app/api/routes/workspace_preview.py`, `app/core/agent.py`) สำหรับดันไฟล์/URL ขึ้นแผง Preview พร้อม auto-refresh ใน `web/js/preview_app.js` / `web/js/stream.js` + เมนู `#view-tab-more` บนมือถือ (`web/index.html`, `web/js/workspace.js`, `web/css/workspace.css`, `web/js/locales/en.js`) สำหรับเปิด Browser / Terminal / Review — `333 passed`, browser QA 1440/390 console 0, deploy dice-lab
+- `f4d3343` docs: session summary 2026-12-18
 - `9741f66` feat(ui): Thai/English language selector (`web/js/i18n.js`, `web/js/locales/en.js`) — segmented control, ≈290 translations, `par:langchange`, browser QA 1280/390 console 0, deploy dice-lab (284 passed)
 - `3617802` feat(ui): ML AI Code redesign — token colors, light/dark theme, split CSS (`web/css/{chat,composer,sidebar}.css`), user bubble right, composer pill sync, sidebar groups/search, welcome cards (`web/index.html`) — `node --check` ผ่าน, 278 passed
 - `ca81eab` chore(docs): ย้ายไฟล์ Phase1–3 prompt/QA จาก root เข้า `docs/`
