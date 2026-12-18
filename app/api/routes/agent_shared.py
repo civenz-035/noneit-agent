@@ -108,6 +108,7 @@ class AgentRunRequest(BaseModel):
     temperature: float = 0.7
     max_tokens: int = 4096
     enabled_tools: Optional[List[str]] = None
+    disabled_tools: Optional[List[str]] = None
     enable_mesh: bool = False
     run_timeout_sec: Optional[float] = Field(default=None, ge=1.0, le=600.0)
 
@@ -173,18 +174,29 @@ def _build_risk_lookup(registry: ToolRegistry):
 
 
 def _resolve_allowed_tools(
-    registry: ToolRegistry, requested: Optional[List[str]]
+    registry: ToolRegistry,
+    requested: Optional[List[str]] = None,
+    disabled: Optional[List[str]] = None,
 ) -> List[str]:
     available = registry.list_tools()
-    if requested is None:
-        return available
-    unknown = sorted(set(requested) - set(available))
-    if unknown:
+    available_set = set(available)
+    blocked = set(disabled or [])
+    unknown_disabled = sorted(blocked - available_set)
+    if unknown_disabled:
         raise HTTPException(
             status_code=400,
-            detail=f"Unknown enabled_tools: {', '.join(unknown)}",
+            detail=f"Unknown disabled_tools: {', '.join(unknown_disabled)}",
         )
-    return list(dict.fromkeys(requested))
+    if requested is not None:
+        unknown_requested = sorted(set(requested) - available_set)
+        if unknown_requested:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unknown enabled_tools: {', '.join(unknown_requested)}",
+            )
+    # Filtering is deny-list only: a legacy saved enabled_tools allow-list
+    # must not strip tools registered after it was saved.
+    return [name for name in available if name not in blocked]
 
 
 def _prepare_tool_schemas(
@@ -218,7 +230,9 @@ def _prepare_tool_schemas(
             )
         )
         registry.register(SharedStateTool(blackboard=blackboard, author="coordinator"))
-    allowed = _resolve_allowed_tools(registry, request.enabled_tools)
+    allowed = _resolve_allowed_tools(
+        registry, request.enabled_tools, request.disabled_tools
+    )
     return registry.to_openai_tools(allowed_names=allowed) or None
 
 

@@ -89,7 +89,7 @@ async def run_agent(request: AgentRunRequest):
                 registry, request, provider, trace_store
             )
             allowed_tool_names = _resolve_allowed_tools(
-                registry, request.enabled_tools
+                registry, request.enabled_tools, request.disabled_tools
             )
             agent = AgentLoop(
                 provider=provider,
@@ -297,7 +297,7 @@ async def run_agent_stream(request: AgentRunRequest):
                 on_subagent_event=_on_subagent_event,
             )
             allowed_tool_names = _resolve_allowed_tools(
-                registry, request.enabled_tools
+                registry, request.enabled_tools, request.disabled_tools
             )
             agent = AgentLoop(
                 provider=provider,

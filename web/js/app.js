@@ -36,7 +36,7 @@ import {
   restoreLastSession,
 } from "./sessions.js";
 import {
-  checkedToolNames,
+  hasToolList,
   closePromptModal,
   closeSettingsModal,
   closeVoiceModal,
@@ -52,6 +52,7 @@ import {
   saveApprovalSetting,
   savePromptFile,
   saveVoiceSetting,
+  uncheckedToolNames,
   selectPromptFile,
   selectSettingsTab,
   updateVoiceLabels,
@@ -129,7 +130,9 @@ async function submitPrompt(text) {
     temperature: 0.7,
     max_tokens: 4096,
     enable_mesh: $("#enable-mesh").checked,
-    enabled_tools: checkedToolNames(),
+    // Deny-list only: newly registered built-in tools stay enabled by
+    // default; an empty tool list means nothing was opted out yet.
+    disabled_tools: hasToolList() ? uncheckedToolNames() : [],
   };
   window.PARComposer.clearAttachments();
 

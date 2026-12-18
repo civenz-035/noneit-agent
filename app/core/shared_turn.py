@@ -141,7 +141,7 @@ async def run_prompt_turn(turn: TurnState, request: Any) -> Optional[TurnOutcome
                 on_subagent_event=_on_subagent_event,
             )
             allowed_tool_names = shared._resolve_allowed_tools(
-                registry, request.enabled_tools
+                registry, request.enabled_tools, request.disabled_tools
             )
             system_prompt = request.effective_system_prompt()
             agent = AgentLoop(

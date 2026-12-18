@@ -132,3 +132,65 @@ def test_ui_files_viewer_controls_and_cancel_hook_are_present():
     assert "bubble.cancel" in stream_js
     assert "code-copy" in core_js
     assert "code-copy" in app_js
+
+
+def test_legacy_enabled_tools_list_cannot_hide_new_builtins(monkeypatch, tmp_path):
+    """Regression: a stale enabled_tools allow-list saved before open_preview
+    existed must not strip it from the LLM schema; open_preview stays enabled
+    unless explicitly disabled via disabled_tools."""
+    from app.api.routes import agent as agent_routes
+
+    monkeypatch.setattr(agent_routes, "BedrockMantleProvider", _ScriptedProvider)
+    monkeypatch.setenv("SESSIONS_DB_PATH", str(tmp_path / "sessions.db"))
+    monkeypatch.setenv("TRACES_DB_PATH", str(tmp_path / "traces.db"))
+    monkeypatch.setattr(
+        agent_routes, "SQLiteSessionStore", lambda: _isolated_session_store(tmp_path)
+    )
+    monkeypatch.setattr(
+        agent_routes, "SQLiteTraceStore", lambda: _isolated_trace_store(tmp_path)
+    )
+
+    # 1. /api/agent/tools still advertises open_preview (registration intact).
+    tools_response = client.get("/api/agent/tools")
+    assert tools_response.status_code == 200
+    assert "open_preview" in tools_response.json()["tools"]
+
+    # 2. Legacy allow-list payload: tools saved before open_preview existed.
+    legacy_tools = ["read_file", "write_file", "run_command", "calculator"]
+    captured: dict = {}
+
+    original_complete = _ScriptedProvider.complete
+
+    async def spy_complete(self, messages, tools=None, **kwargs):
+        captured["tools"] = tools
+        return await original_complete(self, messages, tools=tools, **kwargs)
+
+    monkeypatch.setattr(_ScriptedProvider, "complete", spy_complete)
+
+    response = client.post(
+        "/api/agent/run",
+        json={
+            "prompt": "hi",
+            "session_id": "qa-legacy-tools",
+            "max_steps": 2,
+            "enabled_tools": legacy_tools,
+        },
+    )
+    assert response.status_code == 200, response.text
+    schema_names = [tool["function"]["name"] for tool in (captured["tools"] or [])]
+    assert "open_preview" in schema_names
+
+    # 3. Explicit opt-out via disabled_tools does remove it.
+    blocked = client.post(
+        "/api/agent/run",
+        json={
+            "prompt": "hi",
+            "session_id": "qa-disabled-tools",
+            "max_steps": 2,
+            "disabled_tools": ["open_preview"],
+        },
+    )
+    assert blocked.status_code == 200, blocked.text
+    blocked_names = [t["function"]["name"] for t in (captured["tools"] or [])]
+    assert "open_preview" not in blocked_names
+    assert isinstance(schema_names, list)

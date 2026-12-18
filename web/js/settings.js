@@ -79,6 +79,19 @@ export function checkedToolNames() {
   ).map((input) => input.value);
 }
 
+// Send the unchecked (opted-out) tools, not the checked list: an allow-list
+// goes stale when the backend registers new built-in tools, while a
+// deny-list keeps newly added tools enabled by default.
+export function uncheckedToolNames() {
+  return Array.from(
+    document.querySelectorAll("#tool-list input[type=checkbox]:not(:checked)")
+  ).map((input) => input.value);
+}
+
+export function hasToolList() {
+  return document.querySelector("#tool-list input[type=checkbox]") !== null;
+}
+
 // ------------------------------------------------------------ prompt files
 
 const promptState = {
