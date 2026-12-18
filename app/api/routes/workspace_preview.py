@@ -162,9 +162,11 @@ def _quote_arg(value: str) -> str:
 
 
 def _self_server_entry(root: Path) -> Optional[Dict[str, Any]]:
-    """Fast path when the active workspace is this running personal-agent repo."""
+    """Fast path when the active workspace is this running personal-agent repo or its app/ dir."""
     try:
-        same = root.resolve() == _APP_REPO_ROOT.resolve()
+        resolved = root.resolve()
+        repo = _APP_REPO_ROOT.resolve()
+        same = resolved == repo or resolved == (repo / "app").resolve()
     except OSError:
         same = False
     if not same:
@@ -173,7 +175,7 @@ def _self_server_entry(root: Path) -> Optional[Dict[str, Any]]:
     if not own_port or own_port in BLOCKED_PORTS:
         return None
     return {
-        "name": root.name,
+        "name": repo.name,
         "url": f"http://127.0.0.1:{own_port}/ui/",
         "port": own_port,
         "source": "self",
@@ -328,6 +330,17 @@ def _detect_unstarted(root: Path) -> Optional[Dict[str, Any]]:
                 continue
             module = _dotted_module(root, py)
             entry_rel = py.relative_to(root).as_posix()
+            run_cwd = root
+            if (
+                rel_dir == "."
+                and root.name
+                and root.parent != root
+                and re.search(rf"\b(?:from|import)\s+{re.escape(root.name)}(?:\.|\b)", source)
+            ):
+                # Workspace points directly at a package dir (e.g. .../app) whose code
+                # imports itself by package name (from app.api.routes ...).
+                run_cwd = root.parent
+                module = f"{root.name}.{py.stem}"
             match = _FASTAPI_RE.search(source)
             if match or "FastAPI" in source:
                 app_var = match.group(1) if match else "app"
@@ -336,6 +349,7 @@ def _detect_unstarted(root: Path) -> Optional[Dict[str, Any]]:
                     "kind": "python",
                     "entry": entry_rel,
                     "module": f"{module}:{app_var}",
+                    "cwd": str(run_cwd),
                     "command": f"{python_bin} -m uvicorn {module}:{app_var} --host 127.0.0.1 --port {{port}}",
                 }
             match = _FLASK_RE.search(source)
@@ -346,6 +360,7 @@ def _detect_unstarted(root: Path) -> Optional[Dict[str, Any]]:
                     "kind": "python",
                     "entry": entry_rel,
                     "module": f"{module}:{app_var}",
+                    "cwd": str(run_cwd),
                     "command": f"{python_bin} -m flask --app {module}:{app_var} run --port {{port}}",
                 }
     return None
@@ -497,11 +512,12 @@ def start_preview() -> Dict[str, Any]:
 
     port = _free_port()
     command = detected["command"].replace("{port}", str(port))
+    run_cwd = detected.get("cwd") or str(root)
     log_file = tempfile.TemporaryFile(mode="w+b")
     try:
         proc = subprocess.Popen(
             command,
-            cwd=str(root),
+            cwd=run_cwd,
             shell=True,
             stdout=log_file,
             stderr=subprocess.STDOUT,

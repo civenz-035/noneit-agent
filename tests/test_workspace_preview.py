@@ -184,4 +184,22 @@ def test_self_workspace_fast_path_returns_tier1_ui(tmp_path: Path, monkeypatch):
     assert entry is not None
     assert entry["source"] == "self"
     assert entry["url"] == "http://127.0.0.1:8000/ui/"
+    app_entry = workspace_preview._self_server_entry(repo_root / "app")
+    assert app_entry is not None
+    assert app_entry["source"] == "self"
+    assert app_entry["url"] == "http://127.0.0.1:8000/ui/"
     assert workspace_preview._self_server_entry(tmp_path) is None
+
+
+def test_detect_unstarted_when_workspace_is_package_dir(tmp_path: Path):
+    pkg = tmp_path / "app"
+    pkg.mkdir()
+    (pkg / "main.py").write_text(
+        "from fastapi import FastAPI\nfrom app.routes import router\napp = FastAPI()\n",
+        encoding="utf-8",
+    )
+    detected = workspace_preview._detect_unstarted(pkg)
+    assert detected is not None
+    assert detected["module"] == "app.main:app"
+    assert detected["cwd"] == str(tmp_path)
+    assert "app.main:app" in detected["command"]
