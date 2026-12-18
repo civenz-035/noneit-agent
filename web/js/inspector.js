@@ -368,8 +368,9 @@
   function frameMetrics() {
     const iframe = state.iframe;
     const info = (state.provider && state.provider.getState && state.provider.getState()) || {};
-    const iframeRect = iframe.getBoundingClientRect();
-    const scale = Number(info.scale) > 0 ? Number(info.scale) : 1;
+    const iframeRect = info.frameRect || info.iframeRect || iframe.getBoundingClientRect();
+    const rawScale = info.scale != null ? info.scale : info.scaleFactor;
+    const scale = Number(rawScale) > 0 ? Number(rawScale) : 1;
     return { iframeRect, scale };
   }
 
@@ -509,8 +510,12 @@
       return;
     }
     const mapped = positionBox(el);
-    positionCard(mapped);
-    if (state.popoverOpen) positionPopover(mapped);
+    if (state.popoverOpen) {
+      if (state.card) state.card.hidden = true;
+      positionPopover(mapped);
+    } else {
+      positionCard(mapped);
+    }
   }
 
   function positionPopover(mapped) {
@@ -543,6 +548,7 @@
     ensureLayer();
     state.commentEl = el;
     state.popoverOpen = true;
+    if (state.card) state.card.hidden = true;
     state.popoverSelector.textContent = selectorFor(el);
     state.popoverInput.value = "";
     state.popover.hidden = false;

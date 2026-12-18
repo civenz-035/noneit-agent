@@ -1,5 +1,6 @@
 """Tests for workspace preview discovery (Phase 2)."""
 import asyncio
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 import pytest
@@ -121,3 +122,66 @@ def test_open_preview_tool_file_and_url(client, tmp_path):
 
     asyncio.run(_run())
     workspace_preview.clear_preview_override()
+
+
+def test_detect_unstarted_subdir_module_and_venv_python(tmp_path: Path):
+    ws = tmp_path / "svc"
+    (ws / "app").mkdir(parents=True)
+    (ws / "app" / "main.py").write_text(
+        "from fastapi import FastAPI\napi = FastAPI()\n", encoding="utf-8"
+    )
+    venv_py = ws / ".venv" / "bin" / "python"
+    venv_py.parent.mkdir(parents=True)
+    venv_py.write_text("#!/bin/sh\n", encoding="utf-8")
+
+    detected = workspace_preview._detect_unstarted(ws)
+    assert detected is not None
+    assert detected["framework"] == "fastapi"
+    assert detected["entry"] == "app/main.py"
+    assert detected["module"] == "app.main:api"
+    assert "app.main:api" in detected["command"]
+    assert str(venv_py) in detected["command"]
+
+
+def test_parse_proc_net_tcp_matches_wildcard_and_excludes_4098():
+    sample_v4 = (
+        "  sl  local_address rem_address   st tx_queue rx_queue\n"
+        "   0: 00000000:1F40 00000000:0000 0A 00000000:00000000\n"  # 0.0.0.0:8000 LISTEN
+        "   1: 0100007F:1002 00000000:0000 0A 00000000:00000000\n"  # 127.0.0.1:4098 LISTEN (blocked)
+        "   2: 0100007F:1435 00000000:0000 01 00000000:00000000\n"  # 127.0.0.1:5173 ESTABLISHED
+    )
+    ports = workspace_preview._parse_proc_net_tcp(sample_v4, v6=False)
+    assert 8000 in ports
+    assert 4098 not in ports
+    assert 5173 not in ports
+
+
+def test_start_preview_includes_stderr_tail_on_crash(client, tmp_path: Path):
+    ws = tmp_path / "crash"
+    ws.mkdir()
+    (ws / "main.py").write_text(
+        "from fastapi import FastAPI\nraise RuntimeError('boom-preview-detail')\napp = FastAPI()\n",
+        encoding="utf-8",
+    )
+    _use(client, ws)
+    workspace_preview.clear_preview_override()
+
+    res = client.post("/api/agent/workspace/preview/start")
+    assert res.status_code == 500
+    detail = res.json()["detail"]
+    assert "app exited during startup" in detail
+    assert "boom-preview-detail" in detail or "Error" in detail or "ModuleNotFoundError" in detail
+
+
+def test_self_workspace_fast_path_returns_tier1_ui(tmp_path: Path, monkeypatch):
+    repo_root = workspace_preview._APP_REPO_ROOT
+    monkeypatch.setattr(
+        workspace_preview,
+        "get_settings",
+        lambda: type("S", (), {"workspace_root": repo_root, "app_port": 8000})(),
+    )
+    entry = workspace_preview._self_server_entry(repo_root)
+    assert entry is not None
+    assert entry["source"] == "self"
+    assert entry["url"] == "http://127.0.0.1:8000/ui/"
+    assert workspace_preview._self_server_entry(tmp_path) is None

@@ -300,7 +300,13 @@
       setStatus("running", data);
       toast(t("เริ่มแอปแล้ว: {command}", { command: data.command || "" }));
     } catch (error) {
-      toast(t("เริ่มแอปไม่สำเร็จ: {message}", { message: error.message }), "error");
+      const msg = error.message || String(error);
+      const hint = $("#preview-app-empty-hint");
+      if (hint) {
+        hint.textContent = t("เริ่มแอปไม่สำเร็จ: {message}", { message: msg });
+        hint.title = msg;
+      }
+      toast(t("เริ่มแอปไม่สำเร็จ: {message}", { message: msg }), "error");
     } finally {
       if (button) {
         button.disabled = false;

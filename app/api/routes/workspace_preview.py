@@ -14,8 +14,12 @@ Three tiers, checked in order when the UI opens or switches workspace:
 import json
 import os
 import re
+import shlex
+import shutil
 import socket
 import subprocess
+import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -37,6 +41,17 @@ START_WAIT_SEC = 20.0
 AUTOSTART_STORE = Path("data/preview_autostart.json")
 REGISTRY_STORE = Path("data/preview_registry.json")
 BLOCKED_PORTS = {4098}  # internal model proxy with unauthenticated /shutdown
+_APP_REPO_ROOT = Path(__file__).resolve().parents[3]
+_PY_SCAN_DIRS = (".", "app", "src", "backend")
+_PY_ENTRY_NAMES = ("main.py", "app.py", "server.py")
+_FASTAPI_RE = re.compile(r"^([A-Za-z_]\w*)\s*=\s*FastAPI\s*\(", re.M)
+_FLASK_RE = re.compile(r"^([A-Za-z_]\w*)\s*=\s*Flask\s*\(", re.M)
+_LOOPBACK_HEX_V4 = {"00000000", "0100007F"}
+_LOOPBACK_HEX_V6 = {
+    "00000000000000000000000000000000",
+    "00000000000000000000000001000000",
+}
+_STDERR_TAIL_CHARS = 500
 
 # Commands we started ourselves: workspace root -> {"port", "command", "pid"}
 _started: Dict[str, Dict[str, Any]] = {}
@@ -124,22 +139,106 @@ def _pid_for_port(port: int) -> Optional[int]:
         return None
 
 
-def _listening_ports() -> List[int]:
+def _resolve_python_binary(root: Path) -> str:
+    """Resolve Python interpreter: workspace .venv/venv, then sys.executable/PATH."""
+    candidates = [
+        root / ".venv" / "bin" / "python",
+        root / ".venv" / "Scripts" / "python.exe",
+        root / "venv" / "bin" / "python",
+        root / "venv" / "Scripts" / "python.exe",
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return str(candidate)
+    if sys.executable:
+        return sys.executable
+    return shutil.which("python3") or shutil.which("python") or "python"
+
+
+def _quote_arg(value: str) -> str:
+    if os.name == "nt":
+        return f'"{value}"' if any(ch in value for ch in (" ", "\t")) else value
+    return shlex.quote(value)
+
+
+def _self_server_entry(root: Path) -> Optional[Dict[str, Any]]:
+    """Fast path when the active workspace is this running personal-agent repo."""
     try:
-        if os.name == "nt":
+        same = root.resolve() == _APP_REPO_ROOT.resolve()
+    except OSError:
+        same = False
+    if not same:
+        return None
+    own_port = int(getattr(get_settings(), "app_port", 0) or 0)
+    if not own_port or own_port in BLOCKED_PORTS:
+        return None
+    return {
+        "name": root.name,
+        "url": f"http://127.0.0.1:{own_port}/ui/",
+        "port": own_port,
+        "source": "self",
+    }
+
+
+def _parse_proc_net_tcp(text: str, v6: bool = False) -> List[int]:
+    """Extract listening ports bound to 0.0.0.0 / 127.0.0.1 / :: / ::1."""
+    allowed_addrs = _LOOPBACK_HEX_V6 if v6 else _LOOPBACK_HEX_V4
+    ports: List[int] = []
+    for line in text.splitlines()[1:]:
+        parts = line.split()
+        if len(parts) < 4 or parts[3].upper() != "0A":  # TCP_LISTEN
+            continue
+        local = parts[1]
+        if ":" not in local:
+            continue
+        addr_hex, port_hex = local.rsplit(":", 1)
+        if addr_hex.upper() not in allowed_addrs:
+            continue
+        try:
+            port = int(port_hex, 16)
+        except ValueError:
+            continue
+        if 0 < port < 65536 and port not in BLOCKED_PORTS:
+            ports.append(port)
+    return ports
+
+
+def _listening_ports() -> List[int]:
+    ports: set = set()
+    if os.name == "nt":
+        try:
             out = subprocess.run(
                 ["netstat", "-ano", "-p", "TCP"],
                 capture_output=True, text=True, timeout=8,
             ).stdout
             pattern = re.compile(r"^\s*TCP\s+\S+:(\d+)\s+\S+\s+LISTENING", re.M)
-        else:
-            out = subprocess.run(
-                ["ss", "-ltn"], capture_output=True, text=True, timeout=5
-            ).stdout
-            pattern = re.compile(r":(\d+)\s")
-        return sorted({int(m.group(1)) for m in pattern.finditer(out) if 0 < int(m.group(1)) < 65536})
+            for m in pattern.finditer(out):
+                port = int(m.group(1))
+                if 0 < port < 65536 and port not in BLOCKED_PORTS:
+                    ports.add(port)
+        except (OSError, subprocess.SubprocessError):
+            pass
+        return sorted(ports)
+
+    for path_str, is_v6 in (("/proc/net/tcp", False), ("/proc/net/tcp6", True)):
+        proc_path = Path(path_str)
+        if proc_path.is_file():
+            try:
+                ports.update(_parse_proc_net_tcp(proc_path.read_text(encoding="utf-8", errors="ignore"), v6=is_v6))
+            except OSError:
+                pass
+    try:
+        out = subprocess.run(
+            ["ss", "-ltn"], capture_output=True, text=True, timeout=5
+        ).stdout
+        pattern = re.compile(r":(\d+)\s")
+        for m in pattern.finditer(out):
+            port = int(m.group(1))
+            if 0 < port < 65536 and port not in BLOCKED_PORTS:
+                ports.add(port)
     except (OSError, subprocess.SubprocessError):
-        return []
+        pass
+    return sorted(ports)
 
 
 def _cwd_of(pid: int) -> Optional[str]:
@@ -164,6 +263,10 @@ def _detect_running_server(root_str: str, root: Path) -> Optional[Dict[str, Any]
         port = int(entry["port"])
         return {"name": root.name, "url": f"http://127.0.0.1:{port}", "port": port, "source": "started"}
 
+    self_entry = _self_server_entry(root)
+    if self_entry:
+        return self_entry
+
     if os.name == "nt":
         return None  # no cwd lookup for arbitrary pids without psutil on Windows
 
@@ -179,6 +282,11 @@ def _detect_running_server(root_str: str, root: Path) -> Optional[Dict[str, Any]
         if cwd.lower() == lowered or cwd.lower().startswith(lowered + os.sep):
             return {"name": root.name, "url": f"http://127.0.0.1:{port}", "port": port, "source": "process"}
     return None
+
+
+def _dotted_module(root: Path, py_file: Path) -> str:
+    rel = py_file.relative_to(root).with_suffix("")
+    return ".".join(rel.parts)
 
 
 def _detect_unstarted(root: Path) -> Optional[Dict[str, Any]]:
@@ -205,29 +313,41 @@ def _detect_unstarted(root: Path) -> Optional[Dict[str, Any]]:
                 "command": f"npm run {script}",
             }
 
-    for py_name in ("main.py", "app.py", "server.py"):
-        py = root / py_name
-        if not py.is_file():
+    python_bin = _quote_arg(_resolve_python_binary(root))
+    for rel_dir in _PY_SCAN_DIRS:
+        base = root if rel_dir == "." else root / rel_dir
+        if not base.is_dir():
             continue
-        try:
-            source = py.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            continue
-        module = py.stem
-        if "FastAPI" in source:
-            return {
-                "framework": "fastapi",
-                "kind": "python",
-                "entry": py.name,
-                "command": f"python -m uvicorn {module}:app --host 127.0.0.1 --port {{port}}",
-            }
-        if "Flask" in source:
-            return {
-                "framework": "flask",
-                "kind": "python",
-                "entry": py.name,
-                "command": f"python -m flask --app {module}:app run --port {{port}}",
-            }
+        for py_name in _PY_ENTRY_NAMES:
+            py = base / py_name
+            if not py.is_file():
+                continue
+            try:
+                source = py.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            module = _dotted_module(root, py)
+            entry_rel = py.relative_to(root).as_posix()
+            match = _FASTAPI_RE.search(source)
+            if match or "FastAPI" in source:
+                app_var = match.group(1) if match else "app"
+                return {
+                    "framework": "fastapi",
+                    "kind": "python",
+                    "entry": entry_rel,
+                    "module": f"{module}:{app_var}",
+                    "command": f"{python_bin} -m uvicorn {module}:{app_var} --host 127.0.0.1 --port {{port}}",
+                }
+            match = _FLASK_RE.search(source)
+            if match or "Flask" in source:
+                app_var = match.group(1) if match else "app"
+                return {
+                    "framework": "flask",
+                    "kind": "python",
+                    "entry": entry_rel,
+                    "module": f"{module}:{app_var}",
+                    "command": f"{python_bin} -m flask --app {module}:{app_var} run --port {{port}}",
+                }
     return None
 
 
@@ -347,6 +467,22 @@ def set_autostart(request: AutostartRequest) -> Dict[str, Any]:
     return {"workspace_root": root_str, "autostart": request.enabled}
 
 
+def _read_log_tail(log_file: Optional[Any], limit: int = _STDERR_TAIL_CHARS) -> str:
+    if log_file is None:
+        return ""
+    try:
+        log_file.flush()
+        log_file.seek(0)
+        data = log_file.read()
+        text = data.decode("utf-8", errors="replace") if isinstance(data, (bytes, bytearray)) else str(data)
+        text = text.strip()
+        if len(text) > limit:
+            return text[-limit:]
+        return text
+    except OSError:
+        return ""
+
+
 @router.post(
     "/agent/workspace/preview/start",
     dependencies=[Depends(require_auth(Role.ADMIN))],
@@ -361,28 +497,44 @@ def start_preview() -> Dict[str, Any]:
 
     port = _free_port()
     command = detected["command"].replace("{port}", str(port))
+    log_file = tempfile.TemporaryFile(mode="w+b")
     try:
         proc = subprocess.Popen(
             command,
             cwd=str(root),
             shell=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stdout=log_file,
+            stderr=subprocess.STDOUT,
             stdin=subprocess.DEVNULL,
         )
     except OSError as exc:
+        log_file.close()
         raise HTTPException(status_code=500, detail="failed to start: %s" % exc)
 
     deadline = time.time() + START_WAIT_SEC
-    while time.time() < deadline:
-        if _is_port_listening(port):
-            break
-        if proc.poll() is not None:
-            raise HTTPException(status_code=500, detail="app exited during startup")
-        time.sleep(0.5)
-    else:
-        proc.terminate()
-        raise HTTPException(status_code=504, detail="app did not open a port in time")
+    try:
+        while time.time() < deadline:
+            if _is_port_listening(port):
+                break
+            if proc.poll() is not None:
+                tail = _read_log_tail(log_file)
+                detail = "app exited during startup"
+                if tail:
+                    detail = f"{detail}: {tail}"
+                raise HTTPException(status_code=500, detail=detail)
+            time.sleep(0.5)
+        else:
+            proc.terminate()
+            tail = _read_log_tail(log_file)
+            detail = "app did not open a port in time"
+            if tail:
+                detail = f"{detail}: {tail}"
+            raise HTTPException(status_code=504, detail=detail)
+    finally:
+        try:
+            log_file.close()
+        except OSError:
+            pass
 
     entry = {"port": port, "command": command, "pid": proc.pid}
     _started[root_str] = entry

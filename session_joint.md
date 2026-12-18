@@ -4,9 +4,9 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-19 04:39 · commit `a880b06` (master)
-> **ไฟล์ค้างแก้:** 33 · **commit ล่าสุด:** docs: session summary 2026-12-19
-> **tests:** 345 passed
+> **อัปเดตล่าสุด:** 2026-12-19 05:51 · commit `b3b7bdb` (master)
+> **ไฟล์ค้างแก้:** 8 · **commit ล่าสุด:** feat(workspace): Phase 5 QA hardening, Monaco editor & WebSocket terminal
+> **tests:** 349 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## เปิด session ใหม่ ทำ 4 อย่างนี้ (60 วินาที)
