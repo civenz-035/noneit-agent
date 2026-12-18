@@ -4,9 +4,9 @@
 > ไฟล์นี้คือจุดเริ่มงานของ session ใหม่ — อ่านแล้วทำงานต่อได้เลย ไม่ต้องเดา
 
 <!-- HANDOFF:FACTS:START -->
-> **อัปเดตล่าสุด:** 2026-12-18 15:31 · commit `0e28ca1` (master)
-> **ไฟล์ค้างแก้:** 10 · **commit ล่าสุด:** feat(preview,ui): add open_preview tool and mobile more menu
-> **tests:** 333 passed
+> **อัปเดตล่าสุด:** 2026-12-18 16:16 · commit `47d813f` (master)
+> **ไฟล์ค้างแก้:** 10 · **commit ล่าสุด:** fix(review,preview): add inspect Preview button in UI review and proxy loopback preview
+> **tests:** 336 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## เปิด session ใหม่ ทำ 4 อย่างนี้ (60 วินาที)
@@ -115,7 +115,7 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 ## ปัญหา / ข้อจำกัดที่รู้อยู่
 
-- **Baseline tests:** `333 passed` (ทั้ง Windows และ `dice-lab` Linux) — `tests/conftest.py` ล้าง `PAR_API_TOKEN`/`PAR_READONLY_TOKEN` อัตโนมัติระหว่างเทสต์
+- **Baseline tests:** `336 passed` (ทั้ง Windows และ `dice-lab` Linux) — `tests/conftest.py` ล้าง `PAR_API_TOKEN`/`PAR_READONLY_TOKEN` อัตโนมัติระหว่างเทสต์
 - **Phase 2 Preview (`app/api/routes/workspace_preview.py`, `web/js/preview_app.js`):** discover tier 1 (server รันอยู่) บน Windows ใช้ registry `data/preview_registry.json` เท่านั้น (สแกน `/proc` มีเฉพาะ Linux); `getViewportTransformState()` คืน `{ device, deviceWidth, deviceHeight, scale, inspect, fullscreen, viewportRect, frameRect }` (ไม่มี `tabId` และชื่อต่างจากสเปก `deviceMode/scaleFactor/iframeRect` — Phase 3 ต้องอ่านชื่อนี้หรือเพิ่ม alias)
 - **Workspace pane / Review:** split pane ทำงานเฉพาะ desktop ≥900px (มือถือใช้ drawer เดิม); Browser ทำงานจริงแล้ว (Terminal ยังเป็น placeholder); inspector ตรวจได้เฉพาะหน้า same-origin หรือ localhost ที่ผ่าน proxy (หน้าภายนอก cross-origin จะขึ้น toast ว่าใช้ไม่ได้); proxy ใช้ได้เฉพาะพอร์ตที่ workspace รันอยู่ ไม่ใช่ทุกพอร์ต loopback; โหมดตรวจสอบของรีวิวจะ intercept คลิกใน `.main`/`.sidebar` (ยกเว้น `.view-tabs` กับแผงขวา) จนกว่าจะกดหยุดตรวจสอบ — ค่า layout เก็บใน `localStorage` key `par_workspace_v1` (version 2)
 - **i18n:** เพิ่มคีย์ใหม่ต้องลง `web/js/locales/en.js` ทุกครั้ง ไม่งั้น `tests/test_i18n_ui.py` fail
@@ -226,7 +226,9 @@ python -m pytest -q                    # baseline ต้องเขียว
 
 - `278d1ac` feat(shared): shared runtime `/api/shared/*` (event broker, coordinator, shared turn, SSE replay) + CLI `python -m par` (`par/`) + Web UI multi-client sync (`web/js/sync.js`) — 303 passed, live e2e ผ่านบน port 8159; ยังไม่ deploy dice-lab
 - `7bf0297` fix(css): ensure files-viewer hidden state — add `.files-viewer[hidden] { display:none }` (`web/css/app.css`)
-- `feat(preview,ui)`: เพิ่ม tool `open_preview` (`app/tools/builtin/preview_tool.py`, `app/api/routes/workspace_preview.py`, `app/core/agent.py`) สำหรับดันไฟล์/URL ขึ้นแผง Preview พร้อม auto-refresh ใน `web/js/preview_app.js` / `web/js/stream.js` + เมนู `#view-tab-more` บนมือถือ (`web/index.html`, `web/js/workspace.js`, `web/css/workspace.css`, `web/js/locales/en.js`) สำหรับเปิด Browser / Terminal / Review — `333 passed`, browser QA 1440/390 console 0, deploy dice-lab
+- `fix(review,preview)`: เพิ่มปุ่ม **ชี้คอมเมนต์หน้า Preview** (`#review-preview-btn` ใน `#workspace-panel-review` — `web/index.html`, `web/js/review.js`, `web/css/review.css`, `web/js/locales/en.js`) สำหรับสลับเข้าแท็บ Preview พร้อมเปิดโหมด `PARInspector` ทันที และอัปเดต `web/js/preview_app.js` ให้ proxy loopback URL ผ่าน `/api/agent/workspace/browser/proxy` เพื่อให้ชี้/คอมเมนต์บน dev server ข้ามพอร์ตได้ — browser QA console 0, deploy dice-lab
+- `69e2af4` `feat(security,ui)`: เพิ่มโหมดอนุมัติคำสั่ง `APPROVAL_MODE` (`ask` / `auto_write` / `autopilot`) ใน `app/config.py`, `app/settings_store.py`, `app/security/policy.py` (`SecurityPolicy.from_settings()`), `GET/POST /api/settings/approval` (`app/api/routes/settings.py`), เมนู Settings `#approval-mode` (`web/index.html`, `web/js/settings.js`, `web/js/app.js`, `web/js/locales/en.js`, `web/css/app.css`) + ปุ่ม **อนุมัติ + Auto-pilot** บนการ์ด Approvals (`web/js/approvals.js`), `tests/test_approval_mode.py` — `336 passed`, browser QA console 0, deploy dice-lab
+- `91cd881` / `0e28ca1` `feat(preview,ui)`: เพิ่ม tool `open_preview` (`app/tools/builtin/preview_tool.py`, `app/api/routes/workspace_preview.py`, `app/core/agent.py`) สำหรับดันไฟล์/URL ขึ้นแผง Preview พร้อม auto-refresh ใน `web/js/preview_app.js` / `web/js/stream.js` + เมนู `#view-tab-more` บนมือถือ (`web/index.html`, `web/js/workspace.js`, `web/css/workspace.css`, `web/js/locales/en.js`) สำหรับเปิด Browser / Terminal / Review — `333 passed`, browser QA 1440/390 console 0, deploy dice-lab
 - `f4d3343` docs: session summary 2026-12-18
 - `9741f66` feat(ui): Thai/English language selector (`web/js/i18n.js`, `web/js/locales/en.js`) — segmented control, ≈290 translations, `par:langchange`, browser QA 1280/390 console 0, deploy dice-lab (284 passed)
 - `3617802` feat(ui): ML AI Code redesign — token colors, light/dark theme, split CSS (`web/css/{chat,composer,sidebar}.css`), user bubble right, composer pill sync, sidebar groups/search, welcome cards (`web/index.html`) — `node --check` ผ่าน, 278 passed
