@@ -183,11 +183,11 @@ def test_self_workspace_fast_path_returns_tier1_ui(tmp_path: Path, monkeypatch):
     entry = workspace_preview._self_server_entry(repo_root)
     assert entry is not None
     assert entry["source"] == "self"
-    assert entry["url"] == "http://127.0.0.1:8000/ui/"
+    assert entry["url"] == "/ui/"
     app_entry = workspace_preview._self_server_entry(repo_root / "app")
     assert app_entry is not None
     assert app_entry["source"] == "self"
-    assert app_entry["url"] == "http://127.0.0.1:8000/ui/"
+    assert app_entry["url"] == "/ui/"
     assert workspace_preview._self_server_entry(tmp_path) is None
 
 

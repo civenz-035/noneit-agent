@@ -176,7 +176,7 @@ def _self_server_entry(root: Path) -> Optional[Dict[str, Any]]:
         return None
     return {
         "name": repo.name,
-        "url": f"http://127.0.0.1:{own_port}/ui/",
+        "url": "/ui/",
         "port": own_port,
         "source": "self",
     }
