@@ -226,13 +226,14 @@
     attachMenu = null;
   }
 
-  async function attachToComposer(path) {
+  async function attachToComposer(path, type) {
     const composer = window.PARComposer;
     if (!composer || typeof composer.attachPaths !== "function") {
       flashNotice(t("แนบไม่ได้: ไม่พบตัวรับแนบไฟล์"), true);
       return;
     }
-    await composer.attachPaths([path]);
+    const kind = type === "dir" ? "folder" : type === "file" ? "file" : undefined;
+    await composer.attachPaths([path], { kind });
   }
 
   function openAttachMenu(x, y, path, type) {
@@ -255,7 +256,7 @@
     item.textContent = t(type === "dir" ? "แนบโฟลเดอร์นี้กับแชท" : "แนบไฟล์นี้กับแชท");
     item.addEventListener("click", () => {
       closeAttachMenu();
-      attachToComposer(path);
+      attachToComposer(path, type);
     });
     menu.appendChild(item);
 

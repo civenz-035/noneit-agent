@@ -379,16 +379,18 @@
       .some(isSecretName);
   }
 
-  async function fetchAttachment(path) {
-    if (isSecretPath(path)) {
+  async function fetchAttachment(path, kind) {
+    if (kind !== "folder" && isSecretPath(path)) {
       throw new Error(t("ไฟล์ลับ เช่น .env หรือ private key"));
     }
-    const response = await state.fetchJson(
-      `/api/agent/workspace/attach?path=${encodeURIComponent(path)}`
-    );
+    const endpoint =
+      kind === "file"
+        ? `/api/agent/workspace/file?path=${encodeURIComponent(path)}`
+        : `/api/agent/workspace/attach?path=${encodeURIComponent(path)}`;
+    const response = await state.fetchJson(endpoint);
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail || `HTTP ${response.status}`);
-    return data;
+    return kind === "file" ? { ...data, kind: "file" } : data;
   }
 
   async function attachPaths(rawPaths, options = {}) {
@@ -403,7 +405,7 @@
     const notices = [];
     for (const path of paths) {
       try {
-        const data = await fetchAttachment(path);
+        const data = await fetchAttachment(path, options.kind);
         const result = addAttachment(data);
         if (result.ok) {
           added += 1;
