@@ -104,17 +104,17 @@ class AppSettings:
     def from_env(cls) -> "AppSettings":
         """Build settings from the current process environment."""
         return cls(
-            app_name=os.getenv("APP_NAME", "Personal Agent Runtime"),
+            app_name=os.getenv("APP_NAME", "NoneIT Agent"),
             app_env=os.getenv("APP_ENV", "development"),
             app_host=os.getenv("APP_HOST", "127.0.0.1"),
             app_port=int(os.getenv("APP_PORT", "8000")),
             model_base_url=(
                 os.getenv("BEDROCK_PROXY_URL")
                 or os.getenv("MODEL_BASE_URL")
-                or "http://100.119.5.0:4098"
+                or "http://127.0.0.1:11434/v1"
             ).rstrip("/"),
             model_api_key=os.getenv("MODEL_API_KEY") or None,
-            model_name=os.getenv("MODEL_NAME", "deepseek.v3.1"),
+            model_name=os.getenv("MODEL_NAME", ""),
             model_timeout_sec=float(os.getenv("MODEL_TIMEOUT_SEC", "300")),
             thinking_mode=os.getenv("THINKING_MODE", "off").strip().lower(),
             approval_mode=(os.getenv("APPROVAL_MODE", "ask").strip().lower() or "ask"),

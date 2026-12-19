@@ -14,8 +14,10 @@ from app.api.routes import (
     health,
     scheduler,
     settings as settings_routes,
+    settings_providers,
     shared_sessions,
     ui_proposals,
+    updates as updates_routes,
     voice,
     workspace,
     workspace_browser,
@@ -73,6 +75,8 @@ app.include_router(workspace_terminal.router, prefix="/api")
 app.include_router(channels.router, prefix="/api")
 app.include_router(commands.router, prefix="/api")
 app.include_router(settings_routes.router, prefix="/api")
+app.include_router(settings_providers.router, prefix="/api")
+app.include_router(updates_routes.router, prefix="/api")
 app.include_router(voice.router, prefix="/api")
 app.include_router(scheduler.router, prefix="/api")
 app.include_router(ui_proposals.router, prefix="/api/agent/ui", tags=["ui-proposals"])

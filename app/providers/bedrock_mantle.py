@@ -91,11 +91,24 @@ class BedrockMantleProvider(BaseProvider):
         "google.gemma-4",
     )
 
+    def _is_standard_openai_url(self) -> bool:
+        """True when base_url already targets a versioned OpenAI-compatible path."""
+        lower = self.base_url.lower().rstrip("/")
+        return lower.endswith(("/v1", "/openai", "/v1beta/openai", "/api/v1"))
+
+    def _api_url(self, resource: str) -> str:
+        """Join base_url with 'models' or 'chat/completions' without duplicating /v1."""
+        base = self.base_url.rstrip("/")
+        path = resource.lstrip("/")
+        if self._is_standard_openai_url():
+            return f"{base}/{path}"
+        return f"{base}/v1/{path}"
+
     async def list_models(self) -> List[Dict[str, Any]]:
         """Fetch available models from the proxy's /v1/models endpoint."""
         client = self._get_client()
         response = await client.get(
-            f"{self.base_url}/v1/models", headers=self._headers()
+            self._api_url("models"), headers=self._headers()
         )
         response.raise_for_status()
         raw_items = response.json().get("data") or []
@@ -139,10 +152,9 @@ class BedrockMantleProvider(BaseProvider):
             "google.gemma-4",
         )
 
-        if model.startswith(us_east_1_prefixes):
+        if not self._is_standard_openai_url() and model.startswith(us_east_1_prefixes):
             return f"{self.base_url}/us-east-1/v1/chat/completions"
-        else:
-            return f"{self.base_url}/v1/chat/completions"
+        return self._api_url("chat/completions")
 
     async def chat(
         self,
