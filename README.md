@@ -111,7 +111,7 @@ Rules:
 
 - Shared work is committed here, then `git push origin master`.
 - Personal-only work never flows back into this repo. `personal-agent` pulls from `noneit-agent`, never the reverse.
-- Do **not** add a remote here pointing at `personal-agent`. `scripts/sync_upstream.py` is legacy (written for the old reversed direction) — do not run it.
+- Do **not** add a remote here pointing at `personal-agent`. There is no reverse-sync tool: the old `scripts/sync_upstream.py` (written for the reversed direction) was removed.
 - `personal-agent` stays private. Never commit `.env`, `data/`, or private paths into this repo.
 
 ```bash
