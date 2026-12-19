@@ -1,36 +1,54 @@
-# NoneIT Agent (สำหรับเพื่อนๆ non-IT)
+# NoneIT Agent
 
-**ใช้งานง่ายสุด: แค่ Copy 1 Command → Paste → Enter → ทำงานเอง**
+A personal AI agent runtime for everyone — including people who are not IT specialists.
 
-## 🌟 สำหรับเพื่อนๆ ที่ไม่ใช่ IT (ใช้งานง่ายสุด)
+**Easiest start: copy one command → paste → Enter → it sets itself up.**
 
-### **Windows 10/11 (ง่ายที่สุด)**
-👇 **แค่ Copy command นี้ไปวางใน Terminal แล้วกด Enter:**
+## Quick Start (non-IT friendly)
+
+### Windows 10/11
+
+**Command Prompt (CMD — built-in):**
+
+```bat
+curl -fL https://raw.githubusercontent.com/civenz-035/noneit-agent/master/install.bat -o install.bat && install.bat
+```
+
+**PowerShell:**
+
 ```powershell
 iwr -Uri https://raw.githubusercontent.com/civenz-035/noneit-agent/master/install.bat -OutFile install.bat; .\install.bat
 ```
 
-**หรือ (ทางเลือก):**
-1. **Download ZIP:** [https://github.com/civenz-035/noneit-agent/archive/refs/heads/master.zip](https://github.com/civenz-035/noneit-agent/archive/refs/heads/master.zip)
-2. **คลิก install.bat**
-3. **ทำตามขั้นตอนบนหน้าจอ**
+The installer automatically downloads the app into a `noneit-agent\` subfolder (safe even if run from your Desktop or home folder).
 
-### **Mac/Linux**
-👇 **แค่ Copy command นี้:**
+Or manually:
+
+1. Download the ZIP: <https://github.com/civenz-035/noneit-agent/archive/refs/heads/master.zip>
+2. Extract it and double-click `install.bat`
+3. Follow the on-screen steps
+
+### macOS / Linux
+
+Copy this command:
+
 ```bash
 curl -L https://raw.githubusercontent.com/civenz-035/noneit-agent/master/install.sh -o install.sh && chmod +x install.sh && ./install.sh
 ```
 
-## ✅ ระบบทำงานอัตโนมัติ:
-1. **ตรวจสอบ Python** → ติดตั้งถ้ายังไม่มี
-2. **สร้าง virtual environment** (.venv) → ไม่รบกวนระบบ
-3. **ติดตั้ง dependencies** → โปรแกรมช่วยทำงาน
-4. **Auto-port detection** → ถ้า Port 8000 ถูกใช้ → เปลี่ยนเป็น 8001, 8002, ...
-5. **เปิด Web UI** → http://127.0.0.1:8000/ui/ (ปรับพอร์ตอัตโนมัติ)
+## What the installer does automatically
 
-## 🚀 หลังจากติดตั้ง
-**เริ่มใช้งาน:** คลิก `start.bat` (Windows) หรือ `./start.sh` (Mac/Linux)
-**โปรแกรมเปิดที่:** http://127.0.0.1:8000/ui/ หรือพอร์ตที่ระบบเลือกให้
+1. **Downloads the source** into `noneit-agent\` when run outside the repo folder
+2. **Checks Python 3.10+** (skips the Windows Store stub; on Windows tries `winget` if missing, otherwise shows download instructions)
+3. **Creates a virtual environment** (`.venv`) so the system is untouched
+4. **Installs dependencies** from `requirements.txt`
+5. **Auto port detection** — if port 8000 is taken, picks the next free port (8001, 8002, ...)
+6. **Opens the Web UI** at `http://127.0.0.1:8000/ui/` (or the chosen port) after the server responds
+
+## After installation
+
+- **Start the app:** double-click `start.bat` (Windows) or run `./start.sh` (macOS/Linux)
+- **Open:** `http://127.0.0.1:8000/ui/` (or the port the launcher printed)
 
 ## First-Run GUI Setup
 
@@ -47,15 +65,15 @@ Built-in presets (all OpenAI-compatible):
 - **Bedrock Proxy** (`http://127.0.0.1:4098`)
 - **Custom OpenAI-Compatible** (vLLM, LiteLLM, etc.)
 
-Click **Test & List Models** to verify connectivity and populate available model IDs, then click **Save Provider**. Settings are stored locally in `data/settings.json` (git-ignored) and hot-reload without restarting.
+Click **Test & List Models** to verify connectivity and list model IDs, then **Save Provider**. Settings are stored in `data/settings.json` (git-ignored) and hot-reload without a restart.
 
 ## Standard Settings GUI
 
 Open **Settings → Standard Settings** to configure:
 - Web search provider (`duckduckgo` / `brave`) and API key
-- Memory embeddings & auto-memory extraction
+- Memory embeddings and auto-memory extraction
 - Token/cost budget guards
-- Scheduler options & workspace root
+- Scheduler options and workspace root
 - Terminal tab toggle and host/port
 
 ## Update Notifications & One-Click Update
@@ -64,10 +82,37 @@ The UI checks the configured git remote (`origin`, or `upstream` if `origin` is 
 - When newer commits are available, an **Update** notification pill appears in the top bar.
 - Open **Settings → Updates** to inspect the changelog and click **Update Now** (runs a safe `git pull --ff-only` and refreshes `requirements.txt` if changed).
 
-## Maintainer: Building and Releasing
+## For Developers
 
-`noneit-agent` is the primary upstream (default branch `master`). The private
-`personal-agent` checkout is no longer the source of truth; there is no reverse-sync step.
+Requirements: Python 3.10+ and Node ≥18 only for the optional WhatsApp gateway.
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env        # edit values; the app does not load .env itself
+python -m pytest -q         # full test suite
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+On Windows, `./run.ps1` exports `.env` and starts the same server. The live smoke test is `python scripts/smoke_e2e.py http://127.0.0.1:8000` against a running server.
+
+Key docs: `AGENTS.md` (contributor rules and code layout), `docs/` (CLI, voice, workspace), `whatsapp-gateway/README.md` (Baileys bridge).
+
+### Maintainer: Building and Releasing
+
+**This repo is the source of truth.** Sync is one-way:
+
+| Repo | Role | Remotes |
+|---|---|---|
+| `civenz-035/noneit-agent` (this repo, public) | Upstream. Every shared change lands here first. | `origin` → `noneit-agent.git` |
+| `civenz-035/personal-agent` (private) | Overlay on top of this repo. Adds private paths (`par/`, `PRIVATE_OPS.md`, `.agents/`) and pulls shared code **from** here. | `origin` → `personal-agent.git`, `upstream` → `noneit-agent.git` |
+
+Rules:
+
+- Shared work is committed here, then `git push origin master`.
+- Personal-only work never flows back into this repo. `personal-agent` pulls from `noneit-agent`, never the reverse.
+- Do **not** add a remote here pointing at `personal-agent`. `scripts/sync_upstream.py` is legacy (written for the old reversed direction) — do not run it.
+- `personal-agent` stays private. Never commit `.env`, `data/`, or private paths into this repo.
 
 ```bash
 # Run the full test suite before every release
@@ -77,25 +122,23 @@ python -m pytest -q
 git push origin master
 ```
 
-The one-line installers bootstrap an empty folder: they download the repository
-ZIP/tarball from `master`, extract it into the current directory, and then run the
-bundled `install.bat` / `install.sh`.
+The one-line installers bootstrap an empty folder: they download the repository ZIP/tarball from `master`, extract it into the current directory, and then run the bundled `install.bat` / `install.sh`.
 
-## Standalone Modules (Minimal Upstream Diff)
+## Standalone Modules
 
 | File | Purpose |
 |---|---|
 | `VERSION` | Current release version |
-| `app/api/routes/settings_providers.py` | Provider presets, masked reads, test connection & standard settings API |
-| `app/core/updater.py` | Version checker & safe fast-forward updater |
+| `app/api/routes/settings_providers.py` | Provider presets, masked reads, test connection and standard settings API |
+| `app/core/updater.py` | Version checker and safe fast-forward updater |
 | `app/api/routes/updates.py` | `/api/updates/status` and `/api/updates/apply` |
-| `web/js/providers_ui.js` & `web/css/providers_ui.css` | GUI tabs & top-bar update notification |
-| `install.bat` / `start.bat` / `install.sh` / `start.sh` | One-click installers & launchers (self-bootstrapping from `master`) |
+| `web/js/providers_ui.js`, `web/css/providers_ui.css` | GUI tabs and top-bar update notification |
+| `install.bat` / `start.bat` / `install.sh` / `start.sh` | One-click installers and launchers (self-bootstrapping from `master`) |
 
 ## Troubleshooting
 
 - **`install.bat` fails in an empty folder:** download the repository first, or use the one-line command above (it fetches the ZIP and extracts it before installing).
 - **Port 8000 is in use:** the launcher scans for the next free port (8001, 8002, ...) and prints the URL it chose.
-- **Page opens before the server is ready:** the launcher waits a couple of seconds before opening the browser; if you still see a connection error, refresh the tab.
+- **Page opens before the server is ready:** the launcher waits a few seconds before opening the browser; refresh the tab if you still see a connection error.
 - **No model configured:** Settings → Providers opens automatically on first run. Pick a preset, enter the API key, click **Test & List Models**, then **Save Provider**.
 - **Update button does nothing:** the updater needs a git checkout with the `origin` remote and a clean working tree.
