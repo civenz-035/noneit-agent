@@ -499,6 +499,7 @@ def test_settings_and_set_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPat
 
 def test_settings_overlay_ignores_bad_entries(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     _setup_temp_env(tmp_path, monkeypatch)
+    monkeypatch.setenv("MODEL_NAME", "test-model")  # Ensure model_name has a value
     store_path = tmp_path / "settings.json"
     store_path.write_text("{not json", encoding="utf-8")
     monkeypatch.setenv("SETTINGS_STORE_PATH", str(store_path))
