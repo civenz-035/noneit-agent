@@ -3,7 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_DIR="${APP_DIR:-$SCRIPT_DIR}"
-SERVICE_NAME="${SERVICE_NAME:-personal-agent}"
+SERVICE_NAME="${SERVICE_NAME:-noneit-agent}"
 UNIT_SRC="$APP_DIR/deploy/${SERVICE_NAME}.service"
 UNIT_DST="/etc/systemd/system/${SERVICE_NAME}.service"
 

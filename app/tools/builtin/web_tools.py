@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 from app.config import get_settings
 from app.tools.base import BaseTool
 
-USER_AGENT = "personal-agent/1.0 (local personal assistant)"
+USER_AGENT = "noneit-agent/1.0 (AI assistant)"
 MAX_DOWNLOAD_BYTES = 2_000_000
 CACHE_TTL_SEC = 300.0
 CACHE_MAX_ENTRIES = 100

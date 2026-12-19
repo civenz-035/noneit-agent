@@ -143,7 +143,7 @@ class MCPClient:
             {
                 "protocolVersion": "2024-11-05",
                 "capabilities": {},
-                "clientInfo": {"name": "personal-agent-runtime", "version": "1.0.0"},
+                "clientInfo": {"name": "noneit-agent-runtime", "version": "1.0.0"},
             },
         )
         await self._notify("notifications/initialized", {})

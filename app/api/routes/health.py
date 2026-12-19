@@ -7,6 +7,6 @@ router = APIRouter()
 async def health_check():
     return {
         "status": "ok",
-        "service": "personal-agent",
+        "service": "noneit-agent",
         "version": "0.1.0",
     }

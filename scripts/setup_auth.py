@@ -128,7 +128,7 @@ def main() -> int:
         print(f"Generated PAR_READONLY_TOKEN={generated_ro}")
     print("\nNext steps:")
     print("  - Restart local server (./run.ps1 or uvicorn)")
-    print("  - If deploying to dice-lab, set the same PAR_API_TOKEN in /home/ubuntu/personal-agent/.env and restart personal-agent.service")
+    print("  - If deploying to a server, set the same PAR_API_TOKEN and restart the service")
     return 0
 
 

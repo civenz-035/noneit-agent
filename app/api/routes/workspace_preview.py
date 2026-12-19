@@ -162,7 +162,7 @@ def _quote_arg(value: str) -> str:
 
 
 def _self_server_entry(root: Path) -> Optional[Dict[str, Any]]:
-    """Fast path when the active workspace is this running personal-agent repo or its app/ dir."""
+    """Fast path when the active workspace is this running noneit-agent repo or its app/ dir."""
     try:
         resolved = root.resolve()
         repo = _APP_REPO_ROOT.resolve()

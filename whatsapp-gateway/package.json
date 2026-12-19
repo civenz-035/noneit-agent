@@ -1,7 +1,7 @@
 {
   "name": "whatsapp-gateway",
   "version": "1.0.0",
-  "description": "WhatsApp Gateway for Personal-Agent using Baileys",
+  "description": "WhatsApp Gateway for NoneIT Agent using Baileys",
   "main": "dist/index.js",
   "type": "module",
   "scripts": {
