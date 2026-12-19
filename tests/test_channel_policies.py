@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import pytest
+import yaml
 
 from app.channels import (
     ChannelAdapter,
@@ -11,6 +12,7 @@ from app.channels import (
     ChannelPolicyStore,
     InboundMessage,
     OutboundMessage,
+    default_channel_registry,
 )
 from app.config import get_settings
 from app.providers.base import BaseProvider, ProviderMessage, ProviderResponse
@@ -241,3 +243,12 @@ def test_policy_slash_command_updates_yaml_and_blocks_guests(
     assert denied["stop_reason"] == "policy_denied"
     assert store.rule_for("baileys").dm_policy == "allowlist"
     get_settings.cache_clear()
+
+
+def test_policy_channels_have_registered_adapters() -> None:
+    policy_path = Path(__file__).resolve().parents[1] / "data" / "channel_policies.yaml"
+    raw = yaml.safe_load(policy_path.read_text(encoding="utf-8")) or {}
+    configured = set((raw.get("channels") or {}).keys())
+    registered = set(default_channel_registry().list_names())
+    assert configured, "channel_policies.yaml has no channels"
+    assert configured <= registered, f"policy channels without adapter: {sorted(configured - registered)}"

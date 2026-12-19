@@ -6,6 +6,7 @@ from app.memory.long_term import SQLiteMemoryStore
 from app.skills.loader import SkillRegistry
 
 from app.tools.builtin.calculator import CalculatorTool
+from app.tools.builtin.edit_tool import EditFileTool
 from app.tools.builtin.file_tools import (
     ListDirTool,
     ReadFileTool,
@@ -44,6 +45,7 @@ def create_default_registry(
     protected = [get_settings().prompts_dir]
     registry.register(ReadFileTool(workspace_root=root))
     registry.register(WriteFileTool(workspace_root=root, protected_dirs=protected))
+    registry.register(EditFileTool(workspace_root=root, protected_dirs=protected))
     registry.register(ListDirTool(workspace_root=root))
     registry.register(SearchTextTool(workspace_root=root))
     registry.register(RunCommandTool(workspace_root=root, protected_dirs=protected))
@@ -66,6 +68,7 @@ def create_default_registry(
 
 __all__ = [
     "CalculatorTool",
+    "EditFileTool",
     "GetCurrentTimeTool",
     "ListDirTool",
     "LoadSkillTool",

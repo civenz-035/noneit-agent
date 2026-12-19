@@ -1,4 +1,4 @@
-"""Pluggable registry for messaging channel adapters (WhatsApp, Discord, Telegram, ...)."""
+"""Pluggable registry for messaging channel adapters (WhatsApp Cloud API, Baileys)."""
 from typing import Any, Callable, Dict, List, Optional
 
 from app.channels.baileys import BaileysAdapter

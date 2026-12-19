@@ -2,6 +2,7 @@
 from app.tools.base import BaseTool, EmptyArgs
 from app.tools.builtin import (
     CalculatorTool,
+    EditFileTool,
     GetCurrentTimeTool,
     ListDirTool,
     ReadFileTool,
@@ -26,6 +27,7 @@ __all__ = [
     "EmptyArgs",
     "ToolRegistry",
     "CalculatorTool",
+    "EditFileTool",
     "GetCurrentTimeTool",
     "ListDirTool",
     "ReadFileTool",

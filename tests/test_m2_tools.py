@@ -185,6 +185,7 @@ def test_fastapi_list_agent_tools_endpoint():
         "calculator",
         "read_file",
         "write_file",
+        "edit_file",
         "list_dir",
         "search_text",
         "run_command",

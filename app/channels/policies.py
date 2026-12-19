@@ -54,22 +54,6 @@ channels:
     owner_ids: []
     allowed_senders: []
     allowed_groups: []
-
-  discord:
-    dm_policy: allowlist
-    group_policy: mention_only
-    guest_read_only: true
-    owner_ids: []
-    allowed_senders: []
-    allowed_groups: []
-
-  telegram:
-    dm_policy: allowlist
-    group_policy: mention_only
-    guest_read_only: true
-    owner_ids: []
-    allowed_senders: []
-    allowed_groups: []
 """
 
 
