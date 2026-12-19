@@ -7,7 +7,7 @@ Self-hosted modular AI Agent with a built-in GUI Settings Center, OpenAI-compati
 ### Windows
 1. Clone this repository:
    ```bash
-   git clone <YOUR_NONEIT_AGENT_REPO_URL>
+   git clone https://github.com/civenz-035/noneit-agent.git
    cd noneit-agent
    ```
 2. Double-click **`install.bat`** (creates `.venv`, installs dependencies, copies `.env.example` → `.env`, and opens the GUI).
