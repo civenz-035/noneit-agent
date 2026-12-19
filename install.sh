@@ -24,6 +24,12 @@ else
   VENV_PYTHON=".venv/bin/python"
 fi
 
+# Remove broken venv if it has wrong structure (e.g., Linux venv on Windows)
+if [ -d ".venv" ] && [ ! -f "$VENV_PYTHON" ]; then
+  echo "[INFO] Removing incompatible virtual environment..."
+  rm -rf .venv
+fi
+
 # Create venv if python executable doesn't exist
 if [ ! -f "$VENV_PYTHON" ]; then
   echo "[1/3] Creating virtual environment (.venv)..."
