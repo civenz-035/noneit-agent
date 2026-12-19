@@ -142,3 +142,4 @@ The one-line installers bootstrap an empty folder: they download the repository 
 - **Page opens before the server is ready:** the launcher waits a few seconds before opening the browser; refresh the tab if you still see a connection error.
 - **No model configured:** Settings → Providers opens automatically on first run. Pick a preset, enter the API key, click **Test & List Models**, then **Save Provider**.
 - **Update button does nothing:** the updater needs a git checkout with the `origin` remote and a clean working tree.
+- **Preview shows an error (app won't start):** click **🔧 แก้ให้อัตโนมัติ** in the Preview panel — it switches to the right subfolder (e.g. `frontend/`), runs `npm install` / `npm run build` / `pip install -r requirements.txt` when needed, and retries. If the error is unknown, **🤖 ให้ AI ช่วยแก้** sends the error and workspace context to the agent.

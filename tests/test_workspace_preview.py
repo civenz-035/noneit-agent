@@ -44,6 +44,40 @@ def test_static_site_discovered_and_served(client, tmp_path):
     assert client.get("/api/agent/workspace/preview-static/../etc/passwd").status_code in (400, 404)
 
 
+def test_static_preview_rewrites_root_relative_assets(client, tmp_path):
+    ws = tmp_path / "ws"
+    dist = ws / "dist"
+    assets = dist / "assets"
+    assets.mkdir(parents=True)
+    (dist / "index.html").write_text(
+        '<html><head><script type="module" src="/assets/app.js"></script>'
+        '<link rel="stylesheet" href="/assets/app.css"></head>'
+        '<body><a href="/about">About</a><img src="//cdn.example/x.png"></body></html>',
+        encoding="utf-8",
+    )
+    (assets / "app.js").write_text("console.log('ok')", encoding="utf-8")
+    (assets / "app.css").write_text(
+        "@font-face{src:url(/assets/font.woff2)} .x{background:url('/assets/bg.png')}",
+        encoding="utf-8",
+    )
+    _use(client, ws)
+
+    data = client.get("/api/agent/workspace/preview/discover").json()
+    assert data["status"] == "static"
+    html = client.get(data["app"]["url"]).text
+    assert 'src="/api/agent/workspace/preview-static/dist/assets/app.js"' in html
+    assert 'href="/api/agent/workspace/preview-static/dist/assets/app.css"' in html
+    assert 'src="//cdn.example/x.png"' in html
+
+    js = client.get("/api/agent/workspace/preview-static/dist/assets/app.js")
+    assert js.status_code == 200
+    assert js.headers["content-type"].startswith("text/javascript")
+
+    css = client.get("/api/agent/workspace/preview-static/dist/assets/app.css").text
+    assert "url(/api/agent/workspace/preview-static/dist/assets/font.woff2)" in css
+    assert "url('/api/agent/workspace/preview-static/dist/assets/bg.png')" in css
+
+
 def test_unbuilt_tsx_folder_is_skipped(client, tmp_path):
     ws = tmp_path / "ws"
     (ws / "web" / "src").mkdir(parents=True)
@@ -62,7 +96,61 @@ def test_unstarted_vite_app_detected(client, tmp_path):
     _use(client, ws)
     data = client.get("/api/agent/workspace/preview/discover").json()
     assert data["tier"] == 3 and data["status"] == "unstarted"
-    assert data["app"]["command"] == "npm run dev"
+    assert data["app"]["command"] == "npm run dev -- --port {port} --host 127.0.0.1"
+    assert data["app"]["env"]["PORT"] == "{port}"
+
+
+def test_unstarted_next_and_generic_node_commands(tmp_path: Path):
+    nxt = tmp_path / "nxt"
+    nxt.mkdir()
+    (nxt / "package.json").write_text(
+        '{"scripts": {"dev": "next dev"}, "dependencies": {"next": "14"}}', encoding="utf-8"
+    )
+    detected = workspace_preview._detect_unstarted(nxt)
+    assert detected["command"] == "npm run dev -- -p {port} -H 127.0.0.1"
+
+    generic = tmp_path / "generic"
+    generic.mkdir()
+    (generic / "package.json").write_text(
+        '{"scripts": {"start": "node server.js"}}', encoding="utf-8"
+    )
+    detected = workspace_preview._detect_unstarted(generic)
+    assert detected["command"] == "npm run start"
+    assert detected["env"]["PORT"] == "{port}"
+
+
+def test_start_preview_passes_chosen_port_to_node_command(client, tmp_path, monkeypatch):
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    (ws / "package.json").write_text(
+        '{"scripts": {"dev": "vite"}, "devDependencies": {"vite": "^5"}}', encoding="utf-8"
+    )
+    _use(client, ws)
+    captured = {}
+
+    class _FakeProc:
+        pid = 4242
+
+        def poll(self):
+            return None
+
+        def terminate(self):
+            pass
+
+    def _fake_popen(command, **kwargs):
+        captured["command"] = command
+        captured["env"] = kwargs.get("env") or {}
+        return _FakeProc()
+
+    monkeypatch.setattr(workspace_preview, "_free_port", lambda: 51234)
+    monkeypatch.setattr(workspace_preview, "_is_port_listening", lambda port: port == 51234)
+    monkeypatch.setattr(workspace_preview.subprocess, "Popen", _fake_popen)
+
+    res = client.post("/api/agent/workspace/preview/start")
+    assert res.status_code == 200
+    assert captured["command"] == "npm run dev -- --port 51234 --host 127.0.0.1"
+    assert captured["env"]["PORT"] == "51234"
+    assert res.json()["app"]["url"] == "http://127.0.0.1:51234"
 
 
 def test_autostart_opt_in_persists_per_workspace(client, tmp_path):

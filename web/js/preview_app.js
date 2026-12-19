@@ -24,6 +24,10 @@
     observer: null,
     scale: 1,
     lastUpdatedAt: null,
+    workspaceRoot: "",
+    kind: null,
+    lastError: "",
+    fixBusy: false,
   };
 
   function api(path, options = {}) {
@@ -173,7 +177,17 @@
     requestAnimationFrame(fitDevice);
   }
 
-  function showEmpty(status, hint, startable) {
+  function showFixRow(visible) {
+    const row = $("#preview-app-fix-row");
+    if (row) row.hidden = !visible;
+  }
+
+  function showOpenFolderRow(visible) {
+    const row = $("#preview-app-open-row");
+    if (row) row.hidden = !visible;
+  }
+
+  function showEmpty(status, hint, startable, showFix = false) {
     state.status = status;
     state.appUrl = null;
     $("#preview-app").hidden = false;
@@ -182,11 +196,15 @@
     if (frame) frame.hidden = true;
     syncPanelSolo();
     const hintEl = $("#preview-app-empty-hint");
-    if (hintEl) hintEl.textContent = hint;
+    if (hintEl) {
+      hintEl.textContent = hint;
+      hintEl.title = "";
+    }
     const startRow = $("#preview-app-start-row");
     if (startRow) startRow.hidden = !startable;
+    showFixRow(showFix);
     const askRow = $("#preview-app-ask");
-    if (askRow) askRow.hidden = Boolean(startable);
+    if (askRow) askRow.hidden = Boolean(startable) || showFix;
     const checkbox = $("#preview-app-autostart");
     if (checkbox) checkbox.checked = state.autostart;
     syncViewportState();
@@ -196,11 +214,13 @@
     const app = payload.app || {};
     if (status === "running" || status === "static") {
       $("#preview-app-name").textContent = app.name || t("App preview");
+      state.lastError = "";
       showApp(app.url);
       return;
     }
     if (status === "unstarted") {
       state.framework = app.framework || app.kind || null;
+      state.kind = app.kind || null;
       $("#preview-app-name").textContent = t("App preview");
       showEmpty(
         "unstarted",
@@ -222,17 +242,31 @@
       if (hintEl) hintEl.textContent = t("กำลังค้นหา UI ใน workspace…");
       const startRow = $("#preview-app-start-row");
       if (startRow) startRow.hidden = true;
+      showFixRow(false);
       const askRow = $("#preview-app-ask");
       if (askRow) askRow.hidden = true;
       syncViewportState();
+      return;
+    }
+    if (status === "error") {
+      $("#preview-app-name").textContent = t("App preview");
+      showEmpty(
+        "error",
+        payload.message || t("ค้นหาพรีวิวไม่สำเร็จ"),
+        false,
+        true
+      );
+      showOpenFolderRow(true);
       return;
     }
     $("#preview-app-name").textContent = t("App preview");
     showEmpty(
       "empty",
       t("ไม่พบเซิร์ฟเวอร์, เว็บ static หรือโปรเจกต์แอปใน workspace นี้"),
+      false,
       false
     );
+    showOpenFolderRow(true);
   }
 
   // ------------------------------------------------------------ discovery
@@ -255,6 +289,8 @@
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       state.autostart = Boolean(data.autostart);
+      if (data.workspace_root) state.workspaceRoot = data.workspace_root;
+      state.lastError = "";
       const nextUpdatedAt = data.updated_at || null;
       const pushedNew =
         nextUpdatedAt !== null &&
@@ -269,7 +305,10 @@
         openPreviewPanel();
       }
     } catch (error) {
-      setStatus("error");
+      state.lastError = error.message || String(error);
+      setStatus("error", {
+        message: t("ค้นหาพรีวิวไม่สำเร็จ: {message}", { message: state.lastError }),
+      });
       if (window.PAR_DEBUG) console.error("[preview-app] discover failed", error);
     }
   }
@@ -301,17 +340,108 @@
       toast(t("เริ่มแอปแล้ว: {command}", { command: data.command || "" }));
     } catch (error) {
       const msg = error.message || String(error);
+      state.lastError = msg;
       const hint = $("#preview-app-empty-hint");
       if (hint) {
         hint.textContent = t("เริ่มแอปไม่สำเร็จ: {message}", { message: msg });
         hint.title = msg;
       }
+      showFixRow(true);
+      const askRow = $("#preview-app-ask");
+      if (askRow) askRow.hidden = true;
       toast(t("เริ่มแอปไม่สำเร็จ: {message}", { message: msg }), "error");
     } finally {
       if (button) {
         button.disabled = false;
         button.textContent = "▶ Run";
       }
+    }
+  }
+
+  // ------------------------------------------------------------ auto-fix
+
+  function setFixBusy(busy) {
+    state.fixBusy = busy;
+    const autoBtn = $("#preview-app-autofix");
+    const aiBtn = $("#preview-app-ai-fix");
+    if (autoBtn) {
+      autoBtn.disabled = busy;
+      autoBtn.textContent = busy ? t("⏳ กำลังแก้ไข…") : t("🔧 แก้ให้อัตโนมัติ");
+    }
+    if (aiBtn) aiBtn.disabled = busy;
+  }
+
+  async function runAutoFix() {
+    if (state.fixBusy) return;
+    setFixBusy(true);
+    const hint = $("#preview-app-empty-hint");
+    if (hint) hint.textContent = t("กำลังตรวจหาและแก้ไขอัตโนมัติ…");
+    try {
+      const res = await api("/api/agent/workspace/preview/autofix", {
+        method: "POST",
+        body: JSON.stringify({
+          error: state.lastError || "",
+          framework: state.framework || null,
+          kind: state.kind || null,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+      if (data.workspace_root) state.workspaceRoot = data.workspace_root;
+      if (!data.fixed) {
+        const msg = data.detail || data.title || t("แก้ไขอัตโนมัติไม่สำเร็จ");
+        if (hint) {
+          hint.textContent = msg;
+          hint.title = msg;
+        }
+        showFixRow(true);
+        toast(msg, "error");
+        return;
+      }
+      toast(t("แก้ไขอัตโนมัติ: {title}", { title: data.title || "" }));
+      state.lastError = "";
+      await discover();
+      if (state.status === "unstarted") await startApp();
+    } catch (error) {
+      const msg = error.message || String(error);
+      if (hint) {
+        hint.textContent = t("แก้ไขอัตโนมัติไม่สำเร็จ: {message}", { message: msg });
+        hint.title = msg;
+      }
+      showFixRow(true);
+      toast(t("แก้ไขอัตโนมัติไม่สำเร็จ: {message}", { message: msg }), "error");
+    } finally {
+      setFixBusy(false);
+    }
+  }
+
+  function askAiFix() {
+    const lines = ["ช่วยแก้ error ของ Preview ใน workspace นี้ให้หน่อย"];
+    if (state.workspaceRoot) lines.push(`workspace: ${state.workspaceRoot}`);
+    if (state.framework) lines.push(`framework: ${state.framework}`);
+    if (state.kind) lines.push(`kind: ${state.kind}`);
+    lines.push(`error: ${(state.lastError || "").slice(0, 1500) || "(ไม่ทราบข้อความ error)"}`);
+    const prompt = lines.join("\n");
+    if (window.PARApp && typeof window.PARApp.submitPrompt === "function") {
+      window.PARApp.submitPrompt(prompt).catch(() => {});
+    } else {
+      const composer = $("#prompt");
+      if (composer) {
+        composer.value = prompt;
+        composer.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    }
+    toast(t("ส่ง error ให้ AI ช่วยแก้แล้ว"));
+  }
+
+  function openPickerFolder() {
+    if (window.PARFiles && typeof window.PARFiles.openPicker === "function") {
+      window.PARFiles.openPicker("folder");
+    } else if (window.PARFiles && typeof window.PARFiles.openFolder === "function") {
+      window.PARFiles.openFolder();
+    } else {
+      const btn = $("#files-open-folder");
+      if (btn) btn.click();
     }
   }
 
@@ -380,6 +510,12 @@
       );
     });
     $("#preview-app-start")?.addEventListener("click", startApp);
+    const autoFixBtn = $("#preview-app-autofix");
+    if (autoFixBtn) autoFixBtn.onclick = () => runAutoFix();
+    const aiFixBtn = $("#preview-app-ai-fix");
+    if (aiFixBtn) aiFixBtn.onclick = () => askAiFix();
+    const openFolderBtn = $("#preview-app-open-folder");
+    if (openFolderBtn) openFolderBtn.onclick = () => openPickerFolder();
     $("#preview-app-autostart")?.addEventListener("change", (event) => {
       setAutostart(event.target.checked);
     });

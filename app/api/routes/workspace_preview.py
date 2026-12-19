@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
 from app.api.routes.workspace import _root_and_candidate
@@ -46,6 +46,37 @@ _PY_SCAN_DIRS = (".", "app", "src", "backend")
 _PY_ENTRY_NAMES = ("main.py", "app.py", "server.py")
 _FASTAPI_RE = re.compile(r"^([A-Za-z_]\w*)\s*=\s*FastAPI\s*\(", re.M)
 _FLASK_RE = re.compile(r"^([A-Za-z_]\w*)\s*=\s*Flask\s*\(", re.M)
+# CLI flags that force common Node dev servers onto our chosen loopback port
+# (overrides hardcoded ports such as vite.config server.port).
+_NODE_PORT_FLAGS = {
+    "vite": ("--port", "{port}", "--host", "127.0.0.1"),
+    "svelte": ("--port", "{port}", "--host", "127.0.0.1"),
+    "astro": ("--port", "{port}", "--host", "127.0.0.1"),
+    "next": ("-p", "{port}", "-H", "127.0.0.1"),
+}
+_STATIC_PREFIX = "/api/agent/workspace/preview-static/"
+_ROOT_ATTR_RE = re.compile(
+    r"""(\b(?:src|href|action)\s*=\s*)(["'])/(?!/)""", re.IGNORECASE
+)
+_ROOT_CSS_URL_RE = re.compile(r"""(url\(\s*["']?)/(?!/)""", re.IGNORECASE)
+_STATIC_MIME = {
+    ".html": "text/html",
+    ".htm": "text/html",
+    ".css": "text/css",
+    ".js": "text/javascript",
+    ".mjs": "text/javascript",
+    ".json": "application/json",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+    ".ico": "image/x-icon",
+    ".woff": "font/woff",
+    ".woff2": "font/woff2",
+    ".map": "application/json",
+}
 _LOOPBACK_HEX_V4 = {"00000000", "0100007F"}
 _LOOPBACK_HEX_V6 = {
     "00000000000000000000000000000000",
@@ -308,11 +339,18 @@ def _detect_unstarted(root: Path) -> Optional[Dict[str, Any]]:
                 if name in deps:
                     framework = name
                     break
+            command = f"npm run {script}"
+            flags = _NODE_PORT_FLAGS.get(framework)
+            if flags:
+                command = f"{command} -- {' '.join(flags)}"
             return {
                 "framework": framework,
                 "kind": "node",
                 "entry": "package.json",
-                "command": f"npm run {script}",
+                "command": command,
+                # PORT covers react-scripts/express-style servers; BROWSER keeps
+                # react-scripts from opening the user's default browser.
+                "env": {"PORT": "{port}", "BROWSER": "none"},
             }
 
     python_bin = _quote_arg(_resolve_python_binary(root))
@@ -448,18 +486,50 @@ def discover_preview() -> Dict[str, Any]:
     return {**base, "tier": 0, "status": "empty", "app": None}
 
 
+def _static_app_root(root: Path, candidate: Path) -> Path:
+    """Nearest ancestor with an index.html (the built app's document root)."""
+    current = candidate.parent
+    for parent in (current, *current.parents):
+        if (parent / "index.html").is_file():
+            return parent
+        if parent == root or parent.parent == parent:
+            break
+    return current
+
+
+def _rewrite_root_urls(text: str, prefix: str) -> str:
+    """Point root-relative asset URLs (``/assets/...``) at the preview prefix."""
+    text = _ROOT_ATTR_RE.sub(lambda m: f"{m.group(1)}{m.group(2)}{prefix}", text)
+    return _ROOT_CSS_URL_RE.sub(lambda m: f"{m.group(1)}{prefix}", text)
+
+
 @router.get(
     "/agent/workspace/preview-static/{file_path:path}",
     dependencies=[Depends(require_auth(Role.READER))],
 )
-def serve_preview_static(file_path: str) -> FileResponse:
+async def serve_preview_static(file_path: str):
     """Serve workspace files for the static-site preview iframe (traversal-safe)."""
-    _root, candidate = _root_and_candidate(file_path)
+    root, candidate = _root_and_candidate(file_path)
     if candidate.is_dir():
         candidate = candidate / "index.html"
     if not candidate.is_file():
         raise HTTPException(status_code=404, detail="not a file: %s" % file_path)
-    return FileResponse(candidate)
+    media_type = _STATIC_MIME.get(candidate.suffix.lower(), "application/octet-stream")
+    if media_type in ("text/html", "text/css"):
+        app_root = _static_app_root(root, candidate)
+        rel = app_root.relative_to(root).as_posix()
+        prefix = _STATIC_PREFIX + ("" if rel == "." else rel + "/")
+        try:
+            text = candidate.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            raise HTTPException(status_code=500, detail=str(exc))
+        rewritten = _rewrite_root_urls(text, prefix)
+        return Response(
+            content=rewritten,
+            media_type=f"{media_type}; charset=utf-8",
+            headers={"Cache-Control": "no-store"},
+        )
+    return FileResponse(candidate, media_type=media_type)
 
 
 class AutostartRequest(BaseModel):
@@ -498,6 +568,23 @@ def _read_log_tail(log_file: Optional[Any], limit: int = _STDERR_TAIL_CHARS) -> 
         return ""
 
 
+def _terminate_process(proc: subprocess.Popen) -> None:
+    """Stop a started dev server including child processes (Windows shell tree)."""
+    try:
+        if os.name == "nt":
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                capture_output=True, timeout=10,
+            )
+        else:
+            proc.terminate()
+    except (OSError, subprocess.SubprocessError):
+        try:
+            proc.terminate()
+        except OSError:
+            pass
+
+
 @router.post(
     "/agent/workspace/preview/start",
     dependencies=[Depends(require_auth(Role.ADMIN))],
@@ -513,12 +600,16 @@ def start_preview() -> Dict[str, Any]:
     port = _free_port()
     command = detected["command"].replace("{port}", str(port))
     run_cwd = detected.get("cwd") or str(root)
+    env = os.environ.copy()
+    for key, value in (detected.get("env") or {}).items():
+        env[str(key)] = str(value).replace("{port}", str(port))
     log_file = tempfile.TemporaryFile(mode="w+b")
     try:
         proc = subprocess.Popen(
             command,
             cwd=run_cwd,
             shell=True,
+            env=env,
             stdout=log_file,
             stderr=subprocess.STDOUT,
             stdin=subprocess.DEVNULL,
@@ -540,7 +631,7 @@ def start_preview() -> Dict[str, Any]:
                 raise HTTPException(status_code=500, detail=detail)
             time.sleep(0.5)
         else:
-            proc.terminate()
+            _terminate_process(proc)
             tail = _read_log_tail(log_file)
             detail = "app did not open a port in time"
             if tail:
