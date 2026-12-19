@@ -6,6 +6,25 @@ echo "========================================"
 echo "  NoneIT Agent - One-Click Installer"
 echo "========================================"
 
+if [ ! -f "app/main.py" ] || [ ! -f "requirements.txt" ]; then
+  echo "[0/3] NoneIT Agent source not found here - downloading from master..."
+  BOOT_URL="https://github.com/civenz-035/noneit-agent/archive/refs/heads/master.tar.gz"
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL "$BOOT_URL" | tar -xz --strip-components=1
+  elif command -v wget >/dev/null 2>&1; then
+    wget -qO- "$BOOT_URL" | tar -xz --strip-components=1
+  else
+    echo "[ERROR] curl or wget is required to download NoneIT Agent."
+    exit 1
+  fi
+  if [ ! -f "app/main.py" ]; then
+    echo "[ERROR] Download finished but app/main.py is still missing."
+    exit 1
+  fi
+  echo "[0/3] Source ready."
+  echo ""
+fi
+
 if ! command -v python3 >/dev/null 2>&1; then
   echo "[ERROR] python3 (3.10+) is required."
   exit 1

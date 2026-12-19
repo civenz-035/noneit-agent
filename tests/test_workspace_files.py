@@ -168,3 +168,150 @@ def test_write_workspace_file_mtime_conflict_returns_409(tmp_path: Path, monkeyp
     assert ok.status_code == 200
     assert ok.json()["mtime"] > fresh_mtime
     assert target.read_text(encoding="utf-8") == "v3"
+
+
+def test_attach_endpoint_returns_file_payload(tmp_path: Path, monkeypatch):
+    _use_root(monkeypatch, tmp_path)
+    (tmp_path / "notes.txt").write_text("hello folder", encoding="utf-8")
+
+    response = client.get("/api/agent/workspace/attach", params={"path": "notes.txt"})
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["kind"] == "file"
+    assert data["path"] == "notes.txt"
+    assert data["content"] == "hello folder"
+
+
+def test_attach_folder_reads_text_and_skips_heavy_secret_binary(
+    tmp_path: Path, monkeypatch
+):
+    _use_root(monkeypatch, tmp_path)
+    project = tmp_path / "project"
+    (project / "src").mkdir(parents=True)
+    (project / "node_modules").mkdir()
+    (project / "src" / "app.py").write_text("print('ok')\n", encoding="utf-8")
+    (project / "README.md").write_text("# Readme\n", encoding="utf-8")
+    (project / ".env").write_text("TOKEN=secret", encoding="utf-8")
+    (project / "node_modules" / "lib.js").write_text("ignored", encoding="utf-8")
+    (project / "logo.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 50)
+
+    response = client.get("/api/agent/workspace/attach", params={"path": "project"})
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["kind"] == "folder"
+    assert data["path"] == "project"
+    assert [item["path"] for item in data["files"]] == [
+        "project/src/app.py",
+        "project/README.md",
+    ]
+    reasons = {item["path"]: item["reason"] for item in data["skipped"]}
+    assert reasons["project/.env"] == "secret"
+    assert reasons["project/node_modules"] == "ignored_dir"
+    assert reasons["project/logo.png"] == "binary"
+    assert "TOKEN" not in str(data)
+
+
+def test_attach_folder_caps_file_count_and_total_bytes(tmp_path: Path, monkeypatch):
+    _use_root(monkeypatch, tmp_path)
+    folder = tmp_path / "many"
+    folder.mkdir()
+    for index in range(35):
+        (folder / ("%02d.txt" % index)).write_text("x" * 2000, encoding="utf-8")
+
+    response = client.get("/api/agent/workspace/attach", params={"path": "many"})
+
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data["files"]) <= 30
+    assert sum(len(item["content"]) for item in data["files"]) <= 24_000
+    assert data["truncated"] is True
+    assert data["skipped_count"] > 0
+
+
+def test_attach_endpoint_rejects_traversal(tmp_path: Path, monkeypatch):
+    _use_root(monkeypatch, tmp_path)
+    (tmp_path.parent / "outside.txt").write_text("nope", encoding="utf-8")
+
+    response = client.get(
+        "/api/agent/workspace/attach", params={"path": "../outside.txt"}
+    )
+
+    assert response.status_code == 400
+
+
+def test_upload_attachment_reads_single_dropped_file():
+    response = client.post(
+        "/api/agent/workspace/upload",
+        data={"paths": ["notes.txt"], "is_folder": "false"},
+        files=[("files", ("notes.txt", b"dropped text", "text/plain"))],
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["kind"] == "file"
+    assert data["path"] == "notes.txt"
+    assert data["content"] == "dropped text"
+
+
+def test_upload_attachment_folder_skips_binary_and_secret():
+    response = client.post(
+        "/api/agent/workspace/upload",
+        data={
+            "paths": ["drop/a.txt", "drop/.env", "drop/img.png", "drop/b.py"],
+            "is_folder": "true",
+            "root": "drop",
+        },
+        files=[
+            ("files", ("a.txt", b"alpha", "text/plain")),
+            ("files", (".env", b"TOKEN=secret", "text/plain")),
+            ("files", ("img.png", b"\x89PNG\r\n\x1a\n\x00\x00", "image/png")),
+            ("files", ("b.py", b"beta", "text/plain")),
+        ],
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["kind"] == "folder"
+    assert data["path"] == "drop"
+    assert [item["path"] for item in data["files"]] == ["drop/a.txt", "drop/b.py"]
+    assert {item["reason"] for item in data["skipped"]} == {"secret", "binary"}
+    assert "TOKEN" not in str(data)
+
+
+def test_upload_attachment_without_text_returns_400():
+    response = client.post(
+        "/api/agent/workspace/upload",
+        data={"paths": ["img.png"], "is_folder": "false"},
+        files=[("files", ("img.png", b"\x89PNG\r\n\x1a\n\x00", "image/png"))],
+    )
+
+    assert response.status_code == 400
+
+
+def test_default_context_budget_keeps_attachment_sized_workspace_context():
+    from app.memory.context import ContextManager
+
+    context = ContextManager()
+    prompt = context.assemble_system_prompt(
+        "Core rule", workspace_context="W" * 60000
+    )
+
+    assert "## Workspace context" in prompt
+
+
+def test_ui_wires_folder_attachments_drag_drop_and_context_menu():
+    web = Path(__file__).resolve().parents[1] / "web" / "js"
+    composer = (web / "composer.js").read_text(encoding="utf-8")
+    files = (web / "files.js").read_text(encoding="utf-8")
+
+    assert "/api/agent/workspace/attach" in composer
+    assert "/api/agent/workspace/upload" in composer
+    assert "application/x-par-workspace-path" in composer
+    assert "application/x-par-workspace-path" in files
+    assert "webkitGetAsEntry" in composer
+    assert "draggable = true" in files
+    assert 'addEventListener("contextmenu"' in files
+    assert "แนบไฟล์นี้กับแชท" in files
+    assert "แนบโฟลเดอร์นี้กับแชท" in files

@@ -622,3 +622,77 @@
   font-size: 10px;
   white-space: nowrap;
 }
+
+
+/* Folder chips and the drag-and-drop attach target. */
+.attach-chip .attach-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attach-folder-chip .attach-name {
+  font-weight: 600;
+}
+
+.attach-kind {
+  flex: none;
+  padding: 2px 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  color: var(--info);
+  font-family: var(--font-mono, "Cascadia Code", Consolas, monospace);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.04em;
+}
+
+.attach-count {
+  flex: none;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.attach-drop-overlay {
+  position: absolute;
+  inset: 12px;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  border: 2px dashed var(--info);
+  border-radius: 16px;
+  background: rgba(21, 21, 21, 0.88);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  color: var(--text);
+  text-align: center;
+  pointer-events: none;
+  backdrop-filter: blur(3px);
+}
+
+.attach-drop-overlay[hidden] {
+  display: none;
+}
+
+.attach-drop-overlay strong {
+  font-size: 17px;
+  color: var(--text-strong);
+}
+
+.attach-drop-overlay span {
+  max-width: 42ch;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.main.is-attach-dragover .composer {
+  border-color: var(--info);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--info) 24%, transparent);
+}

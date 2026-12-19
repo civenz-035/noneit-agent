@@ -46,7 +46,7 @@ def _pick_remote() -> Tuple[Optional[str], List[str]]:
 
 
 def _remote_branch(remote: str, current_branch: str) -> Optional[str]:
-    for candidate in (current_branch, "main", "master"):
+    for candidate in (current_branch, "master", "main"):
         if not candidate:
             continue
         code, _, _ = _run_git(["rev-parse", "--verify", f"{remote}/{candidate}"])

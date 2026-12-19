@@ -7,18 +7,18 @@
 ### **Windows 10/11 (ง่ายที่สุด)**
 👇 **แค่ Copy command นี้ไปวางใน Terminal แล้วกด Enter:**
 ```powershell
-iwr -Uri https://raw.githubusercontent.com/civenz-035/noneit-agent/main/install.bat -OutFile install.bat; .\install.bat
+iwr -Uri https://raw.githubusercontent.com/civenz-035/noneit-agent/master/install.bat -OutFile install.bat; .\install.bat
 ```
 
 **หรือ (ทางเลือก):**
-1. **Download ZIP:** [https://github.com/civenz-035/noneit-agent/archive/refs/heads/main.zip](https://github.com/civenz-035/noneit-agent/archive/refs/heads/main.zip)
+1. **Download ZIP:** [https://github.com/civenz-035/noneit-agent/archive/refs/heads/master.zip](https://github.com/civenz-035/noneit-agent/archive/refs/heads/master.zip)
 2. **คลิก install.bat**
 3. **ทำตามขั้นตอนบนหน้าจอ**
 
 ### **Mac/Linux**
 👇 **แค่ Copy command นี้:**
 ```bash
-curl -L https://raw.githubusercontent.com/civenz-035/noneit-agent/main/install.sh -o install.sh && chmod +x install.sh && ./install.sh
+curl -L https://raw.githubusercontent.com/civenz-035/noneit-agent/master/install.sh -o install.sh && chmod +x install.sh && ./install.sh
 ```
 
 ## ✅ ระบบทำงานอัตโนมัติ:
@@ -64,21 +64,22 @@ The UI checks the configured git remote (`origin`, or `upstream` if `origin` is 
 - When newer commits are available, an **Update** notification pill appears in the top bar.
 - Open **Settings → Updates** to inspect the changelog and click **Update Now** (runs a safe `git pull --ff-only` and refreshes `requirements.txt` if changed).
 
-## Maintainer: Syncing from Upstream (`personal-agent`)
+## Maintainer: Building and Releasing
 
-This repository tracks `upstream` (`https://github.com/civenz-035/personal-agent.git`).
+`noneit-agent` is the primary upstream (default branch `master`). The private
+`personal-agent` checkout is no longer the source of truth; there is no reverse-sync step.
 
 ```bash
-# Check for new commits from the main repo
-python scripts/sync_upstream.py --check
-
-# Merge updates and bump VERSION (patch | minor | major)
-python scripts/sync_upstream.py --merge --bump patch
-
-# Verify and publish to noneit-agent users
+# Run the full test suite before every release
 python -m pytest -q
-git push origin main
+
+# Publish to users
+git push origin master
 ```
+
+The one-line installers bootstrap an empty folder: they download the repository
+ZIP/tarball from `master`, extract it into the current directory, and then run the
+bundled `install.bat` / `install.sh`.
 
 ## Standalone Modules (Minimal Upstream Diff)
 
@@ -89,5 +90,12 @@ git push origin main
 | `app/core/updater.py` | Version checker & safe fast-forward updater |
 | `app/api/routes/updates.py` | `/api/updates/status` and `/api/updates/apply` |
 | `web/js/providers_ui.js` & `web/css/providers_ui.css` | GUI tabs & top-bar update notification |
-| `scripts/sync_upstream.py` | Maintainer sync script |
-| `install.bat` / `start.bat` / `install.sh` / `start.sh` | One-click installers & launchers |
+| `install.bat` / `start.bat` / `install.sh` / `start.sh` | One-click installers & launchers (self-bootstrapping from `master`) |
+
+## Troubleshooting
+
+- **`install.bat` fails in an empty folder:** download the repository first, or use the one-line command above (it fetches the ZIP and extracts it before installing).
+- **Port 8000 is in use:** the launcher scans for the next free port (8001, 8002, ...) and prints the URL it chose.
+- **Page opens before the server is ready:** the launcher waits a couple of seconds before opening the browser; if you still see a connection error, refresh the tab.
+- **No model configured:** Settings → Providers opens automatically on first run. Pick a preset, enter the API key, click **Test & List Models**, then **Save Provider**.
+- **Update button does nothing:** the updater needs a git checkout with the `origin` remote and a clean working tree.

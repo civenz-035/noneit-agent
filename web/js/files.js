@@ -6,6 +6,7 @@
 (() => {
   const $ = (sel) => document.querySelector(sel);
   const t = (text, vars) => (window.PARI18n ? window.PARI18n.t(text, vars) : text);
+  const WORKSPACE_DRAG_MIME = "application/x-par-workspace-path";
 
   const HEAVY_DIRS = new Set([
     ".git", ".venv", "venv", "node_modules", "__pycache__",
@@ -199,7 +200,71 @@
       else openFile(path);
     });
     row.addEventListener("focus", () => setActiveRow(path));
+    row.draggable = true;
+    row.addEventListener("dragstart", (event) => {
+      if (!event.dataTransfer) return;
+      event.dataTransfer.effectAllowed = "copy";
+      event.dataTransfer.setData(WORKSPACE_DRAG_MIME, path);
+      event.dataTransfer.setData("text/plain", path);
+      row.classList.add("is-dragging");
+    });
+    row.addEventListener("dragend", () => row.classList.remove("is-dragging"));
+    row.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      closeAttachMenu();
+      row.focus();
+      openAttachMenu(event.clientX, event.clientY, path, type);
+    });
     return row;
+  }
+
+  let attachMenu = null;
+
+  function closeAttachMenu() {
+    if (!attachMenu) return;
+    attachMenu.remove();
+    attachMenu = null;
+  }
+
+  async function attachToComposer(path) {
+    const composer = window.PARComposer;
+    if (!composer || typeof composer.attachPaths !== "function") {
+      flashNotice(t("แนบไม่ได้: ไม่พบตัวรับแนบไฟล์"), true);
+      return;
+    }
+    await composer.attachPaths([path]);
+  }
+
+  function openAttachMenu(x, y, path, type) {
+    closeAttachMenu();
+    const menu = document.createElement("div");
+    menu.className = "files-context-menu";
+    menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-label", t("แนบกับแชท"));
+
+    const title = document.createElement("div");
+    title.className = "files-context-title";
+    title.textContent = path;
+    title.title = path;
+    menu.appendChild(title);
+
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = "files-context-item";
+    item.setAttribute("role", "menuitem");
+    item.textContent = t(type === "dir" ? "แนบโฟลเดอร์นี้กับแชท" : "แนบไฟล์นี้กับแชท");
+    item.addEventListener("click", () => {
+      closeAttachMenu();
+      attachToComposer(path);
+    });
+    menu.appendChild(item);
+
+    document.body.appendChild(menu);
+    const rect = menu.getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(x, window.innerWidth - rect.width - 8)) + "px";
+    menu.style.top = Math.max(8, Math.min(y, window.innerHeight - rect.height - 8)) + "px";
+    attachMenu = menu;
+    item.focus({ preventScroll: true });
   }
 
   function renderDirChildren(container, path, depth) {
@@ -964,9 +1029,18 @@
     $("#ws-picker-path")?.addEventListener("keydown", (event) => {
       if (event.key === "Enter") browsePicker(event.target.value.trim());
     });
+    document.addEventListener("pointerdown", (event) => {
+      if (attachMenu && !attachMenu.contains(event.target)) closeAttachMenu();
+    });
+    $("#files-tree")?.addEventListener("scroll", closeAttachMenu, true);
+    window.addEventListener("resize", closeAttachMenu);
+    window.addEventListener("blur", closeAttachMenu);
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && !$("#ws-picker-modal").hidden) {
-        $("#ws-picker-modal").hidden = true;
+      if (event.key === "Escape") {
+        closeAttachMenu();
+        if (!$("#ws-picker-modal").hidden) {
+          $("#ws-picker-modal").hidden = true;
+        }
       }
     });
   }

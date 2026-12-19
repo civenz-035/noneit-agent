@@ -1477,3 +1477,62 @@ body.preview-app-fullscreen #workspace-panel-preview {
     display: none;
   }
 }
+
+
+/* File tree drag source + right-click attach menu. */
+.files-split .tree-row[draggable="true"] {
+  cursor: grab;
+}
+
+.files-split .tree-row.is-dragging {
+  opacity: 0.45;
+  cursor: grabbing;
+}
+
+.files-context-menu {
+  position: fixed;
+  z-index: 2000;
+  min-width: 200px;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface-2);
+  box-shadow: 0 12px 32px var(--shadow-color);
+  color: var(--text);
+}
+
+.files-context-title {
+  padding: 4px 8px 6px;
+  border-bottom: 1px solid var(--border-soft);
+  margin-bottom: 4px;
+  overflow: hidden;
+  color: var(--muted);
+  font-family: var(--font-mono, "Cascadia Code", Consolas, monospace);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.files-context-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.files-context-item:hover,
+.files-context-item:focus-visible {
+  background: var(--surface-3);
+  color: var(--text-strong);
+  outline: none;
+}

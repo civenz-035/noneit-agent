@@ -10,7 +10,7 @@ class ContextManager:
         self,
         max_history_tokens: int = 6000,
         max_tool_output_chars: int = 4000,
-        system_budget_tokens: int = 2000,
+        system_budget_tokens: int = 20000,
         memory_budget_tokens: int = 1000,
         tools_budget_tokens: int = 2500,
         history_budget_tokens: Optional[int] = None,

@@ -20,6 +20,7 @@ from app.api.routes import (
     updates as updates_routes,
     voice,
     workspace,
+    workspace_attach,
     workspace_browser,
     workspace_preview,
     workspace_search,
@@ -68,6 +69,7 @@ app.include_router(chat.router, prefix="/api")
 app.include_router(agent.router, prefix="/api")
 app.include_router(shared_sessions.router, prefix="/api")
 app.include_router(workspace.router, prefix="/api")
+app.include_router(workspace_attach.router, prefix="/api")
 app.include_router(workspace_preview.router, prefix="/api")
 app.include_router(workspace_browser.router, prefix="/api")
 app.include_router(workspace_search.router, prefix="/api")

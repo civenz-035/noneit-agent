@@ -99,6 +99,6 @@ def test_ui_includes_model_picker():
     assert 'id="model-select"' not in html
     assert "/api/agent/models" in settings_js
     assert "par_selected_model" in composer
-    assert "/api/agent/workspace/file" in composer
+    assert "/api/agent/workspace/attach" in composer
     assert "workspace_context" in js
     assert "getWorkspaceContext" in js

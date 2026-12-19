@@ -316,8 +316,9 @@ export function scrollChat(force = false) {
 
 export async function api(path, options = {}, _retried = false) {
   const token = localStorage.getItem("par_api_token") || "";
+  const isForm = typeof FormData !== "undefined" && options.body instanceof FormData;
   const headers = {
-    "Content-Type": "application/json",
+    ...(isForm ? {} : { "Content-Type": "application/json" }),
     ...(options.headers || {}),
   };
   if (token) headers.Authorization = `Bearer ${token}`;
