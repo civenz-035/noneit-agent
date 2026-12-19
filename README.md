@@ -1,28 +1,36 @@
-# NoneIT Agent (Standalone)
+# NoneIT Agent (สำหรับเพื่อนๆ non-IT)
 
-Self-hosted modular AI Agent with a built-in GUI Settings Center, OpenAI-compatible provider presets, workspace tools, voice chat, and one-click updates.
+**ใช้งานง่ายสุด: แค่ Copy 1 Command → Paste → Enter → ทำงานเอง**
 
-## Quick Start (One-Click Install)
+## 🌟 สำหรับเพื่อนๆ ที่ไม่ใช่ IT (ใช้งานง่ายสุด)
 
-### Windows
-1. Clone this repository:
-   ```bash
-   git clone https://github.com/civenz-035/noneit-agent.git
-   cd noneit-agent
-   ```
-2. Double-click **`install.bat`** (creates `.venv`, installs dependencies, copies `.env.example` → `.env`, and opens the GUI).
-3. Next time, just double-click **`start.bat`**.
-
-### macOS / Linux
-```bash
-git clone https://github.com/civenz-035/noneit-agent.git
-cd noneit-agent
-chmod +x install.sh start.sh
-./install.sh
-./start.sh
+### **Windows 10/11 (ง่ายที่สุด)**
+👇 **แค่ Copy command นี้ไปวางใน Terminal แล้วกด Enter:**
+```powershell
+iwr -Uri https://raw.githubusercontent.com/civenz-035/noneit-agent/main/install.bat -OutFile install.bat; .\install.bat
 ```
 
-The browser opens automatically at `http://127.0.0.1:8000/ui/`.
+**หรือ (ทางเลือก):**
+1. **Download ZIP:** [https://github.com/civenz-035/noneit-agent/archive/refs/heads/main.zip](https://github.com/civenz-035/noneit-agent/archive/refs/heads/main.zip)
+2. **คลิก install.bat**
+3. **ทำตามขั้นตอนบนหน้าจอ**
+
+### **Mac/Linux**
+👇 **แค่ Copy command นี้:**
+```bash
+curl -L https://raw.githubusercontent.com/civenz-035/noneit-agent/main/install.sh -o install.sh && chmod +x install.sh && ./install.sh
+```
+
+## ✅ ระบบทำงานอัตโนมัติ:
+1. **ตรวจสอบ Python** → ติดตั้งถ้ายังไม่มี
+2. **สร้าง virtual environment** (.venv) → ไม่รบกวนระบบ
+3. **ติดตั้ง dependencies** → โปรแกรมช่วยทำงาน
+4. **Auto-port detection** → ถ้า Port 8000 ถูกใช้ → เปลี่ยนเป็น 8001, 8002, ...
+5. **เปิด Web UI** → http://127.0.0.1:8000/ui/ (ปรับพอร์ตอัตโนมัติ)
+
+## 🚀 หลังจากติดตั้ง
+**เริ่มใช้งาน:** คลิก `start.bat` (Windows) หรือ `./start.sh` (Mac/Linux)
+**โปรแกรมเปิดที่:** http://127.0.0.1:8000/ui/ หรือพอร์ตที่ระบบเลือกให้
 
 ## First-Run GUI Setup
 

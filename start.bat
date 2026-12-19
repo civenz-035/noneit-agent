@@ -23,6 +23,7 @@ if "%APP_PORT%"=="" set "APP_PORT=8000"
 
 set "APP_URL=http://%APP_HOST%:%APP_PORT%/ui/"
 echo Starting NoneIT Agent at %APP_URL%
-start "" "%APP_URL%"
+start "" cmd /c "timeout /t 2 /nobreak >nul & start "" "%APP_URL%""
+
 ".venv\Scripts\python.exe" -m uvicorn app.main:app --host %APP_HOST% --port %APP_PORT%
 pause

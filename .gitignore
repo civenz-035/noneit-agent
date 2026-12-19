@@ -25,3 +25,4 @@ whatsapp-gateway/dist/
 whatsapp-gateway/gateway.log
 auth_info_baileys/
 *.egg-info/
+.mlai/
