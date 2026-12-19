@@ -1,6 +1,7 @@
 /* Chat transcript styling (ML AI Code style). Owned by the chat module. */
 
 .chat {
+  container: chat-col / inline-size;
   padding: 28px 24px 12px;
   gap: 0;
   scrollbar-color: var(--scroll-thumb) transparent;
@@ -95,7 +96,7 @@
   line-height: 1.45;
   text-align: left;
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s, transform 0.15s;
 }
@@ -136,7 +137,33 @@
 
 .suggestion-text {
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+
+@container chat-col (max-width: 520px) {
+  .welcome {
+    padding: var(--space-4) var(--space-2);
+  }
+
+  .welcome-mark {
+    width: 44px;
+    height: 44px;
+    margin-bottom: var(--space-3);
+  }
+
+  .welcome p {
+    margin-bottom: var(--space-4);
+  }
+
+  .suggestions {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .suggestions button {
+    padding: 10px 12px;
+    gap: 10px;
+  }
 }
 
 /* ---------- messages ---------- */

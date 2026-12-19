@@ -386,6 +386,8 @@ body.sidebar-open .sidebar {
 }
 
 .topbar {
+  position: relative;
+  container: topbar / inline-size;
   flex: none;
   height: 56px;
   display: grid;
@@ -542,6 +544,7 @@ body.sidebar-open .sidebar {
   right: 0;
   z-index: 35;
   width: 340px;
+  max-width: calc(100vw - 24px);
   max-height: min(70vh, 540px);
   overflow-y: auto;
   padding: 10px;
@@ -1752,9 +1755,11 @@ body.approvals-open #approvals-drawer {
 .worklog-body,
 .approval-list,
 .log-line pre,
-.approval-card pre {
+.approval-card pre,
+.settings-tabs,
+.settings-content {
   scrollbar-width: thin;
-  scrollbar-color: #2f2f2f transparent;
+  scrollbar-color: var(--scroll-thumb) transparent;
 }
 
 .chat::-webkit-scrollbar,
@@ -1763,7 +1768,9 @@ body.approvals-open #approvals-drawer {
 .worklog-body::-webkit-scrollbar,
 .approval-list::-webkit-scrollbar,
 .log-line pre::-webkit-scrollbar,
-.approval-card pre::-webkit-scrollbar {
+.approval-card pre::-webkit-scrollbar,
+.settings-tabs::-webkit-scrollbar,
+.settings-content::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
@@ -1774,15 +1781,84 @@ body.approvals-open #approvals-drawer {
 .worklog-body::-webkit-scrollbar-thumb,
 .approval-list::-webkit-scrollbar-thumb,
 .log-line pre::-webkit-scrollbar-thumb,
-.approval-card pre::-webkit-scrollbar-thumb {
-  background: #2f2f2f;
+.approval-card pre::-webkit-scrollbar-thumb,
+.settings-tabs::-webkit-scrollbar-thumb,
+.settings-content::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
   border-radius: 999px;
 }
 
 .chat::-webkit-scrollbar-track,
 .session-list::-webkit-scrollbar-track,
-.dropdown::-webkit-scrollbar-track {
+.dropdown::-webkit-scrollbar-track,
+.settings-tabs::-webkit-scrollbar-track,
+.settings-content::-webkit-scrollbar-track {
   background: transparent;
+}
+
+@container topbar (max-width: 560px) {
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 0 10px;
+  }
+
+  .topbar-left {
+    flex: 0 0 auto;
+    width: auto;
+  }
+
+  .title-block {
+    display: none;
+  }
+
+  .view-tabs {
+    flex: 0 0 auto;
+    padding: 2px;
+  }
+
+  .view-tab {
+    padding: 5px 7px;
+  }
+
+  .view-tab-label {
+    display: none;
+  }
+
+  .topbar-right {
+    flex: 0 1 auto;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .topbar .chip-btn {
+    padding: 5px 8px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .topbar .menu-wrap {
+    position: static;
+  }
+
+  .topbar .dropdown {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-width: none;
+  }
+
+  .topbar .dropdown-head {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+}
+
+@container topbar (max-width: 400px) {
+  .topbar .status {
+    display: none;
+  }
 }
 
 /* ---------- responsive ---------- */
@@ -3005,7 +3081,9 @@ body.files-wide .files-drawer {
 :root[data-theme="light"] .worklog-body,
 :root[data-theme="light"] .approval-list,
 :root[data-theme="light"] .log-line pre,
-:root[data-theme="light"] .approval-card pre {
+:root[data-theme="light"] .approval-card pre,
+:root[data-theme="light"] .settings-tabs,
+:root[data-theme="light"] .settings-content {
   scrollbar-color: var(--scroll-thumb) transparent;
 }
 

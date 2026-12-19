@@ -16,6 +16,11 @@ data/*
 *.log
 qa_cli_tmp*.txt
 
+docs/
+session-joint.md
+AGENTS.md
+
+
 
 # WhatsApp Gateway
 whatsapp-gateway/node_modules/
@@ -26,3 +31,4 @@ whatsapp-gateway/gateway.log
 auth_info_baileys/
 *.egg-info/
 .mlai/
+
