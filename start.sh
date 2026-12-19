@@ -2,7 +2,14 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-if [ ! -x ".venv/bin/python" ]; then
+# Detect OS for venv path
+if [[ "$OSTYPE" == "msys" || "$OSTYPE" == "win32" ]]; then
+  VENV_PYTHON=".venv/Scripts/python.exe"
+else
+  VENV_PYTHON=".venv/bin/python"
+fi
+
+if [ ! -x "$VENV_PYTHON" ]; then
   ./install.sh
 fi
 
@@ -26,4 +33,4 @@ elif command -v xdg-open >/dev/null 2>&1; then
   (sleep 1 && xdg-open "$URL") >/dev/null 2>&1 &
 fi
 
-exec .venv/bin/python -m uvicorn app.main:app --host "$HOST" --port "$PORT"
+exec "$VENV_PYTHON" -m uvicorn app.main:app --host "$HOST" --port "$PORT"

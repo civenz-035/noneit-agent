@@ -17,7 +17,14 @@ python3 -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1
   exit 1
 }
 
-if [ ! -x ".venv/bin/python" ]; then
+# Detect OS for venv path
+if [[ "$OSTYPE" == "msys" || "$OSTYPE" == "win32" ]]; then
+  VENV_PYTHON=".venv/Scripts/python.exe"
+else
+  VENV_PYTHON=".venv/bin/python"
+fi
+
+if [ ! -x "$VENV_PYTHON" ]; then
   echo "[1/3] Creating virtual environment (.venv)..."
   python3 -m venv .venv
 else
@@ -25,8 +32,8 @@ else
 fi
 
 echo "[2/3] Installing Python dependencies..."
-.venv/bin/python -m pip install --upgrade pip --quiet
-.venv/bin/python -m pip install -r requirements.txt
+"$VENV_PYTHON" -m pip install --upgrade pip --quiet
+"$VENV_PYTHON" -m pip install -r requirements.txt
 
 if [ ! -f ".env" ]; then
   echo "[3/3] Creating .env from .env.example..."
@@ -35,7 +42,7 @@ else
   echo "[3/3] .env already exists (keeping your settings)."
 fi
 
-chmod +x start.sh install.sh
+chmod +x start.sh install.sh 2>/dev/null || true
 echo ""
 echo "[OK] Installation complete!"
 echo "     Run ./start.sh to launch NoneIT Agent."
