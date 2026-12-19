@@ -15,7 +15,7 @@ Self-hosted modular AI Agent with a built-in GUI Settings Center, OpenAI-compati
 
 ### macOS / Linux
 ```bash
-git clone <YOUR_NONEIT_AGENT_REPO_URL>
+git clone https://github.com/civenz-035/noneit-agent.git
 cd noneit-agent
 chmod +x install.sh start.sh
 ./install.sh
