@@ -123,6 +123,7 @@ window.PAR_LOCALES.en = {
   " (ข้าม {count} รายการที่ไม่ใช่ข้อความหรือเกินเพดาน)": " (skipped {count} non-text or over-limit entries)",
   " (ตัดเนื้อหาที่เกินขีดจำกัด)": " (content truncated at limit)",
   "แนบไม่ได้: {message}": "Could not attach: {message}",
+  "ไฟล์ลับ เช่น .env หรือ private key": "Secret files such as .env or private keys",
 
   // --------------------------------------------------------------- sessions
   "{count} ข้อความ · {time}": "{count} messages · {time}",

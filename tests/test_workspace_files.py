@@ -230,6 +230,21 @@ def test_attach_folder_caps_file_count_and_total_bytes(tmp_path: Path, monkeypat
     assert data["skipped_count"] > 0
 
 
+def test_attach_endpoint_rejects_secret_file(tmp_path: Path, monkeypatch):
+    _use_root(monkeypatch, tmp_path)
+    (tmp_path / ".env").write_text("TOKEN=secret", encoding="utf-8")
+    (tmp_path / ".env.local").write_text("TOKEN=secret2", encoding="utf-8")
+    (tmp_path / "certs").mkdir()
+    (tmp_path / "certs" / "server.pem").write_text("PRIVATE KEY", encoding="utf-8")
+    (tmp_path / "id_rsa").write_text("PRIVATE KEY", encoding="utf-8")
+
+    for path in (".env", ".env.local", "certs/server.pem", "id_rsa"):
+        response = client.get("/api/agent/workspace/attach", params={"path": path})
+        assert response.status_code == 400, path
+        assert "secret" in response.json()["detail"].lower()
+        assert "TOKEN" not in response.text and "PRIVATE KEY" not in response.text
+
+
 def test_attach_endpoint_rejects_traversal(tmp_path: Path, monkeypatch):
     _use_root(monkeypatch, tmp_path)
     (tmp_path.parent / "outside.txt").write_text("nope", encoding="utf-8")

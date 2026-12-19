@@ -177,7 +177,12 @@ def attach_workspace_path(path: str = Query(..., min_length=1)) -> Dict[str, Any
     """Return bounded text context for one file or folder in WORKSPACE_ROOT."""
     root, candidate = _root_and_candidate(path)
     if candidate.is_file():
-        return _file_entry(candidate, candidate.relative_to(root).as_posix())
+        label = candidate.relative_to(root).as_posix()
+        if _secret_label(label):
+            raise HTTPException(
+                status_code=400, detail="secret files cannot be attached: %s" % label
+            )
+        return _file_entry(candidate, label)
     if candidate.is_dir():
         return _folder_entries(candidate, root)
     raise HTTPException(status_code=404, detail="not found: %s" % path)

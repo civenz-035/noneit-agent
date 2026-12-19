@@ -22,7 +22,7 @@ Summarise this session for the next agent. Follow the steps in order; do not ski
 3. Verify the block is fresh: `python scripts/handoff.py --check` must exit 0.
 
 4. Commit and push:
-   `git add -A && git commit -m "docs: session summary <date>" && git push`
+   `git add -A && git commit -m "docs: short summary what were done in this session <date>" && git push`
 
 5. Reply with a 6-line summary: done / broken / next 3 / files touched / tests / commit.
 

@@ -359,7 +359,30 @@
     };
   }
 
+  const SECRET_FILE_NAMES = ["id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"];
+  const SECRET_SUFFIXES = [".pem", ".key", ".p12", ".pfx", ".keystore", ".jks"];
+
+  function isSecretName(name) {
+    const lower = String(name || "").toLowerCase();
+    return (
+      lower === ".env" ||
+      lower.startsWith(".env.") ||
+      SECRET_FILE_NAMES.indexOf(lower) !== -1 ||
+      SECRET_SUFFIXES.some((suffix) => lower.endsWith(suffix))
+    );
+  }
+
+  function isSecretPath(path) {
+    return String(path || "")
+      .split(/[\\/]/)
+      .filter(Boolean)
+      .some(isSecretName);
+  }
+
   async function fetchAttachment(path) {
+    if (isSecretPath(path)) {
+      throw new Error(t("ไฟล์ลับ เช่น .env หรือ private key"));
+    }
     const response = await state.fetchJson(
       `/api/agent/workspace/attach?path=${encodeURIComponent(path)}`
     );
