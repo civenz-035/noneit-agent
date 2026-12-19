@@ -26,27 +26,37 @@ set +a
 HOST="${APP_HOST:-127.0.0.1}"
 BASE_PORT="${APP_PORT:-8000}"
 
-# Function to check if port is available
-is_port_available() {
+# Function to check if port is in use
+is_port_in_use() {
+  local port="$1"
   if [[ "$OSTYPE" == "msys" || "$OSTYPE" == "win32" || "$OSTYPE" == "cygwin" ]]; then
-    # Windows: netstat
-    netstat -ano | Select-String ":${1}.*LISTENING" >/dev/null 2>&1
-    return $((1 - $?))  # invert: 0 = in use, 1 = available
+    # Windows: netstat with grep (compatible with both Git Bash and WSL)
+    if netstat -ano 2>&1 | grep -E ":${port}.*LISTEN" >/dev/null 2>&1; then
+      return 0  # port is in use
+    else
+      return 1  # port is available
+    fi
   else
     # Unix: ss or netstat
-    (ss -tuln 2>/dev/null || netstat -tuln 2>/dev/null) | grep -q ":${1} "
-    return $((1 - $?))
+    if (ss -tuln 2>/dev/null || netstat -tuln 2>/dev/null) | grep -q ":${port} "; then
+      return 0  # port is in use
+    else
+      return 1  # port is available
+    fi
   fi
 }
 
 # Find available port
 PORT=$BASE_PORT
-while is_port_available "$PORT"; do
-  echo "[INFO] Port ${PORT} already in use, trying ${PORT}..."
+ATTEMPTS=0
+MAX_ATTEMPTS=10
+
+while is_port_in_use "$PORT"; do
+  echo "[INFO] Port ${PORT} already in use, trying next port..."
   PORT=$((PORT + 1))
-  # Limit to 10 tries
-  if [ "$PORT" -gt "$((BASE_PORT + 10))" ]; then
-    echo "[ERROR] Could not find an available port after 10 attempts."
+  ATTEMPTS=$((ATTEMPTS + 1))
+  if [ "$ATTEMPTS" -ge "$MAX_ATTEMPTS" ]; then
+    echo "[ERROR] Could not find an available port after ${MAX_ATTEMPTS} attempts."
     exit 1
   fi
 done
