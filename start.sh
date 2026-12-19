@@ -2,14 +2,15 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-# Detect OS for venv path
-if [[ "$OSTYPE" == "msys" || "$OSTYPE" == "win32" ]]; then
+# Detect OS for venv path (Windows uses Scripts/, Unix uses bin/)
+if [[ "$OSTYPE" == "msys" || "$OSTYPE" == "win32" || "$OSTYPE" == "cygwin" ]]; then
   VENV_PYTHON=".venv/Scripts/python.exe"
 else
   VENV_PYTHON=".venv/bin/python"
 fi
 
-if [ ! -x "$VENV_PYTHON" ]; then
+# Run install if venv doesn't exist
+if [ ! -f "$VENV_PYTHON" ]; then
   ./install.sh
 fi
 

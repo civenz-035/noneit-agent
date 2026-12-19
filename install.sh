@@ -17,14 +17,15 @@ python3 -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1
   exit 1
 }
 
-# Detect OS for venv path
-if [[ "$OSTYPE" == "msys" || "$OSTYPE" == "win32" ]]; then
+# Detect OS for venv path (Windows uses Scripts/, Unix uses bin/)
+if [[ "$OSTYPE" == "msys" || "$OSTYPE" == "win32" || "$OSTYPE" == "cygwin" ]]; then
   VENV_PYTHON=".venv/Scripts/python.exe"
 else
   VENV_PYTHON=".venv/bin/python"
 fi
 
-if [ ! -x "$VENV_PYTHON" ]; then
+# Create venv if python executable doesn't exist
+if [ ! -f "$VENV_PYTHON" ]; then
   echo "[1/3] Creating virtual environment (.venv)..."
   python3 -m venv .venv
 else
