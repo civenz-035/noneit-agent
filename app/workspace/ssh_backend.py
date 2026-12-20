@@ -44,6 +44,7 @@ class SSHWorkspaceBackend:
         self._node = node
         self._root = (root_path or ".").replace("\\", "/")
         self._pool = pool or get_default_pool()
+        self._cached_caps: Optional[RemoteCapabilities] = None
 
     @property
     def kind(self) -> WorkspaceKind:
@@ -66,7 +67,33 @@ class SSHWorkspaceBackend:
         return self._node
 
     async def _conn_and_caps(self) -> Tuple[Any, RemoteCapabilities]:
-        return await self._pool.get(self._node)
+        conn, caps = await self._pool.get(self._node)
+        self._cached_caps = caps
+        return conn, caps
+
+    async def resolve_display_path(self, rel_path: str = ".") -> str:
+        """Resolve a relative path to an absolute remote path.
+        
+        Handles ``""``, ``"."``, ``"~"``, and ``"~/..."`` by resolving via
+        the remote home directory from ``RemoteCapabilities``.
+        
+        Returns the **true remote absolute path** (e.g., ``/home/demo/projects``
+        or ``/C:/Users/demo``), never literal ``"~"`` or ``"."``.
+        """
+        _, caps = await self._conn_and_caps()
+        return self._effective_root_with_rel(rel_path, caps)
+    
+    def _effective_root_with_rel(self, rel_path: str, caps: RemoteCapabilities) -> str:
+        """Compute effective absolute path from root + relative path."""
+        base = self._effective_root(caps)
+        if not rel_path or rel_path == ".":
+            return base
+        if rel_path == "~":
+            return caps.home_dir
+        if rel_path.startswith("~/"):
+            return posixpath.join(caps.home_dir.rstrip("/"), rel_path[2:])
+        # Join to base (already resolved)
+        return posixpath.join(base.rstrip("/"), rel_path.lstrip("/"))
 
     def _effective_root(self, caps: RemoteCapabilities) -> str:
         root = self._root

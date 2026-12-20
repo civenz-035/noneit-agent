@@ -13,6 +13,7 @@ from app.workspace.node_mesh import (
 )
 from app.workspace.pool import (
     SSHConnectionPool,
+    SSHWorkspaceError,
     close_shared_ssh_pool,
     get_default_pool,
     get_shared_ssh_pool,
@@ -53,8 +54,14 @@ def create_workspace_backend(
     """Create a ``LocalWorkspaceBackend`` or ``SSHWorkspaceBackend`` for *target_or_root*.
 
     If *target_or_root* is an SSH ``WorkspaceTarget`` whose node resolves to this
-    local machine (``is_self``) and its root exists locally, returns a
-    ``LocalWorkspaceBackend`` directly to bypass SSH.
+    local machine (``is_self``) **and** does not have distinct SSH properties
+    (non-default port, different user, explicit key, different platform, or
+    SSH config source pointing to a distinct service like WSL/MSYS2),
+    and its root exists locally, returns a ``LocalWorkspaceBackend`` directly
+    to bypass SSH.
+    
+    This prevents silent fallback from SSH aliases on localhost (e.g.,
+    WSL sshd on port 2222, Git-Bash tunnels) to the host filesystem.
     """
     if not isinstance(target_or_root, WorkspaceTarget):
         return LocalWorkspaceBackend(
@@ -70,16 +77,37 @@ def create_workspace_backend(
 
     mesh = resolver or NodeMeshResolver()
     node_name = (target_or_root.node or "").strip()
+    
+    # Resolve the node descriptor to check for distinct SSH properties
+    node = mesh.resolve(node_name) if node_name else None
+    
+    # Only bypass to local if explicitly local AND no distinct SSH properties
     if mesh.is_self(node_name):
-        local_candidate = Path(target_or_root.root).expanduser()
-        if local_candidate.exists():
-            return LocalWorkspaceBackend(
-                local_candidate,
-                protected_dirs=protected_dirs,
-                node_id=mesh.self_id,
-            )
+        # Additional check: if we have a node descriptor, verify it's truly local
+        if node is not None:
+            # Has SSH-specific properties -> must use SSH, even if host is localhost
+            if mesh._has_distinct_ssh_properties(node):
+                # Node has SSH properties; must go through SSH backend
+                pass
+            else:
+                # Truly local, safe to bypass
+                local_candidate = Path(target_or_root.root).expanduser()
+                if local_candidate.exists():
+                    return LocalWorkspaceBackend(
+                        local_candidate,
+                        protected_dirs=protected_dirs,
+                        node_id=mesh.self_id,
+                    )
+        else:
+            # No descriptor, but is_self() returned True -> literal local
+            local_candidate = Path(target_or_root.root).expanduser()
+            if local_candidate.exists():
+                return LocalWorkspaceBackend(
+                    local_candidate,
+                    protected_dirs=protected_dirs,
+                    node_id=mesh.self_id,
+                )
 
-    node = mesh.resolve(node_name)
     if node is None:
         if not node_name:
             raise ValueError("SSH WorkspaceTarget requires a non-empty node name")
@@ -103,6 +131,7 @@ __all__ = [
     "RemoteCapabilities",
     "SSHConnectionPool",
     "SSHWorkspaceBackend",
+    "SSHWorkspaceError",
     "WorkspaceBackend",
     "WorkspaceKind",
     "WorkspaceTarget",

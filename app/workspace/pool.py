@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import re
 import socket
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple, Union
 
 from app.workspace.node_mesh import NodeDescriptor, default_ssh_config_path
 from app.workspace.protocol import PlatformKind, RemoteCapabilities
@@ -16,6 +16,27 @@ _WINDOWS_BASH_CANDIDATES = (
     "/C:/Program Files/Git/bin/bash.exe",
     "/C:/Program Files (x86)/Git/bin/bash.exe",
 )
+
+
+class SSHWorkspaceError(Exception):
+    """Structured SSH connection error with stage information.
+    
+    Attributes:
+        stage: One of ``"connect"``, ``"auth"``, ``"sftp"``, or ``"path"``.
+        message: Human-readable error message (no secrets leaked).
+        original: The underlying exception (for debugging, not exposed to user).
+    """
+    
+    def __init__(
+        self,
+        stage: str,
+        message: str,
+        original: Optional[BaseException] = None,
+    ) -> None:
+        self.stage = stage
+        self.message = message
+        self.original = original
+        super().__init__(f"[{stage}] {message}")
 
 
 def _known_hosts_arg() -> Any:
@@ -98,6 +119,11 @@ class SSHConnectionPool:
         return True
 
     def _build_connect_kwargs(self, node: NodeDescriptor, host: str) -> Dict[str, Any]:
+        """Build ``asyncssh.connect()`` kwargs with proper SSH config handling.
+        
+        Expands ``~`` and environment variables in IdentityFile paths.
+        Preserves Host alias for proper config file resolution.
+        """
         kwargs: Dict[str, Any] = {
             "host": host,
             "port": int(node.port or 22),
@@ -106,6 +132,7 @@ class SSHConnectionPool:
         if node.user:
             kwargs["username"] = node.user
         if node.key:
+            # Expand ~ and environment variables in key path
             key_path = os.path.expandvars(os.path.expanduser(node.key))
             if Path(key_path).is_file():
                 kwargs["client_keys"] = [key_path]
@@ -119,6 +146,11 @@ class SSHConnectionPool:
         return kwargs
 
     async def _connect_with_failover(self, node: NodeDescriptor) -> Tuple[Any, str]:
+        """Connect to SSH node with IP failover and structured error handling.
+        
+        Raises:
+            SSHWorkspaceError: With stage information (``connect``, ``auth``).
+        """
         asyncssh = _import_asyncssh()
         timeout = (
             self._connect_timeout
@@ -135,6 +167,8 @@ class SSHConnectionPool:
             candidates.append(node.node_id)
 
         last_exc: Optional[BaseException] = None
+        last_stage: str = "connect"
+        
         for idx, host in enumerate(candidates):
             kwargs = self._build_connect_kwargs(node, host)
             try:
@@ -143,49 +177,123 @@ class SSHConnectionPool:
                     timeout=timeout,
                 )
                 return conn, host
-            except (asyncio.TimeoutError, TimeoutError, socket.gaierror, OSError) as exc:
+            except (asyncio.TimeoutError, TimeoutError) as exc:
                 last_exc = exc
+                last_stage = "connect"
                 if idx + 1 < len(candidates):
+                    continue
+                raise SSHWorkspaceError(
+                    "connect",
+                    f"Connection to '{node.node_id}' timed out after {timeout}s",
+                    exc,
+                )
+            except socket.gaierror as exc:
+                last_exc = exc
+                last_stage = "connect"
+                if idx + 1 < len(candidates):
+                    continue
+                raise SSHWorkspaceError(
+                    "connect",
+                    f"DNS resolution failed for '{host}'",
+                    exc,
+                )
+            except OSError as exc:
+                last_exc = exc
+                last_stage = "connect"
+                if idx + 1 < len(candidates):
+                    continue
+                raise SSHWorkspaceError(
+                    "connect",
+                    f"Network error connecting to '{host}': {exc}",
+                    exc,
+                )
+            except Exception as exc:
+                # Handle asyncssh errors (PermissionDenied, HostKeyNotVerifiable, etc.)
+                exc_name = type(exc).__name__
+                if "PermissionDenied" in exc_name or "Auth" in exc_name:
+                    raise SSHWorkspaceError(
+                        "auth",
+                        f"Authentication failed for '{node.node_id}'@'{host}'",
+                        exc,
+                    )
+                if "HostKey" in exc_name:
+                    raise SSHWorkspaceError(
+                        "connect",
+                        f"Host key verification failed for '{host}'",
+                        exc,
+                    )
+                if "Disconnect" in exc_name or "Channel" in exc_name:
+                    raise SSHWorkspaceError(
+                        "connect",
+                        f"SSH connection to '{host}' disconnected: {exc}",
+                        exc,
+                    )
+                # Generic asyncssh error
+                if "Error" in exc_name or "SSH" in exc_name:
+                    raise SSHWorkspaceError(
+                        "connect",
+                        f"SSH error connecting to '{host}': {exc}",
+                        exc,
+                    )
+                # Unknown error - re-raise as-is for debugging
+                if idx + 1 < len(candidates):
+                    last_exc = exc
+                    last_stage = "connect"
                     continue
                 raise
 
         if last_exc is not None:
-            raise last_exc
+            raise SSHWorkspaceError(
+                last_stage,
+                f"Unable to connect to SSH node '{node.node_id}'",
+                last_exc,
+            )
         raise ConnectionError(f"Unable to connect to SSH node '{node.node_id}'")
 
     async def _probe_capabilities(
         self, conn: Any, node: NodeDescriptor
     ) -> RemoteCapabilities:
-        """Probe home directory and platform purely over SFTP (no shell banner)."""
-        async with conn.start_sftp_client() as sftp:
-            home_raw = await sftp.realpath(".")
-            home_dir = str(home_raw or "/").replace("\\", "/")
-            platform_kind = _infer_platform(home_dir, node.platform)
-            posix_shell: Optional[str] = None
+        """Probe home directory and platform purely over SFTP (no shell banner).
+        
+        Raises:
+            SSHWorkspaceError: With stage ``sftp`` on SFTP failures.
+        """
+        try:
+            async with conn.start_sftp_client() as sftp:
+                home_raw = await sftp.realpath(".")
+                home_dir = str(home_raw or "/").replace("\\", "/")
+                platform_kind = _infer_platform(home_dir, node.platform)
+                posix_shell: Optional[str] = None
 
-            if platform_kind == "windows":
-                configured = (
-                    node.shell
-                    or os.getenv("NONEIT_WIN_POSIX_SHELL", "").strip()
-                    or None
-                )
-                if configured:
-                    posix_shell = configured
+                if platform_kind == "windows":
+                    configured = (
+                        node.shell
+                        or os.getenv("NONEIT_WIN_POSIX_SHELL", "").strip()
+                        or None
+                    )
+                    if configured:
+                        posix_shell = configured
+                    else:
+                        for candidate in _WINDOWS_BASH_CANDIDATES:
+                            try:
+                                await sftp.stat(candidate)
+                                posix_shell = candidate
+                                break
+                            except Exception:
+                                continue
                 else:
-                    for candidate in _WINDOWS_BASH_CANDIDATES:
-                        try:
-                            await sftp.stat(candidate)
-                            posix_shell = candidate
-                            break
-                        except Exception:
-                            continue
-            else:
-                posix_shell = node.shell
+                    posix_shell = node.shell
 
-            return RemoteCapabilities(
-                home_dir=home_dir,
-                platform_kind=platform_kind,
-                posix_shell=posix_shell,
+                return RemoteCapabilities(
+                    home_dir=home_dir,
+                    platform_kind=platform_kind,
+                    posix_shell=posix_shell,
+                )
+        except Exception as exc:
+            raise SSHWorkspaceError(
+                "sftp",
+                f"SFTP capability probe failed for '{node.node_id}'",
+                exc,
             )
 
     async def get(self, node: NodeDescriptor) -> Tuple[Any, RemoteCapabilities]:
@@ -261,6 +369,7 @@ async def close_shared_ssh_pool() -> None:
 
 __all__ = [
     "SSHConnectionPool",
+    "SSHWorkspaceError",
     "close_shared_ssh_pool",
     "get_default_pool",
     "get_shared_ssh_pool",

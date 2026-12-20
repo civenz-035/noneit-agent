@@ -7,13 +7,15 @@ from:
    ``$SSOT/bootstrap/nodes``).
 2. Non-wildcard ``Host`` entries in ``NONEIT_SSH_CONFIG_PATH`` (default
    ``~/.ssh/config``) when not already defined by a ``*.node.env`` file.
+
+Supports OpenSSH ``Include`` directives with cycle protection.
 """
 from dataclasses import dataclass, field
 import os
 from pathlib import Path
 import re
 import socket
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 _EXPORT_RE = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=(.+?)\s*$")
 _VAR_DEFAULT_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*):-([^}]*)\}")
@@ -23,6 +25,7 @@ _NODE_FIELD_RE = re.compile(
 )
 _SSH_HOST_RE = re.compile(r"^\s*Host\s+(.+)$", re.IGNORECASE)
 _SSH_KV_RE = re.compile(r"^\s*([A-Za-z][A-Za-z0-9]*)\s+(.+)$")
+_SSH_INCLUDE_RE = re.compile(r"^\s*Include\s+(.+)$", re.IGNORECASE)
 
 _VALID_PLATFORMS = frozenset({"posix", "windows", "android"})
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -192,15 +195,49 @@ def _parse_node_env_file(path: Path) -> Optional[NodeDescriptor]:
 
 
 def _parse_ssh_config(path: Path) -> List[NodeDescriptor]:
-    """Discover non-wildcard ``Host`` entries from a standard OpenSSH config file."""
+    """Discover non-wildcard ``Host`` entries from a standard OpenSSH config file.
+    
+    Supports ``Include`` directives (relative to ``~/.ssh/`` and glob patterns)
+    with cycle protection.
+    """
+    return _parse_ssh_config_with_includes(path, set())
+
+
+def _parse_ssh_config_with_includes(path: Path, visited: Set[str]) -> List[NodeDescriptor]:
+    """Recursive helper for ``_parse_ssh_config`` with cycle detection."""
     if not path.is_file():
         return []
+
+    # Cycle protection: canonicalize path
+    try:
+        canon = str(path.resolve())
+    except OSError:
+        canon = str(path)
+    if canon in visited:
+        return []
+    visited.add(canon)
 
     try:
         lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
         return []
 
+    # Determine SSH directory (for relative Include resolution)
+    ssh_dir = path.parent if path.name == "config" else Path.home() / ".ssh"
+    
+    # Collect descriptors from included files first
+    all_descriptors: List[NodeDescriptor] = []
+    for line in lines:
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        inc_match = _SSH_INCLUDE_RE.match(line)
+        if inc_match:
+            include_arg = _strip_quotes(inc_match.group(1).strip())
+            included = _process_include_directive(include_arg, ssh_dir, visited)
+            all_descriptors.extend(included)
+
+    # Now parse Host blocks from this file
     blocks: List[Tuple[List[str], Dict[str, str]]] = []
     cur_patterns: Optional[List[str]] = None
     cur_opts: Dict[str, str] = {}
@@ -233,7 +270,6 @@ def _parse_ssh_config(path: Path) -> List[NodeDescriptor]:
     if cur_patterns is not None:
         blocks.append((cur_patterns, cur_opts))
 
-    descriptors: List[NodeDescriptor] = []
     for patterns, opts in blocks:
         concrete = [
             p for p in patterns
@@ -253,7 +289,7 @@ def _parse_ssh_config(path: Path) -> List[NodeDescriptor]:
         hostname = opts.get("hostname", primary).strip()
         user = opts.get("user", "").strip()
         key = opts.get("identityfile", "").strip()
-        descriptors.append(
+        all_descriptors.append(
             NodeDescriptor(
                 node_id=primary.lower(),
                 host=hostname,
@@ -265,7 +301,44 @@ def _parse_ssh_config(path: Path) -> List[NodeDescriptor]:
                 source="ssh_config",
             )
         )
-    return descriptors
+    return all_descriptors
+
+
+def _process_include_directive(
+    include_arg: str, ssh_dir: Path, visited: Set[str]
+) -> List[NodeDescriptor]:
+    """Process an ``Include`` directive and return discovered descriptors.
+    
+    Supports:
+    - Relative paths (relative to ``~/.ssh/``)
+    - Absolute paths
+    - Glob patterns (e.g., ``config.d/*``)
+    """
+    # Expand ~ and environment variables
+    expanded = os.path.expandvars(os.path.expanduser(include_arg))
+    
+    # Determine if path is relative or absolute
+    include_path = Path(expanded)
+    if not include_path.is_absolute():
+        include_path = ssh_dir / include_path
+    
+    # Handle glob patterns
+    if "*" in include_arg or "?" in include_arg:
+        try:
+            parent_dir = include_path.parent
+            pattern = include_path.name
+            matched_files = sorted(parent_dir.glob(pattern))
+        except OSError:
+            return []
+    else:
+        matched_files = [include_path]
+    
+    all_descriptors: List[NodeDescriptor] = []
+    for matched_path in matched_files:
+        if matched_path.is_file():
+            all_descriptors.extend(_parse_ssh_config_with_includes(matched_path, visited))
+    
+    return all_descriptors
 
 
 def _split_dir_list(raw: str) -> List[Path]:
@@ -404,21 +477,110 @@ class NodeMeshResolver:
         return None
 
     def is_self(self, node_name_or_desc: object) -> bool:
-        """Return True if *node_name_or_desc* refers to this local machine."""
+        """Return True if *node_name_or_desc* refers to this local machine.
+        
+        Uses strict rules to prevent silent fallback from SSH aliases on
+        localhost (e.g., WSL, MSYS2, Git-Bash tunnels on custom ports):
+        - Only allows local bypass when ``node_name`` is explicitly ``"local"``,
+          ``"localhost"``, ``"127.0.0.1"``, ``"::1"``, or ``self_id``.
+        - **Never** bypasses to ``LocalWorkspaceBackend`` when the resolved
+          ``NodeDescriptor`` has distinct SSH properties (non-default port,
+          non-default user, explicit key, different platform, or source
+          ``"ssh_config"`` pointing to a distinct SSH service).
+        """
         me = self.self_id
         if not me:
             return False
+        
+        # Handle NodeDescriptor directly
         if isinstance(node_name_or_desc, NodeDescriptor):
-            return node_name_or_desc.matches(me)
+            desc = node_name_or_desc
+            # If descriptor has SSH-specific properties, it's NOT self
+            # (even if host matches localhost)
+            if self._has_distinct_ssh_properties(desc):
+                return False
+            return desc.matches(me)
+        
         name = str(node_name_or_desc or "").strip().lower()
         if not name:
             return True
-        if name == me or name in {"localhost", "local", "127.0.0.1", "::1"}:
+        
+        # Quick check for literal local identifiers
+        if name in {"local", "localhost", "127.0.0.1", "::1"}:
             return True
+        if name == me:
+            return True
+        
+        # Resolve the name to check for distinct SSH properties
         desc = self.resolve(name)
-        if desc is not None:
-            return desc.matches(me)
+        if desc is None:
+            # Unknown node - assume it could be remote
+            return False
+        
+        # Check if this descriptor has SSH properties that differ from local
+        if self._has_distinct_ssh_properties(desc):
+            return False
+        
+        return desc.matches(me)
+    
+    def _has_distinct_ssh_properties(self, desc: NodeDescriptor) -> bool:
+        """Check if a NodeDescriptor has SSH properties that differ from local.
+        
+        Returns True if the descriptor represents a distinct SSH endpoint
+        (e.g., localhost on port 2222, WSL sshd, container sshd, etc.)
+        """
+        if desc.source == "ssh_config":
+            # SSH config source indicates explicit remote configuration
+            # Check if it's truly local or a distinct SSH daemon
+            host = (desc.host or "").strip().lower()
+            # Localhost variants
+            if host in {"localhost", "127.0.0.1", "::1", ""}:
+                # But has non-default SSH port -> distinct SSH daemon
+                if desc.port != 22:
+                    return True
+                # Or explicit user different from current OS user
+                current_user = os.getenv("USER") or os.getenv("USERNAME") or ""
+                if desc.user and desc.user.lower() != current_user.lower():
+                    return True
+                # Or explicit key file -> likely different identity
+                if desc.key:
+                    return True
+                # Or explicit platform different from current OS
+                if desc.platform and desc.platform != self._detect_local_platform():
+                    return True
+            return False
+        
+        # env source: check for non-local SSH configurations
+        host = (desc.host or "").strip().lower()
+        ip = (desc.ip or "").strip().lower()
+        
+        # Non-localhost host/IP -> definitely remote
+        if host and host not in {"localhost", "127.0.0.1", "::1"}:
+            return True
+        if ip and ip not in {"localhost", "127.0.0.1", "::1"}:
+            return True
+        
+        # Localhost with non-default port -> distinct SSH daemon (WSL, container, etc.)
+        if desc.port != 22:
+            return True
+        
+        # Localhost with different user
+        current_user = os.getenv("USER") or os.getenv("USERNAME") or ""
+        if desc.user and desc.user.lower() != current_user.lower():
+            return True
+        
+        # Explicit key file for local SSH -> distinct identity
+        if desc.key:
+            return True
+        
         return False
+    
+    @staticmethod
+    def _detect_local_platform() -> str:
+        """Detect the local platform kind for comparison."""
+        if os.name == "nt":
+            return "windows"
+        return "posix"
 
 
 __all__ = [

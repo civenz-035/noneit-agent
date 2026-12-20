@@ -117,6 +117,21 @@ class FakeSSHBackend:
     async def run_command(self, command: str, cwd: Optional[str] = None, timeout_sec: int = 30) -> CommandResult:
         return CommandResult(exit_code=0, stdout=f"ran on {self._node_id}: {command}", stderr="")
 
+    async def resolve_display_path(self, rel_path: str = ".") -> str:
+        """Resolve a relative path to an absolute remote path (mock implementation)."""
+        if rel_path in (".", ""):
+            return self._root_path
+        if rel_path == "~":
+            return f"/home/{self._node_id}"
+        if rel_path.startswith("~/"):
+            return f"/home/{self._node_id}/{rel_path[2:]}"
+        # For absolute paths, return as-is
+        if rel_path.startswith("/"):
+            return rel_path
+        # For relative paths, join to root
+        import posixpath
+        return posixpath.join(self._root_path.rstrip("/"), rel_path)
+
 
 def _sample_nodes() -> List[NodeDescriptor]:
     return [

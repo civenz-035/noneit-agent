@@ -421,6 +421,8 @@ async def browse_filesystem(
         )
         if backend.kind == "ssh":
             try:
+                # Resolve the actual remote absolute path
+                resolved_path = await backend.resolve_display_path(".")
                 if not await backend.is_dir("."):
                     raise HTTPException(
                         status_code=404,
@@ -432,9 +434,12 @@ async def browse_filesystem(
             except (PermissionError, ValueError) as exc:
                 raise HTTPException(status_code=400, detail=str(exc))
             except Exception as exc:
+                # Extract stage info if available
+                stage = getattr(exc, "stage", "connect")
+                detail = getattr(exc, "message", str(exc))
                 raise HTTPException(
                     status_code=502,
-                    detail=f"Unable to browse remote '{target_obj.display_uri}': {exc}",
+                    detail=f"Unable to browse remote '{target_obj.display_uri}' [{stage}]: {detail}",
                 )
             entries = [
                 {
@@ -445,11 +450,14 @@ async def browse_filesystem(
                 for e in dir_entries
             ]
             entries.sort(key=lambda e: (e["type"] != "dir", e["name"].lower()))
-            current_path = backend.root_path
+            
+            # Return resolved absolute path with kind and node info
             return {
-                "path": current_path,
-                "parent": _remote_parent(current_path),
+                "path": resolved_path,
+                "parent": _remote_parent(resolved_path),
                 "entries": entries,
+                "kind": "ssh",
+                "node": backend.node_id,
             }
 
         # Resolved to local backend (e.g. target=local or is_self bypass)
