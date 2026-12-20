@@ -322,7 +322,7 @@ async def test_local_backend_and_tools_end_to_end(tmp_path: Path) -> None:
     assert "Replaced 1 occurrence(s)" in await edit_tool.run("notes/hello.txt", "world", "agent")
     assert "notes/" in await list_tool.run(".")
     assert "notes/hello.txt:1: hello agent" in await search_tool.run("hello agent")
-    shell_out = await shell_tool.run('python -c "print(42)"')
+    shell_out = await shell_tool.run(f'"{sys.executable}" -c "print(42)"')
     assert "exit_code: 0" in shell_out and "42" in shell_out
 
     # Self-node SSH target bypasses SSH when root exists locally.
