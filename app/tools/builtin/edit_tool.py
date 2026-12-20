@@ -6,6 +6,8 @@ from pydantic import BaseModel, Field
 
 from app.security.policy import RiskLevel
 from app.tools.base import BaseTool
+from app.workspace.local_backend import LocalWorkspaceBackend
+from app.workspace.protocol import WorkspaceBackend
 
 
 class EditFileArgs(BaseModel):
@@ -44,11 +46,15 @@ class EditFileTool(BaseTool):
         self,
         workspace_root: Optional[Path] = None,
         protected_dirs: Optional[List[Path]] = None,
+        workspace_backend: Optional[WorkspaceBackend] = None,
     ) -> None:
         self.workspace_root = (workspace_root or Path.cwd()).resolve()
         self.protected_dirs = [
             Path(directory).resolve() for directory in (protected_dirs or [])
         ]
+        self.backend: WorkspaceBackend = workspace_backend or LocalWorkspaceBackend(
+            self.workspace_root, protected_dirs=self.protected_dirs
+        )
 
     def _resolve_safe_path(self, rel_path: str) -> Path:
         candidate = (self.workspace_root / rel_path).resolve()
@@ -73,20 +79,20 @@ class EditFileTool(BaseTool):
         new_string: str = "",
         replace_all: bool = False,
     ) -> str:
-        try:
-            target = self._resolve_safe_path(path)
-        except PermissionError as exc:
-            return f"Error: {exc}"
-
-        if not target.exists():
-            return f"Error: file not found: '{path}'"
-        if not target.is_file():
-            return f"Error: '{path}' is not a regular file"
         if not old_string:
             return "Error: old_string must not be empty"
 
         try:
-            original = target.read_bytes().decode("utf-8")
+            raw = await self.backend.read_bytes(path)
+        except PermissionError as exc:
+            return f"Error: {exc}"
+        except FileNotFoundError:
+            return f"Error: file not found: '{path}'"
+        except IsADirectoryError:
+            return f"Error: '{path}' is not a regular file"
+
+        try:
+            original = raw.decode("utf-8")
         except UnicodeDecodeError:
             return f"Error: '{path}' is not a valid UTF-8 text file"
 
@@ -116,5 +122,8 @@ class EditFileTool(BaseTool):
 
         if uses_crlf:
             updated = updated.replace("\n", "\r\n")
-        target.write_bytes(updated.encode("utf-8"))
+        try:
+            await self.backend.write_bytes(path, updated.encode("utf-8"))
+        except PermissionError as exc:
+            return f"Error: {exc}"
         return f"Replaced {replaced} occurrence(s) in '{path}'."

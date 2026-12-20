@@ -161,3 +161,6 @@ Files worth knowing first:
   not modules; keep that order when adding a file, or switch to `type="module"` deliberately.
 - **Gateways run as separate services** (`deploy/whatsapp-gateway.service`); restarting the app does
   not restart the gateway, and a Baileys 401 means the WhatsApp session was revoked (re-scan the QR).
+
+# Session close 
+- **Use this skill** `/session-summary` every successfully turn or session use this to handle the context to fresh new session agent 

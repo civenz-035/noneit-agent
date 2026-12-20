@@ -18,6 +18,8 @@ from app.mesh import DelegateTaskTool, create_default_mesh
 from app.observability import RetryPolicy
 from app.security import PendingApproval, Role, SecurityPolicy, require_auth
 from app.tools import create_default_registry
+from app.api.routes.workspace_shared import resolve_session_backend
+from app.workspace import get_shared_ssh_pool
 
 router = APIRouter()
 
@@ -63,7 +65,13 @@ async def resolve_approval(run_id: str, decision: ApprovalDecisionRequest):
             status_code=404, detail=f"Pending approval '{run_id}' not found"
         )
 
-    registry = create_default_registry()
+    session_store = facade().SQLiteSessionStore() if pending.session_id else None
+    workspace_backend, _ws_target, _ws_default = resolve_session_backend(
+        session_id=pending.session_id,
+        session_store=session_store,
+        pool=get_shared_ssh_pool(),
+    )
+    registry = create_default_registry(workspace_backend=workspace_backend)
     context_mgr = ContextManager()
     trace_store = facade().SQLiteTraceStore()
 
@@ -192,7 +200,13 @@ async def resolve_approval_stream(run_id: str, decision: ApprovalDecisionRequest
             status_code=404, detail=f"Pending approval '{run_id}' not found"
         )
 
-    registry = create_default_registry()
+    session_store = facade().SQLiteSessionStore() if pending.session_id else None
+    workspace_backend, _ws_target, _ws_default = resolve_session_backend(
+        session_id=pending.session_id,
+        session_store=session_store,
+        pool=get_shared_ssh_pool(),
+    )
+    registry = create_default_registry(workspace_backend=workspace_backend)
     context_mgr = ContextManager()
     trace_store = facade().SQLiteTraceStore()
 

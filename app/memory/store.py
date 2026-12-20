@@ -6,6 +6,30 @@ import sqlite3
 from typing import Any, Dict, List, Optional
 from app.config import get_settings
 
+WORKSPACE_SETTING_KEY = "workspace_target"
+
+
+def _parse_workspace_json(raw: Optional[str]) -> Optional[Dict[str, Any]]:
+    """Parse a stored ``workspace_target`` JSON string into a normalized dict."""
+    if not raw:
+        return None
+    try:
+        data = json.loads(raw)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    kind = str(data.get("kind") or "").strip().lower()
+    root = str(data.get("root") or "").strip()
+    node = str(data.get("node") or "").strip() or None
+    if kind not in ("local", "ssh") or not root:
+        return None
+    if kind == "ssh" and not node:
+        return None
+    display_uri = f"ssh://{node}:{root}" if kind == "ssh" else root
+    return {"kind": kind, "node": node, "root": root, "display_uri": display_uri}
+
+
 class SQLiteSessionStore:
     """Persist and retrieve OpenAI-compatible conversation history per session_id."""
 
@@ -155,23 +179,39 @@ class SQLiteSessionStore:
                 )
 
     def list_sessions(self) -> List[Dict[str, Any]]:
-        """List all sessions with message counts and timestamps."""
+        """List all sessions with message counts, timestamps, and workspace binding."""
         with self._connect() as conn:
             rows = conn.execute(
                 """
                 SELECT s.session_id, s.created_at, s.updated_at,
-                       COUNT(m.id) AS message_count
+                       COUNT(m.id) AS message_count,
+                       ws.value AS workspace_json
                 FROM sessions s
                 LEFT JOIN messages m ON s.session_id = m.session_id
+                LEFT JOIN session_settings ws
+                  ON s.session_id = ws.session_id AND ws.key = ?
                 GROUP BY s.session_id
                 ORDER BY s.updated_at DESC
-                """
+                """,
+                (WORKSPACE_SETTING_KEY,),
             ).fetchall()
-        return [dict(row) for row in rows]
+        results: List[Dict[str, Any]] = []
+        for row in rows:
+            item = dict(row)
+            raw_ws = item.pop("workspace_json", None)
+            item["workspace"] = _parse_workspace_json(raw_ws)
+            results.append(item)
+        return results
 
     def clear_session(self, session_id: str) -> bool:
-        """Delete a session and all of its messages. Returns True if existed."""
+        """Delete a session, its messages, and its per-session settings/model."""
         with self._connect() as conn:
+            conn.execute(
+                "DELETE FROM session_settings WHERE session_id = ?", (session_id,)
+            )
+            conn.execute(
+                "DELETE FROM session_models WHERE session_id = ?", (session_id,)
+            )
             cur = conn.execute(
                 "DELETE FROM sessions WHERE session_id = ?", (session_id,)
             )
@@ -205,6 +245,33 @@ class SQLiteSessionStore:
                 """,
                 (session_id, key, value, datetime.now(timezone.utc).isoformat()),
             )
+
+    def get_session_workspace(self, session_id: str) -> Optional[Dict[str, Any]]:
+        """Return the per-session workspace binding dict, or None when unset."""
+        raw = self.get_session_setting(session_id, WORKSPACE_SETTING_KEY)
+        return _parse_workspace_json(raw)
+
+    def set_session_workspace(
+        self, session_id: str, target_dict: Dict[str, Any]
+    ) -> None:
+        """Persist a per-session ``WorkspaceTarget`` dict, ensuring the session exists."""
+        kind = str(target_dict.get("kind") or "").strip().lower()
+        root = str(target_dict.get("root") or "").strip()
+        node = str(target_dict.get("node") or "").strip() or None
+        if kind not in ("local", "ssh") or not root:
+            raise ValueError("workspace target requires valid kind ('local'|'ssh') and root")
+        if kind == "ssh" and not node:
+            raise ValueError("ssh workspace target requires a node name")
+        self.ensure_session(session_id)
+        payload = json.dumps(
+            {"kind": kind, "node": node, "root": root},
+            separators=(",", ":"),
+        )
+        self.set_session_setting(session_id, WORKSPACE_SETTING_KEY, payload)
+
+    def delete_session_workspace(self, session_id: str) -> None:
+        """Clear any custom workspace binding for a session."""
+        self.set_session_setting(session_id, WORKSPACE_SETTING_KEY, "")
 
     def get_session_model(self, session_id: str) -> Optional[str]:
         """Return the per-session model override, or None if using default."""

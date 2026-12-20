@@ -26,6 +26,7 @@ from app.providers.base import ToolCall
 from app.security import RiskLevel
 from app.skills import SkillRegistry
 from app.tools import MCPClientManager, PluginLoader, ToolRegistry, create_default_registry
+from app.workspace import WorkspaceBackend
 
 logger = logging.getLogger(__name__)
 
@@ -240,12 +241,14 @@ async def _prepare_runtime_registry(
     memory_store: Optional[Any] = None,
     session_id: Optional[str] = None,
     skill_registry: Optional[SkillRegistry] = None,
+    workspace_backend: Optional[WorkspaceBackend] = None,
 ) -> tuple:
     """Create a ToolRegistry with builtins, local plugins, and enabled MCP tools."""
     registry = create_default_registry(
         memory_store=memory_store,
         session_id=session_id,
         skill_registry=skill_registry,
+        workspace_backend=workspace_backend,
     )
     PluginLoader().load_into(registry)
     mcp_manager = MCPClientManager()

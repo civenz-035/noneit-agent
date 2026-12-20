@@ -6,3 +6,4 @@ python-multipart
 boto3
 edge-tts
 gTTS
+asyncssh>=2.14.2

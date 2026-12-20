@@ -99,6 +99,13 @@ class AppSettings:
     scheduler_utc_offset_hours: int = 7
     scheduler_poll_sec: int = 30
     enable_terminal: bool = True
+    # Remote-SSH workspace & node mesh (official NONEIT_* contract)
+    node_id: str = ""
+    nodes_dir: str = ""
+    ssh_config_path: Path = Path("~/.ssh/config")
+    ssh_connect_timeout_sec: float = 5.0
+    ssh_known_hosts: str = "none"
+    win_posix_shell: str = ""
 
     @classmethod
     def from_env(cls) -> "AppSettings":
@@ -146,7 +153,9 @@ class AppSettings:
             voice_web_engine=(
                 os.getenv("VOICE_WEB_ENGINE", "browser").strip().lower() or "browser"
             ),
-            workspace_root=_env_path("WORKSPACE_ROOT", "."),
+            workspace_root=_env_path(
+                "NONEIT_WORKSPACE_ROOT", os.getenv("WORKSPACE_ROOT", ".")
+            ),
             skills_dir=_env_path("SKILLS_DIR", "skills"),
             commands_dir=_env_path("COMMANDS_DIR", "data/commands"),
             plugins_dir=_env_path("PLUGINS_DIR", "plugins"),
@@ -203,6 +212,26 @@ class AppSettings:
             scheduler_utc_offset_hours=int(os.getenv("SCHEDULER_UTC_OFFSET_HOURS", "7")),
             scheduler_poll_sec=max(5, int(os.getenv("SCHEDULER_POLL_SEC", "30"))),
             enable_terminal=_as_bool(os.getenv("ENABLE_TERMINAL", "true"), True),
+            node_id=(
+                os.getenv("NONEIT_NODE_ID")
+                or os.getenv("SSOT_NODE_ID")
+                or ""
+            ).strip(),
+            nodes_dir=os.getenv("NONEIT_NODES_DIR", "").strip(),
+            ssh_config_path=Path(
+                os.path.expandvars(
+                    os.path.expanduser(
+                        os.getenv("NONEIT_SSH_CONFIG_PATH", "~/.ssh/config")
+                    )
+                )
+            ),
+            ssh_connect_timeout_sec=float(
+                os.getenv("NONEIT_SSH_CONNECT_TIMEOUT", "5.0")
+            ),
+            ssh_known_hosts=(
+                os.getenv("NONEIT_SSH_KNOWN_HOSTS", "none").strip() or "none"
+            ),
+            win_posix_shell=os.getenv("NONEIT_WIN_POSIX_SHELL", "").strip(),
         )
 
 

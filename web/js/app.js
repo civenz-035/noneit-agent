@@ -109,6 +109,7 @@ async function submitPrompt(text) {
     $("#session-id-label").textContent = state.sessionId;
     $("#session-title").textContent = preview(prompt, 44);
     rememberSession(state.sessionId);
+    if (window.PARWorkspacePicker) window.PARWorkspacePicker.syncSession(state.sessionId);
   }
 
   closeMenus();
@@ -460,6 +461,24 @@ async function init() {
   window.PARComposer.init({ fetchJson: api });
   window.renderMarkdownSimple = renderMarkdown;
   if (window.PARFiles) window.PARFiles.init();
+  if (window.PARWorkspacePicker) {
+    window.PARWorkspacePicker.init({
+      getSessionId: () => state.sessionId,
+      ensureSessionId: () => {
+        if (!state.sessionId) {
+          state.sessionId = `s-${Date.now().toString(36)}`;
+          $("#session-id-label").textContent = state.sessionId;
+          rememberSession(state.sessionId);
+        }
+        return state.sessionId;
+      },
+    });
+    window.PARWorkspacePicker.onWorkspaceChange((detail) => {
+      if (detail.reason === "saved" || detail.reason === "reset") {
+        loadSessions().catch(() => {});
+      }
+    });
+  }
   window.PARApp = { submitPrompt, openApprovals, closeApprovals };
   if (window.PARPreview) window.PARPreview.init();
   if (window.PARPreviewApp) window.PARPreviewApp.init();

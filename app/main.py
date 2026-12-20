@@ -22,6 +22,7 @@ from app.api.routes import (
     workspace,
     workspace_attach,
     workspace_browser,
+    workspace_nodes,
     workspace_preview,
     workspace_preview_fix,
     workspace_search,
@@ -35,6 +36,7 @@ from app.core.lifecycle import get_run_manager
 from app.core.session_coordinator import get_session_coordinator
 from app.core.prompt_files import get_prompt_files
 from app.scheduler import get_scheduler_runner
+from app.workspace import close_shared_ssh_pool
 
 settings = get_settings()
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -55,6 +57,7 @@ async def lifespan(_app: FastAPI):
         await runner.stop()
     await get_session_coordinator().shutdown()
     await get_run_manager().shutdown(timeout_sec=5.0)
+    await close_shared_ssh_pool()
 
 
 app = FastAPI(
@@ -70,6 +73,7 @@ app.include_router(chat.router, prefix="/api")
 app.include_router(agent.router, prefix="/api")
 app.include_router(shared_sessions.router, prefix="/api")
 app.include_router(workspace.router, prefix="/api")
+app.include_router(workspace_nodes.router, prefix="/api")
 app.include_router(workspace_attach.router, prefix="/api")
 app.include_router(workspace_preview.router, prefix="/api")
 app.include_router(workspace_preview_fix.router, prefix="/api")

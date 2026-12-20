@@ -73,6 +73,16 @@ function matchesQuery(session, query) {
   return haystack.includes(query);
 }
 
+function sessionWorkspaceBadge(workspace) {
+  if (!workspace || !workspace.root) return null;
+  const folder = String(workspace.root).replace(/[\\/]+$/, "").split(/[\\/]/).pop() || workspace.root;
+  const isRemote = workspace.kind === "ssh" && workspace.node;
+  const label = isRemote ? `🌐 ${workspace.node}` : `💻 ${folder}`;
+  const badge = el("span", `session-ws-badge${isRemote ? " is-remote" : ""}`, label);
+  badge.title = isRemote ? `ssh://${workspace.node}:${workspace.root}` : workspace.root;
+  return badge;
+}
+
 function buildSessionItem(session) {
   const item = el("li", "session-item");
   if (session.session_id === state.sessionId) item.classList.add("active");
@@ -81,6 +91,8 @@ function buildSessionItem(session) {
   open.type = "button";
   open.appendChild(el("span", "sid", shortId(session.session_id, 18)));
   open.appendChild(el("span", "meta", sessionMeta(session)));
+  const wsBadge = sessionWorkspaceBadge(session.workspace);
+  if (wsBadge) open.appendChild(wsBadge);
   open.addEventListener("click", () => openSession(session.session_id));
 
   const remove = el("button", "delete-btn", "×");
@@ -158,6 +170,9 @@ export async function openSession(sessionId, silent = false) {
       actions.onSharedActiveTurn(data);
     }
     attachSessionSnapshot(sessionId, data);
+    if (window.PARWorkspacePicker) {
+      window.PARWorkspacePicker.syncSession(sessionId, data.workspace);
+    }
     await loadSessions();
     if (window.innerWidth < 900) closeSidebar();
     return true;
@@ -196,6 +211,9 @@ export function newSession() {
   state.sessionId = null;
   state.pendingBubble = null;
   rememberSession(null);
+  if (window.PARWorkspacePicker) {
+    window.PARWorkspacePicker.syncSession(null, null);
+  }
   $("#session-title").textContent = t("แชทใหม่");
   $("#session-id-label").textContent = t("ยังไม่ได้ระบุ session");
   $("#chat").replaceChildren(actions.buildWelcome());

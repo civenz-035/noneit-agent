@@ -6,9 +6,12 @@ from pydantic import BaseModel, Field
 
 from app.security.policy import RiskLevel
 from app.tools.base import BaseTool
-
-DEFAULT_MAX_CHARS = 8000
-IGNORED_DIRS = {".git", ".venv", "venv", "__pycache__", "node_modules", ".pytest_cache"}
+from app.workspace.local_backend import LocalWorkspaceBackend
+from app.workspace.protocol import (
+    DEFAULT_MAX_CHARS,
+    IGNORED_DIRS,
+    WorkspaceBackend,
+)
 
 
 def _resolve_in_workspace(workspace_root: Path, rel_path: str) -> Path:
@@ -54,9 +57,13 @@ class ReadFileTool(BaseTool):
         self,
         workspace_root: Optional[Path] = None,
         max_chars: int = DEFAULT_MAX_CHARS,
+        workspace_backend: Optional[WorkspaceBackend] = None,
     ) -> None:
         self.workspace_root = (workspace_root or Path.cwd()).resolve()
         self.max_chars = max_chars
+        self.backend: WorkspaceBackend = workspace_backend or LocalWorkspaceBackend(
+            self.workspace_root
+        )
 
     def _resolve_safe_path(self, rel_path: str) -> Path:
         """Resolve path and verify it stays inside workspace_root."""
@@ -76,19 +83,17 @@ class ReadFileTool(BaseTool):
         end_line: Optional[int] = None,
     ) -> str:
         try:
-            target = self._resolve_safe_path(path)
+            text = await self.backend.read_text(path)
         except PermissionError as exc:
             return f"Error: {exc}"
-
-        if not target.exists():
+        except FileNotFoundError:
             return f"Error: file not found: '{path}'"
-        if not target.is_file():
+        except IsADirectoryError:
             return f"Error: '{path}' is not a regular file"
-
-        try:
-            lines = target.read_text(encoding="utf-8").splitlines()
         except UnicodeDecodeError:
             return f"Error: '{path}' is not a valid UTF-8 text file"
+
+        lines = text.splitlines()
 
         s_idx = (start_line - 1) if start_line else 0
         e_idx = end_line if end_line else len(lines)
@@ -154,11 +159,15 @@ class WriteFileTool(BaseTool):
         self,
         workspace_root: Optional[Path] = None,
         protected_dirs: Optional[List[Path]] = None,
+        workspace_backend: Optional[WorkspaceBackend] = None,
     ) -> None:
         self.workspace_root = (workspace_root or Path.cwd()).resolve()
         self.protected_dirs = [
             Path(directory).resolve() for directory in (protected_dirs or [])
         ]
+        self.backend: WorkspaceBackend = workspace_backend or LocalWorkspaceBackend(
+            self.workspace_root, protected_dirs=self.protected_dirs
+        )
 
     def _resolve_safe_path(self, rel_path: str) -> Path:
         candidate = (self.workspace_root / rel_path).resolve()
@@ -183,18 +192,14 @@ class WriteFileTool(BaseTool):
         overwrite: bool = False,
     ) -> str:
         try:
-            target = self._resolve_safe_path(path)
+            await self.backend.write_text(path, content, overwrite=overwrite)
         except PermissionError as exc:
             return f"Error: {exc}"
-
-        if target.exists() and not overwrite:
+        except FileExistsError:
             return (
                 f"Error: file '{path}' already exists and overwrite=False. "
                 "Pass overwrite=true to replace it."
             )
-
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(content, encoding="utf-8")
         return f"Successfully wrote {len(content)} chars to '{path}'."
 
 
@@ -219,29 +224,32 @@ class ListDirTool(BaseTool):
     args_schema = ListDirArgs
     risk_level = RiskLevel.READ_ONLY
 
-    def __init__(self, workspace_root: Optional[Path] = None) -> None:
+    def __init__(
+        self,
+        workspace_root: Optional[Path] = None,
+        workspace_backend: Optional[WorkspaceBackend] = None,
+    ) -> None:
         self.workspace_root = (workspace_root or Path.cwd()).resolve()
+        self.backend: WorkspaceBackend = workspace_backend or LocalWorkspaceBackend(
+            self.workspace_root
+        )
 
     async def run(self, path: str = ".", max_entries: int = 100) -> str:
         try:
-            target = _resolve_in_workspace(self.workspace_root, path)
+            items = await self.backend.list_dir(path, max_entries=max_entries + 1)
         except PermissionError as exc:
             return f"Error: {exc}"
-
-        if not target.exists():
+        except FileNotFoundError:
             return f"Error: directory not found: '{path}'"
-        if not target.is_dir():
+        except NotADirectoryError:
             return f"Error: '{path}' is not a directory"
 
         entries: List[str] = []
-        for item in sorted(target.iterdir(), key=lambda p: (not p.is_dir(), p.name.lower())):
-            if item.name in IGNORED_DIRS:
-                continue
-            suffix = "/" if item.is_dir() else f" ({item.stat().st_size} bytes)"
+        for item in items[:max_entries]:
+            suffix = "/" if item.is_dir else f" ({item.size} bytes)"
             entries.append(f"{item.name}{suffix}")
-            if len(entries) >= max_entries:
-                entries.append(f"... [truncated at {max_entries} entries]")
-                break
+        if len(items) > max_entries:
+            entries.append(f"... [truncated at {max_entries} entries]")
         return "\n".join(entries) if entries else "(empty directory)"
 
 
@@ -273,8 +281,15 @@ class SearchTextTool(BaseTool):
     args_schema = SearchTextArgs
     risk_level = RiskLevel.READ_ONLY
 
-    def __init__(self, workspace_root: Optional[Path] = None) -> None:
+    def __init__(
+        self,
+        workspace_root: Optional[Path] = None,
+        workspace_backend: Optional[WorkspaceBackend] = None,
+    ) -> None:
         self.workspace_root = (workspace_root or Path.cwd()).resolve()
+        self.backend: WorkspaceBackend = workspace_backend or LocalWorkspaceBackend(
+            self.workspace_root
+        )
 
     async def run(
         self,
@@ -283,37 +298,20 @@ class SearchTextTool(BaseTool):
         max_matches: int = 50,
     ) -> str:
         try:
-            root = _resolve_in_workspace(self.workspace_root, path)
+            matches = await self.backend.search_text(
+                pattern, path=path, max_matches=max_matches + 1
+            )
         except PermissionError as exc:
             return f"Error: {exc}"
-
-        if not root.exists():
+        except FileNotFoundError:
             return f"Error: path not found: '{path}'"
-
-        try:
-            regex = re.compile(pattern)
         except re.error as exc:
             return f"Error: invalid regex pattern '{pattern}': {exc}"
 
-        files = [root] if root.is_file() else sorted(root.rglob("*"))
-        matches: List[str] = []
-
-        for file_path in files:
-            if not file_path.is_file():
-                continue
-            if any(part in IGNORED_DIRS for part in file_path.parts):
-                continue
-            try:
-                text = file_path.read_text(encoding="utf-8")
-            except (UnicodeDecodeError, OSError):
-                continue
-
-            rel = file_path.relative_to(self.workspace_root).as_posix()
-            for line_no, line in enumerate(text.splitlines(), start=1):
-                if regex.search(line):
-                    matches.append(f"{rel}:{line_no}: {line.strip()}")
-                    if len(matches) >= max_matches:
-                        matches.append(f"... [truncated at {max_matches} matches]")
-                        return "\n".join(matches)
-
-        return "\n".join(matches) if matches else f"No matches found for '{pattern}'."
+        if not matches:
+            return f"No matches found for '{pattern}'."
+        if len(matches) > max_matches:
+            return "\n".join(
+                matches[:max_matches] + [f"... [truncated at {max_matches} matches]"]
+            )
+        return "\n".join(matches)

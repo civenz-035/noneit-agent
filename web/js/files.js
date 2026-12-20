@@ -68,10 +68,35 @@
     return !path || path === "." ? "" : path;
   }
 
+  function activeSessionId() {
+    return window.PARWorkspacePicker?.getSessionId?.() || null;
+  }
+
+  function sessionQuerySuffix() {
+    const sid = activeSessionId();
+    return sid ? `&session_id=${encodeURIComponent(sid)}` : "";
+  }
+
   // ------------------------------------------------------------ root
 
   async function loadRoot() {
     try {
+      const ws = window.PARWorkspacePicker?.getWorkspace?.();
+      const eff = window.PARWorkspacePicker?.getEffective?.();
+      if (ws && ws.root) {
+        files.root = ws.root;
+        files.rootSource = ws.kind === "ssh" ? "ssh" : "session";
+        const name = ws.root.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || ws.root;
+        const label = $("#files-root-name");
+        if (label) {
+          label.textContent = ws.kind === "ssh" && ws.node ? `${ws.node}: ${name}` : name;
+          label.title = ws.kind === "ssh" && ws.node ? `ssh://${ws.node}:${ws.root}` : ws.root;
+        }
+        return;
+      }
+      if (eff && eff.root && !eff.is_default) {
+        files.root = eff.root;
+      }
       const res = await api("/api/agent/workspace/root");
       const data = await res.json();
       files.root = data.root || "";
@@ -98,7 +123,9 @@
   async function fetchDir(path) {
     const key = dirKey(path);
     if (files.dirs.has(key)) return files.dirs.get(key);
-    const res = await api(`/api/agent/workspace/tree?path=${encodeURIComponent(key || ".")}`);
+    const res = await api(
+      `/api/agent/workspace/tree?path=${encodeURIComponent(key || ".")}${sessionQuerySuffix()}`
+    );
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
     const entries = data.entries || [];
@@ -542,7 +569,9 @@
       return;
     }
     try {
-      const res = await api(`/api/agent/workspace/file?path=${encodeURIComponent(relPath)}`);
+      const res = await api(
+        `/api/agent/workspace/file?path=${encodeURIComponent(relPath)}${sessionQuerySuffix()}`
+      );
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
       const content = data.content || "";
@@ -654,6 +683,8 @@
     try {
       const expectedMtime = files.mtimes.get(path);
       const body = { path, content };
+      const sid = activeSessionId();
+      if (sid) body.session_id = sid;
       if (expectedMtime != null) body.expected_mtime = expectedMtime;
       const res = await api("/api/agent/workspace/file", {
         method: "PUT",
@@ -1065,6 +1096,11 @@
     refresh: () => loadRoot().then(() => loadTree({ force: true })),
     openPath: (path) => revealPath(path, true),
   };
+
+  // Reload tree/root when the active session or its bound workspace changes.
+  document.addEventListener("par:session-workspace-change", () => {
+    loadRoot().then(() => loadTree({ force: true }));
+  });
 
   // Retranslate the tree/viewer/picker chrome after a language switch.
   document.addEventListener("par:langchange", () => {

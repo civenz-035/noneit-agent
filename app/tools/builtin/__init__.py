@@ -28,6 +28,7 @@ from app.tools.builtin.time_tool import GetCurrentTimeTool
 from app.tools.builtin.ui_proposals import ProposeUIVariantsTool
 from app.tools.builtin.web_tools import FetchPageTool, WebSearchTool
 from app.tools.registry import ToolRegistry
+from app.workspace.protocol import WorkspaceBackend
 
 
 def create_default_registry(
@@ -36,6 +37,7 @@ def create_default_registry(
     session_id: Optional[str] = None,
     skill_registry: Optional[SkillRegistry] = None,
     ssot_dir: Optional[Path] = None,
+    workspace_backend: Optional[WorkspaceBackend] = None,
 ) -> ToolRegistry:
     """Create a ToolRegistry pre-populated with general-purpose builtin tools."""
     registry = ToolRegistry()
@@ -43,12 +45,36 @@ def create_default_registry(
     registry.register(CalculatorTool())
     root = Path(workspace_root).resolve() if workspace_root else get_settings().workspace_root
     protected = [get_settings().prompts_dir]
-    registry.register(ReadFileTool(workspace_root=root))
-    registry.register(WriteFileTool(workspace_root=root, protected_dirs=protected))
-    registry.register(EditFileTool(workspace_root=root, protected_dirs=protected))
-    registry.register(ListDirTool(workspace_root=root))
-    registry.register(SearchTextTool(workspace_root=root))
-    registry.register(RunCommandTool(workspace_root=root, protected_dirs=protected))
+    registry.register(
+        ReadFileTool(workspace_root=root, workspace_backend=workspace_backend)
+    )
+    registry.register(
+        WriteFileTool(
+            workspace_root=root,
+            protected_dirs=protected,
+            workspace_backend=workspace_backend,
+        )
+    )
+    registry.register(
+        EditFileTool(
+            workspace_root=root,
+            protected_dirs=protected,
+            workspace_backend=workspace_backend,
+        )
+    )
+    registry.register(
+        ListDirTool(workspace_root=root, workspace_backend=workspace_backend)
+    )
+    registry.register(
+        SearchTextTool(workspace_root=root, workspace_backend=workspace_backend)
+    )
+    registry.register(
+        RunCommandTool(
+            workspace_root=root,
+            protected_dirs=protected,
+            workspace_backend=workspace_backend,
+        )
+    )
     store = memory_store or SQLiteMemoryStore()
     registry.register(SaveMemoryTool(memory_store=store, session_id=session_id))
     registry.register(SearchMemoryTool(memory_store=store))

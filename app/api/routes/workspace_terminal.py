@@ -26,9 +26,12 @@ from urllib.parse import urlsplit
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
+from app.api.routes.workspace_shared import resolve_session_backend
 from app.config import get_settings
 from app.security import Role
 from app.security.auth import SESSION_COOKIE_NAME, resolve_auth_context
+from app.workspace import get_shared_ssh_pool
+from app.workspace.ssh_pty import RemoteSSHPty
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -398,21 +401,66 @@ async def terminal_ws(websocket: WebSocket) -> None:
     shell = None
     try:
         await websocket.accept()
-        cwd = Path(settings.workspace_root).resolve()
-        shell = await _spawn_shell(cwd)
         try:
             cols = int(websocket.query_params.get("cols", "80"))
             rows = int(websocket.query_params.get("rows", "24"))
         except ValueError:
             cols, rows = 80, 24
-        shell.resize(cols, rows)
+
+        session_id = websocket.query_params.get("session_id") or None
+        target_spec = websocket.query_params.get("target") or None
+        try:
+            backend, _target_obj, _is_default = resolve_session_backend(
+                session_id=session_id,
+                target_spec=target_spec,
+                pool=get_shared_ssh_pool(),
+            )
+        except Exception as exc:
+            await _send(
+                websocket,
+                {"type": "output", "data": f"\r\n[Workspace error: {exc}]\r\n"},
+            )
+            await _send(websocket, {"type": "exit", "code": 1})
+            await websocket.close(code=1011)
+            return
+
+        if backend.kind == "ssh":
+            ssh_shell = RemoteSSHPty(
+                backend.node,
+                backend.root_path,
+                pool=get_shared_ssh_pool(),
+                cols=cols,
+                rows=rows,
+            )
+            try:
+                await ssh_shell.start()
+            except Exception as exc:
+                await _send(
+                    websocket,
+                    {
+                        "type": "output",
+                        "data": f"\r\n[SSH connection failed ({backend.display_uri}): {exc}]\r\n",
+                    },
+                )
+                await _send(websocket, {"type": "exit", "code": 1})
+                await websocket.close(code=1011)
+                return
+            shell = ssh_shell
+            ready_shell = ssh_shell.shell_name
+            ready_cwd = backend.display_uri
+        else:
+            cwd = Path(backend.root_path).resolve()
+            shell = await _spawn_shell(cwd)
+            shell.resize(cols, rows)
+            ready_shell = Path(_default_shell()[0]).name
+            ready_cwd = str(cwd)
 
         await _send(
             websocket,
             {
                 "type": "ready",
-                "shell": Path(_default_shell()[0]).name,
-                "cwd": str(cwd),
+                "shell": ready_shell,
+                "cwd": ready_cwd,
             },
         )
 
@@ -424,10 +472,10 @@ async def terminal_ws(websocket: WebSocket) -> None:
                 text = chunk.decode("utf-8", errors="replace")
                 if not await _send(websocket, {"type": "output", "data": text}):
                     break
-            code = 0
-            proc = getattr(shell, "proc", None)
-            if proc is not None:
-                code = proc.returncode or 0
+            code = getattr(shell, "returncode", None)
+            if code is None:
+                proc = getattr(shell, "proc", None)
+                code = (proc.returncode or 0) if proc is not None else 0
             await _send(websocket, {"type": "exit", "code": code})
 
         async def pump_input() -> None:

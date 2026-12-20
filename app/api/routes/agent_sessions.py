@@ -1,14 +1,33 @@
 """Session, long-term memory, trace, and cost routes."""
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 
 from app.api.routes.agent_shared import MemoryCreateRequest, _recall, facade
+from app.api.routes.workspace_shared import (
+    resolve_session_backend,
+    workspace_payload,
+)
 from app.config import get_settings
 from app.memory import MemoryType, SQLiteMemoryStore
 from app.observability.cost import CostLedger, load_prices
 from app.security import Role, require_auth
+from app.workspace import (
+    NodeMeshResolver,
+    WorkspaceTarget,
+    assert_not_sensitive,
+    create_workspace_backend,
+    get_shared_ssh_pool,
+)
 
 router = APIRouter()
+
+
+class SessionWorkspaceRequest(BaseModel):
+    kind: Literal["local", "ssh"]
+    root: str
+    node: Optional[str] = None
+    verify: bool = True
 
 
 @router.get("/agent/sessions", dependencies=[Depends(require_auth(Role.READER))])
@@ -20,11 +39,123 @@ async def list_sessions() -> Dict[str, Any]:
 
 @router.get("/agent/sessions/{session_id}", dependencies=[Depends(require_auth(Role.READER))])
 async def get_session_history(session_id: str) -> Dict[str, Any]:
-    """Retrieve message history for a specific session_id."""
+    """Retrieve message history and optional workspace binding for a session_id."""
     store = facade().SQLiteSessionStore()
     return {
         "session_id": session_id,
         "messages": store.get_history(session_id),
+        "workspace": store.get_session_workspace(session_id),
+    }
+
+
+@router.get(
+    "/agent/sessions/{session_id}/workspace",
+    dependencies=[Depends(require_auth(Role.READER))],
+)
+async def get_session_workspace(session_id: str) -> Dict[str, Any]:
+    """Return the session's bound workspace plus its effective resolved target."""
+    store = facade().SQLiteSessionStore()
+    bound = store.get_session_workspace(session_id)
+    try:
+        backend, target, is_default = resolve_session_backend(
+            session_id=session_id,
+            session_store=store,
+            pool=get_shared_ssh_pool(),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {
+        "session_id": session_id,
+        "workspace": bound,
+        "effective": workspace_payload(target, is_default=is_default, backend=backend),
+    }
+
+
+@router.put(
+    "/agent/sessions/{session_id}/workspace",
+    dependencies=[Depends(require_auth(Role.ADMIN))],
+)
+async def set_session_workspace(
+    session_id: str,
+    request: SessionWorkspaceRequest,
+) -> Dict[str, Any]:
+    """Bind a local or remote SSH folder to a session (works before first message)."""
+    root = (request.root or "").strip()
+    if not root:
+        raise HTTPException(status_code=400, detail="Workspace folder path is required.")
+    try:
+        assert_not_sensitive(root)
+    except PermissionError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    node = (request.node or "").strip() or None
+    if request.kind == "ssh":
+        if not node:
+            raise HTTPException(
+                status_code=400,
+                detail="Remote SSH workspace requires selecting a host/node.",
+            )
+    else:
+        node = None
+
+    target = WorkspaceTarget(kind=request.kind, root=root, node=node)
+    resolver = NodeMeshResolver()
+    try:
+        backend = create_workspace_backend(
+            target,
+            resolver=resolver,
+            pool=get_shared_ssh_pool(),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    if request.verify:
+        try:
+            ok = await backend.is_dir(".")
+        except Exception as exc:
+            status = 502 if target.kind == "ssh" else 400
+            raise HTTPException(
+                status_code=status,
+                detail=f"Cannot connect to folder '{target.display_uri}': {exc}",
+            )
+        if not ok:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Folder does not exist or is not a directory: {target.display_uri}",
+            )
+
+    store = facade().SQLiteSessionStore()
+    store.set_session_workspace(
+        session_id,
+        {"kind": target.kind, "node": target.node, "root": target.root},
+    )
+    resolved = workspace_payload(target, is_default=False, backend=backend)
+    return {
+        "session_id": session_id,
+        "workspace": store.get_session_workspace(session_id),
+        "effective": resolved,
+        **resolved,
+    }
+
+
+@router.delete(
+    "/agent/sessions/{session_id}/workspace",
+    dependencies=[Depends(require_auth(Role.ADMIN))],
+)
+async def reset_session_workspace(session_id: str) -> Dict[str, Any]:
+    """Reset a session back to the global default workspace."""
+    store = facade().SQLiteSessionStore()
+    store.delete_session_workspace(session_id)
+    backend, target, is_default = resolve_session_backend(
+        session_id=session_id,
+        session_store=store,
+        pool=get_shared_ssh_pool(),
+    )
+    return {
+        "session_id": session_id,
+        "reset": True,
+        "workspace": None,
+        "effective": workspace_payload(target, is_default=is_default, backend=backend),
     }
 
 

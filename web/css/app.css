@@ -35,7 +35,8 @@
   --backdrop: rgba(0, 0, 0, 0.55);
   --shadow-color: rgba(0, 0, 0, 0.55);
   --overlay: rgba(0, 0, 0, 0.35);
-  --scroll-thumb: #2f2f2f;
+  --scroll-thumb: rgba(255, 255, 255, 0.14);
+  --scroll-thumb-hover: rgba(255, 255, 255, 0.28);
 
   /* spacing */
   --space-1: 4px;
@@ -102,7 +103,8 @@
   --backdrop: rgba(0, 0, 0, 0.32);
   --shadow-color: rgba(15, 15, 20, 0.14);
   --overlay: rgba(0, 0, 0, 0.05);
-  --scroll-thumb: #c9c9cf;
+  --scroll-thumb: rgba(0, 0, 0, 0.16);
+  --scroll-thumb-hover: rgba(0, 0, 0, 0.3);
 }
 
 * {
@@ -1749,51 +1751,34 @@ body.approvals-open #approvals-drawer {
 
 /* ---------- scrollbars ---------- */
 
-.chat,
-.session-list,
-.dropdown,
-.worklog-body,
-.approval-list,
-.log-line pre,
-.approval-card pre,
-.settings-tabs,
-.settings-content {
+* {
   scrollbar-width: thin;
   scrollbar-color: var(--scroll-thumb) transparent;
 }
 
-.chat::-webkit-scrollbar,
-.session-list::-webkit-scrollbar,
-.dropdown::-webkit-scrollbar,
-.worklog-body::-webkit-scrollbar,
-.approval-list::-webkit-scrollbar,
-.log-line pre::-webkit-scrollbar,
-.approval-card pre::-webkit-scrollbar,
-.settings-tabs::-webkit-scrollbar,
-.settings-content::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
 }
 
-.chat::-webkit-scrollbar-thumb,
-.session-list::-webkit-scrollbar-thumb,
-.dropdown::-webkit-scrollbar-thumb,
-.worklog-body::-webkit-scrollbar-thumb,
-.approval-list::-webkit-scrollbar-thumb,
-.log-line pre::-webkit-scrollbar-thumb,
-.approval-card pre::-webkit-scrollbar-thumb,
-.settings-tabs::-webkit-scrollbar-thumb,
-.settings-content::-webkit-scrollbar-thumb {
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
   background: var(--scroll-thumb);
   border-radius: 999px;
 }
 
-.chat::-webkit-scrollbar-track,
-.session-list::-webkit-scrollbar-track,
-.dropdown::-webkit-scrollbar-track,
-.settings-tabs::-webkit-scrollbar-track,
-.settings-content::-webkit-scrollbar-track {
-  background: transparent;
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hover);
+}
+
+*::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 @container topbar (max-width: 560px) {

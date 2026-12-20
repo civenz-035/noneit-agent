@@ -5,10 +5,9 @@ from pydantic import BaseModel, Field
 
 from app.security.policy import RiskLevel
 from app.tools.base import BaseTool
-from app.tools.builtin.file_tools import _resolve_in_workspace
-from app.tools.process_bridge import CommandTimeout, run_capture
+from app.workspace.local_backend import LocalWorkspaceBackend
+from app.workspace.protocol import DEFAULT_SHELL_TIMEOUT, WorkspaceBackend
 
-DEFAULT_SHELL_TIMEOUT = 30
 DEFAULT_MAX_OUTPUT_CHARS = 8000
 
 
@@ -45,12 +44,16 @@ class RunCommandTool(BaseTool):
         workspace_root: Optional[Path] = None,
         max_chars: int = DEFAULT_MAX_OUTPUT_CHARS,
         protected_dirs: Optional[List[Path]] = None,
+        workspace_backend: Optional[WorkspaceBackend] = None,
     ) -> None:
         self.workspace_root = (workspace_root or Path.cwd()).resolve()
         self.max_chars = max_chars
         self.protected_dirs = [
             Path(directory).resolve() for directory in (protected_dirs or [])
         ]
+        self.backend: WorkspaceBackend = workspace_backend or LocalWorkspaceBackend(
+            self.workspace_root, protected_dirs=self.protected_dirs
+        )
 
     def _touches_protected(self, command: str) -> bool:
         """Best-effort guard: refuse commands that name a protected directory."""
@@ -81,31 +84,21 @@ class RunCommandTool(BaseTool):
                 "can only be edited from Settings > Prompt (SOUL.md / AGENTS.md)."
             )
         try:
-            work_dir = _resolve_in_workspace(self.workspace_root, cwd)
+            result = await self.backend.run_command(
+                command, cwd=cwd, timeout_sec=timeout_sec
+            )
         except PermissionError as exc:
             return f"Error: {exc}"
-
-        if not work_dir.exists() or not work_dir.is_dir():
+        except FileNotFoundError:
             return f"Error: working directory not found: '{cwd}'"
-
-        try:
-            returncode, stdout_b, stderr_b = await run_capture(
-                command,
-                shell=True,
-                cwd=str(work_dir),
-                timeout=timeout_sec,
-            )
-        except CommandTimeout:
+        except TimeoutError:
             return f"Error: command timed out after {timeout_sec}s: {command}"
 
-        stdout = stdout_b.decode("utf-8", errors="replace").strip()
-        stderr = stderr_b.decode("utf-8", errors="replace").strip()
-
-        parts = [f"exit_code: {returncode}"]
-        if stdout:
-            parts.append(f"stdout:\n{stdout}")
-        if stderr:
-            parts.append(f"stderr:\n{stderr}")
+        parts = [f"exit_code: {result.exit_code}"]
+        if result.stdout:
+            parts.append(f"stdout:\n{result.stdout}")
+        if result.stderr:
+            parts.append(f"stderr:\n{result.stderr}")
         output = "\n".join(parts)
 
         if len(output) > self.max_chars:

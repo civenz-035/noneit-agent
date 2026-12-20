@@ -79,14 +79,18 @@
 
   async function ensureXterm() {
     if (window.Terminal && window.FitAddon) return true;
+    const savedDefine = window.define;
     try {
       loadCss(XTERM_CSS);
+      if (savedDefine && savedDefine.amd) window.define = undefined;
       if (!window.Terminal) await loadScript(XTERM_JS);
       if (!window.FitAddon) await loadScript(FIT_JS);
       return Boolean(window.Terminal && window.FitAddon);
     } catch (error) {
       console.warn("[terminal] xterm CDN unavailable, using fallback console", error);
       return false;
+    } finally {
+      if (savedDefine !== undefined) window.define = savedDefine;
     }
   }
 
@@ -227,7 +231,9 @@
     const cols = state.mode === "xterm" ? state.term.cols : 100;
     const rows = state.mode === "xterm" ? state.term.rows : 30;
     const proto = location.protocol === "https:" ? "wss:" : "ws:";
-    const url = `${proto}//${location.host}/api/agent/workspace/terminal/ws?cols=${cols}&rows=${rows}`;
+    const sid = window.PARWorkspacePicker?.getSessionId?.() || null;
+    const sidParam = sid ? `&session_id=${encodeURIComponent(sid)}` : "";
+    const url = `${proto}//${location.host}/api/agent/workspace/terminal/ws?cols=${cols}&rows=${rows}${sidParam}`;
 
     let ws;
     try {
@@ -392,6 +398,13 @@
       },
     });
   }
+
+  document.addEventListener("par:session-workspace-change", () => {
+    const host = $("#terminal-host");
+    const visible = host && !host.closest("[hidden]");
+    if (visible && !state.disposed) restart();
+    else if (state.ws) disconnect();
+  });
 
   window.PARTerminal = {
     init() {

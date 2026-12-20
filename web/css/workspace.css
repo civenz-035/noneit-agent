@@ -131,7 +131,7 @@ body.workspace-resizing .workspace-pane * {
   padding-right: 4px;
   overflow-x: auto;
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+  scrollbar-color: var(--scroll-thumb) transparent;
 }
 
 .workspace-tabs::-webkit-scrollbar {
@@ -143,12 +143,12 @@ body.workspace-resizing .workspace-pane * {
 }
 
 .workspace-tabs::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.16);
+  background: var(--scroll-thumb);
   border-radius: 999px;
 }
 
 .workspace-tabs::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.28);
+  background: var(--scroll-thumb-hover);
 }
 
 .workspace-tab {
@@ -613,7 +613,7 @@ body.workspace-resizing .workspace-pane * {
   padding: 0 6px 12px;
   outline: none;
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+  scrollbar-color: var(--scroll-thumb) transparent;
 }
 
 .files-split .files-tree::-webkit-scrollbar {
@@ -626,12 +626,12 @@ body.workspace-resizing .workspace-pane * {
 }
 
 .files-split .files-tree::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.16);
+  background: var(--scroll-thumb);
   border-radius: 999px;
 }
 
 .files-split .files-tree::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.28);
+  background: var(--scroll-thumb-hover);
 }
 
 .files-split .tree-row {

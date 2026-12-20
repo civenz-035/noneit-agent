@@ -25,6 +25,11 @@ from app.memory import ContextManager, SQLiteMemoryStore
 from app.observability import RetryPolicy
 from app.security import PendingApproval, Role, SecurityPolicy, require_auth
 from app.skills import SkillRegistry
+from app.api.routes.workspace_shared import (
+    build_workspace_context_note,
+    resolve_session_backend,
+)
+from app.workspace import get_shared_ssh_pool
 
 router = APIRouter()
 
@@ -58,13 +63,22 @@ async def run_agent(request: AgentRunRequest):
 
     memory_store = SQLiteMemoryStore()
     skill_registry = SkillRegistry()
+    session_store = facade().SQLiteSessionStore() if request.session_id else None
+    workspace_backend, _ws_target, _ws_default = resolve_session_backend(
+        session_id=request.session_id,
+        session_store=session_store,
+        pool=get_shared_ssh_pool(),
+    )
+    effective_workspace_context = build_workspace_context_note(
+        workspace_backend, request.workspace_context
+    )
     registry, mcp_manager = await _prepare_runtime_registry(
         memory_store=memory_store,
         session_id=request.session_id,
         skill_registry=skill_registry,
+        workspace_backend=workspace_backend,
     )
     context_mgr = ContextManager(max_history_tokens=request.max_history_tokens)
-    session_store = facade().SQLiteSessionStore() if request.session_id else None
     trace_store = facade().SQLiteTraceStore()
     effective_memory_context = await _build_memory_context(
         effective_prompt, request.memory_context, memory_store
@@ -94,7 +108,7 @@ async def run_agent(request: AgentRunRequest):
             agent = AgentLoop(
                 provider=provider,
                 system_prompt=request.effective_system_prompt(),
-                workspace_context=request.workspace_context,
+                workspace_context=effective_workspace_context,
                 memory_context=effective_memory_context,
                 skills_context=skills_context,
                 max_steps=request.max_steps,
@@ -146,7 +160,7 @@ async def run_agent(request: AgentRunRequest):
                         run_id=run_id,
                         session_id=request.session_id,
                         system_prompt=request.effective_system_prompt(),
-                        workspace_context=request.workspace_context,
+                        workspace_context=effective_workspace_context,
                         memory_context=effective_memory_context,
                         model=result.model,
                         max_steps=request.max_steps,
@@ -245,13 +259,22 @@ async def run_agent_stream(request: AgentRunRequest):
 
     memory_store = SQLiteMemoryStore()
     skill_registry = SkillRegistry()
+    session_store = facade().SQLiteSessionStore() if request.session_id else None
+    workspace_backend, _ws_target, _ws_default = resolve_session_backend(
+        session_id=request.session_id,
+        session_store=session_store,
+        pool=get_shared_ssh_pool(),
+    )
+    effective_workspace_context = build_workspace_context_note(
+        workspace_backend, request.workspace_context
+    )
     registry, mcp_manager = await _prepare_runtime_registry(
         memory_store=memory_store,
         session_id=request.session_id,
         skill_registry=skill_registry,
+        workspace_backend=workspace_backend,
     )
     context_mgr = ContextManager(max_history_tokens=request.max_history_tokens)
-    session_store = facade().SQLiteSessionStore() if request.session_id else None
     trace_store = facade().SQLiteTraceStore()
     effective_memory_context = await _build_memory_context(
         effective_prompt, request.memory_context, memory_store
@@ -302,7 +325,7 @@ async def run_agent_stream(request: AgentRunRequest):
             agent = AgentLoop(
                 provider=provider,
                 system_prompt=request.effective_system_prompt(),
-                workspace_context=request.workspace_context,
+                workspace_context=effective_workspace_context,
                 memory_context=effective_memory_context,
                 skills_context=skills_context,
                 max_steps=request.max_steps,
@@ -371,7 +394,7 @@ async def run_agent_stream(request: AgentRunRequest):
                             run_id=run_id,
                             session_id=request.session_id,
                             system_prompt=request.effective_system_prompt(),
-                            workspace_context=request.workspace_context,
+                            workspace_context=effective_workspace_context,
                             memory_context=effective_memory_context,
                             model=result.model,
                             max_steps=request.max_steps,

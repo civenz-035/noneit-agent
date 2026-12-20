@@ -167,6 +167,7 @@ async def list_shared_sessions() -> Dict[str, Any]:
                 "active": turn is not None,
                 "active_turn": turn.to_dict() if turn is not None else None,
                 "last_event_id": broker.last_event_id(session_id),
+                "workspace": row.get("workspace"),
             }
         )
     for session_id, turn in coordinator.list_active().items():
