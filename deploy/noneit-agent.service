@@ -1,0 +1,22 @@
+[Unit]
+Description=Noneit Agent Runtime (FastAPI)
+After=network.target tailscaled.service
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/noneit-agent
+Environment=PYTHONUNBUFFERED=1
+Environment=APP_HOST=127.0.0.1
+Environment=APP_PORT=8100
+EnvironmentFile=/home/ubuntu/noneit-agent/.env
+# SSOT vault on the box; optional (leading '-') so a missing file does not fail the unit.
+EnvironmentFile=-/home/ubuntu/.env.secret
+ExecStart=/home/ubuntu/noneit-agent/.venv/bin/python3 -m uvicorn app.main:app --host ${APP_HOST} --port ${APP_PORT}
+Restart=always
+RestartSec=3
+TimeoutStopSec=15
+KillSignal=SIGTERM
+
+[Install]
+WantedBy=multi-user.target

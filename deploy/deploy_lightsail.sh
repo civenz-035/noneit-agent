@@ -19,19 +19,25 @@ if [ -n "$_self_before" ] && [ "$_self_before" != "$_self_after" ]; then
     exec bash "$0" "$@"
 fi
 
-if [ ! -x ".venv/bin/python" ]; then
+# Find the correct python binary in .venv (linux may have python3, not python)
+if [ -x ".venv/bin/python" ]; then
+    VENV_PY=".venv/bin/python"
+elif [ -x ".venv/bin/python3" ]; then
+    VENV_PY=".venv/bin/python3"
+else
     rm -rf .venv
     python3 -m venv .venv
+    VENV_PY=".venv/bin/python3"
 fi
 
-if ! .venv/bin/python -m pip --version >/dev/null 2>&1; then
-    .venv/bin/python -m ensurepip --upgrade
+if ! "$VENV_PY" -m pip --version >/dev/null 2>&1; then
+    "$VENV_PY" -m ensurepip --upgrade || "$VENV_PY" -m pip install --upgrade pip
 fi
 
-.venv/bin/python -m pip install --upgrade pip
-.venv/bin/python -m pip install -r requirements.txt
+"$VENV_PY" -m pip install --upgrade pip
+"$VENV_PY" -m pip install -r requirements.txt
 if [ -f requirements-dev.txt ]; then
-    .venv/bin/python -m pip install -r requirements-dev.txt
+    "$VENV_PY" -m pip install -r requirements-dev.txt
 fi
 
 if [ ! -f ".env" ]; then
@@ -56,11 +62,11 @@ bash "$APP_DIR/deploy/make_systemd_env.sh" "$RUNTIME_ENV" "$APP_DIR/.env" "$ENV_
 
 mkdir -p data
 
-.venv/bin/python -m pytest -q
+"$VENV_PY" -m pytest -q
 
 if ! command -v systemctl >/dev/null 2>&1; then
     echo "systemctl not available — start manually:"
-    echo "  .venv/bin/python -m uvicorn app.main:app --host \${APP_HOST} --port \${APP_PORT}"
+    echo "  $VENV_PY -m uvicorn app.main:app --host \${APP_HOST} --port \${APP_PORT}"
     exit 0
 fi
 
