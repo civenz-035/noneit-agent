@@ -458,6 +458,72 @@
   color: var(--muted, #9aa4b2);
 }
 
+.sws-dir-empty.is-loading {
+  color: var(--info, #7aa7ff);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.sws-dir-empty.is-loading::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--border, #2a2a2a);
+  border-top-color: var(--info, #7aa7ff);
+  border-radius: 50%;
+  animation: sws-spin 0.7s linear infinite;
+}
+
+@keyframes sws-spin {
+  to { transform: rotate(360deg); }
+}
+
+.sws-dir-error-box {
+  padding: 16px;
+  text-align: center;
+  background: rgba(248, 81, 73, 0.08);
+  border-radius: 8px;
+  border: 1px solid rgba(248, 81, 73, 0.2);
+}
+
+.sws-error-stage {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--warn, #d9b26a);
+  margin-bottom: 6px;
+}
+
+.sws-error-msg {
+  font-size: 12px;
+  color: var(--danger, #f85149);
+  margin-bottom: 12px;
+  word-break: break-word;
+}
+
+.sws-retry-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 6px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.14));
+  background: var(--surface-2, #1a1a1a);
+  color: var(--text, #ececec);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.sws-retry-btn:hover {
+  background: var(--surface-3, #202020);
+  border-color: var(--border-strong, #454545);
+}
+
 .sws-dir-empty.is-error,
 .sws-error {
   color: #f85149;

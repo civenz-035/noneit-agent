@@ -21,9 +21,12 @@
     loadingBrowse: false,
     saving: false,
     browseError: "",
+    browseErrorStage: "",
     getSessionId: () => state.sessionId,
     ensureSessionId: null,
     listeners: new Set(),
+    abortController: null,
+    requestToken: 0,
   };
 
   let pillEl = null;
@@ -342,45 +345,38 @@
   }
 
   function renderDirs() {
-    const list = $("#sws-dir-list");
-    const upBtn = $("#sws-up");
-    const input = $("#sws-path-input");
-    const dirCount = $("#sws-dir-count");
+    const list = $("#sws-dir-list"), upBtn = $("#sws-up"), input = $("#sws-path-input"), dirCount = $("#sws-dir-count");
     if (input) input.value = state.currentPath || "";
     if (upBtn) upBtn.disabled = !state.parentPath || state.loadingBrowse;
-    renderBindingPreview();
-    renderBookmarks();
+    renderBindingPreview(); renderBookmarks();
     if (!list) return;
     list.replaceChildren();
-
     const dirs = state.entries.filter((e) => e.type === "dir");
-    if (dirCount) {
-      dirCount.textContent = state.loadingBrowse || state.browseError ? "" : t("{count} โฟลเดอร์", { count: dirs.length });
+    if (dirCount) dirCount.textContent = state.loadingBrowse || state.browseError ? "" : t("{count} โฟลเดอร์", { count: dirs.length });
+    if (state.loadingBrowse) return void list.appendChild(el("div", "sws-dir-empty is-loading", t("กำลังเชื่อมต่อ…")));
+    if (state.browseError) {
+      const errBox = el("div", "sws-dir-error-box");
+      errBox.innerHTML = `<div class="sws-error-stage">[${state.browseErrorStage || "connect"}]</div><div class="sws-error-msg">${state.browseError}</div>`;
+      const retryBtn = el("button", "sws-retry-btn", t("ลองใหม่"));
+      retryBtn.type = "button"; retryBtn.addEventListener("click", () => browsePath(state.currentPath || ""));
+      errBox.appendChild(retryBtn); list.appendChild(errBox); return;
     }
-    if (state.loadingBrowse) return void list.appendChild(el("div", "sws-dir-empty", t("กำลังโหลดโฟลเดอร์…")));
-    if (state.browseError) return void list.appendChild(el("div", "sws-dir-empty is-error", state.browseError));
     if (state.parentPath) {
       const up = el("button", "sws-dir-row is-up", undefined, { type: "button" });
-      const left = el("span", "sws-dir-main");
-      left.append(el("span", "sws-dir-icon", "↩"), el("span", "sws-dir-name", ".."));
-      up.append(left, el("span", "sws-col-type", ""));
-      up.addEventListener("click", () => browsePath(state.parentPath));
+      const left = el("span", "sws-dir-main"); left.append(el("span", "sws-dir-icon", "↩"), el("span", "sws-dir-name", ".."));
+      up.append(left, el("span", "sws-col-type", "")); up.addEventListener("click", () => browsePath(state.parentPath));
       list.appendChild(up);
     }
     if (!dirs.length) return void list.appendChild(el("div", "sws-dir-empty", t("ไม่มีโฟลเดอร์ย่อย")));
     for (const entry of dirs) {
-      const btn = el("button", "sws-dir-row");
-      btn.type = "button";
-      const left = el("span", "sws-dir-main");
-      left.append(el("span", "sws-dir-icon", "📁"), el("span", "sws-dir-name", entry.name));
+      const btn = el("button", "sws-dir-row"); btn.type = "button";
+      const left = el("span", "sws-dir-main"); left.append(el("span", "sws-dir-icon", "📁"), el("span", "sws-dir-name", entry.name));
       btn.append(left, el("span", "sws-col-type", t("โฟลเดอร์")));
       btn.addEventListener("click", () => {
-        const name = entry.name;
-        let nextPath = name;
-        if (!/^[A-Za-z]:\\$/.test(name) && !name.startsWith("/")) {
+        let nextPath = entry.name;
+        if (!/^[A-Za-z]:\\$/.test(entry.name) && !entry.name.startsWith("/")) {
           const base = String(state.currentPath || "").replace(/[\\/]+$/, "");
-          const sep = base.includes("\\") ? "\\" : "/";
-          nextPath = base ? `${base}${sep}${name}` : name;
+          nextPath = base ? `${base}${base.includes("\\") ? "\\" : "/"}${entry.name}` : entry.name;
         }
         browsePath(nextPath);
       });
@@ -427,34 +423,38 @@
     }
   }
 
+  function parseBrowseError(msg) {
+    const m = String(msg || "").match(/\[(\w+)\]/);
+    return { stage: m ? m[1] : "connect", message: msg || "Unknown error" };
+  }
+
   async function browsePath(path) {
-    state.loadingBrowse = true;
-    state.browseError = "";
-    setError("");
+    if (state.abortController) { state.abortController.abort(); state.abortController = null; }
+    const token = ++state.requestToken;
+    state.entries = []; state.browseError = ""; state.browseErrorStage = ""; state.loadingBrowse = true;
     renderDirs();
+    const ac = new AbortController(); state.abortController = ac;
     const qs = new URLSearchParams({ target: state.selectedTarget });
     if (path) qs.set("path", path);
     try {
-      const res = await fetchJson(`/api/agent/workspace/browse?${qs.toString()}`);
+      const res = await fetchJson(`/api/agent/workspace/browse?${qs.toString()}`, { signal: ac.signal });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
-      state.currentPath = data.path || path || "";
-      state.parentPath = data.parent || null;
+      if (!res.ok) { const p = parseBrowseError(data.detail || `HTTP ${res.status}`); throw Object.assign(new Error(p.message), { stage: p.stage }); }
+      if (token !== state.requestToken) return;
+      state.currentPath = data.path || path || ""; state.parentPath = data.parent || null;
       state.entries = Array.isArray(data.entries) ? data.entries : [];
     } catch (err) {
-      state.entries = [];
-      state.browseError = t("เข้าถึงโฟลเดอร์ไม่ได้: {message}", { message: err.message });
-    } finally {
-      state.loadingBrowse = false;
-      renderDirs();
-    }
+      if (err.name === "AbortError" || token !== state.requestToken) return;
+      state.entries = []; const p = parseBrowseError(err.message);
+      state.browseError = t("เข้าถึงโฟลเดอร์ไม่ได้: {message}", { message: p.message });
+      state.browseErrorStage = p.stage;
+    } finally { if (token === state.requestToken) { state.loadingBrowse = false; state.abortController = null; renderDirs(); } }
   }
 
   async function selectNode(node, initialPath = "") {
-    state.selectedNode = node;
-    state.selectedTarget = targetSpecForNode(node);
-    renderNodes();
-    setError("");
+    state.selectedNode = node; state.selectedTarget = targetSpecForNode(node);
+    state.entries = []; state.browseError = ""; state.browseErrorStage = ""; state.currentPath = ""; state.parentPath = null;
+    renderNodes(); renderDirs(); setError("");
     const home = await loadBookmarks(state.selectedTarget);
     const nextPath = initialPath || home || (node.id === "local" ? "" : "~");
     await browsePath(nextPath);

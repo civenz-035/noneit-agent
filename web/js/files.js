@@ -433,7 +433,7 @@
     searchTimer = window.setTimeout(async () => {
       try {
         const res = await api(
-          `/api/agent/workspace/search?query=${encodeURIComponent(files.query)}`
+          `/api/agent/workspace/search?query=${encodeURIComponent(files.query)}${sessionQuerySuffix()}`
         );
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
@@ -1004,7 +1004,13 @@
     $("#files-refresh")?.addEventListener("click", () => {
       loadRoot().then(() => loadTree({ force: true }));
     });
-    $("#files-open-folder")?.addEventListener("click", () => openPicker("folder"));
+    $("#files-open-folder")?.addEventListener("click", () => {
+      if (window.PARWorkspacePicker && typeof window.PARWorkspacePicker.open === "function") {
+        window.PARWorkspacePicker.open();
+      } else {
+        openPicker("folder");
+      }
+    });
     $("#files-expand")?.addEventListener("click", (event) => {
       const split = $("#files-split");
       const wide = split?.classList.toggle("is-wide") || false;
