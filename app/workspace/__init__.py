@@ -3,6 +3,11 @@ from pathlib import Path
 from typing import Iterable, Optional, Union
 
 from app.workspace.local_backend import LocalWorkspaceBackend
+from app.workspace.manual_nodes import (
+    ManualNodeError,
+    ManualNodeStore,
+    get_default_manual_store,
+)
 from app.workspace.node_mesh import (
     NodeDescriptor,
     NodeMeshResolver,
@@ -124,6 +129,8 @@ __all__ = [
     "FileStat",
     "IGNORED_DIRS",
     "LocalWorkspaceBackend",
+    "ManualNodeError",
+    "ManualNodeStore",
     "NodeDescriptor",
     "NodeMeshResolver",
     "PlatformKind",
@@ -139,8 +146,10 @@ __all__ = [
     "close_shared_ssh_pool",
     "create_workspace_backend",
     "default_nodes_dirs",
+    "default_manual_store",
     "default_ssh_config_path",
     "expand_posix_defaults",
+    "get_default_manual_store",
     "get_default_pool",
     "get_shared_ssh_pool",
     "is_sensitive_path",

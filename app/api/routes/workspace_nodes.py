@@ -48,7 +48,15 @@ def _serialize_node(
         "role": desc.role,
         "is_self": is_self,
         "aliases": list(desc.aliases),
+        "source": desc.source,
+        "editable": desc.source == "manual",
     }
+    # Include dynamic fields for manual nodes
+    if desc.source == "manual":
+        if desc.key:
+            item["key"] = desc.key
+        if desc.bookmarks:
+            item["bookmarks"] = [{"label": l, "path": p} for l, p in desc.bookmarks]
     if reachable is not None:
         item["reachable"] = reachable
     return item

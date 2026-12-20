@@ -1,0 +1,221 @@
+/* Mobile-only fixes (<=720px) for the Session Workspace Picker, the topbar workspace pill,
+ * the Files panel and the right-click / long-press context menu.
+ *
+ * Loaded after workspace_picker.css. Every rule sits behind a max-width media query, so the
+ * desktop layout (1280x800) is unchanged. Keep this file small: it is the mobile escape hatch
+ * while app.css / workspace.css wait for their Wave 3 split.
+ */
+
+/* ---------- Session Workspace Picker: full-screen sheet ---------- */
+
+@media (max-width: 720px) {
+  .modal.sws-modal {
+    padding: 0;
+    align-items: stretch;
+  }
+
+  .sws-card {
+    width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .sws-head {
+    padding: 10px 12px;
+  }
+
+  .sws-head h2 {
+    font-size: 14px;
+  }
+
+  /* Subtitle is decorative: drop it so the picker keeps vertical room. */
+  .sws-head p {
+    display: none;
+  }
+
+  .sws-pane-nodes {
+    min-width: 0;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  /* The node strip is a single horizontal row that sizes to its content (49px cards);
+   * the folder browser below takes the remaining height. */
+  .sws-node-list {
+    flex: 0 0 auto;
+  }
+
+  .sws-filter-input {
+    min-height: 40px;
+    font-size: 13px;
+  }
+
+  .sws-node-card {
+    width: 168px;
+    min-height: 44px;
+    padding: 8px 10px;
+  }
+
+  .sws-pane-browse {
+    padding: 10px 12px 12px;
+    gap: 10px;
+  }
+
+  .sws-bm-btn,
+  .sws-retry-btn,
+  #sws-go,
+  #sws-up {
+    min-height: 40px;
+    padding: 0 12px;
+    font-size: 12.5px;
+  }
+
+  .sws-path-input {
+    min-height: 40px;
+    font-size: 13px;
+  }
+
+  .sws-dir-row {
+    min-height: 44px;
+    padding: 0 10px;
+  }
+
+  .sws-foot {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  }
+
+  .sws-foot-left {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+
+  /* Long SSH errors sit on their own line instead of squeezing the binding chip. */
+  .sws-foot-left .sws-error:not(:empty) {
+    flex: 1 1 100%;
+    line-height: 1.4;
+  }
+
+  .sws-binding-code {
+    max-width: min(60vw, 220px);
+  }
+
+  .sws-foot .modal-actions {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+
+  /* Primary action gets the full width: nothing is clipped or pushed off-screen. */
+  .sws-foot .modal-actions .chip-btn {
+    flex: 1 1 100%;
+    min-height: 44px;
+  }
+}
+
+/* ---------- Topbar workspace pill ---------- */
+
+@media (max-width: 720px) {
+  .sws-pill {
+    max-width: 128px;
+    padding: 2px 7px;
+    font-size: 11px;
+  }
+
+  .sws-pill-icon {
+    flex: none;
+  }
+}
+
+@media (max-width: 420px) {
+  .sws-pill {
+    max-width: 92px;
+  }
+}
+
+/* ---------- Files panel: comfortable touch targets ---------- */
+
+@media (max-width: 720px) {
+  .files-explorer-head .icon-btn {
+    width: 40px;
+    height: 40px;
+    font-size: 15px;
+  }
+
+  .files-split .files-toolbar input {
+    min-height: 40px;
+    font-size: 13px;
+  }
+
+  .files-split .tree-row {
+    height: 44px;
+    font-size: 13px;
+    touch-action: manipulation;
+  }
+
+  .files-split .files-tree {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .files-viewer-head .chip-btn,
+  .files-viewer-tools .chip-btn {
+    min-height: 40px;
+  }
+}
+
+/* ---------- Context menu: never clipped, always scrollable ---------- */
+
+@media (max-width: 720px) {
+  .files-context-menu {
+    min-width: 0;
+    width: min(280px, calc(100vw - 16px));
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .files-context-title {
+    font-size: 11.5px;
+  }
+
+  .files-context-item {
+    min-height: 44px;
+    font-size: 14px;
+  }
+}
+
+/* ---------- Legacy "open folder" picker (files.js) ---------- */
+
+@media (max-width: 720px) {
+  .ws-picker-card {
+    width: 100vw;
+    max-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .ws-picker-list {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .ws-picker-list .tree-row {
+    height: 44px;
+  }
+
+  .ws-picker-foot {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .ws-picker-foot .modal-actions {
+    flex: 1 1 100%;
+  }
+
+  .ws-picker-foot .modal-actions .chip-btn {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+}

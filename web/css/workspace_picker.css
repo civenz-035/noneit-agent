@@ -64,8 +64,8 @@
 /* Modal shell */
 .sws-card {
   width: min(920px, calc(100vw - 24px));
-  height: min(82vh, 660px);
-  max-height: min(92vh, 680px);
+  height: min(82dvh, 660px);
+  max-height: min(92dvh, 680px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -574,18 +574,25 @@
 }
 
 @media (max-width: 720px) {
+  /* Stacked layout: compact horizontal node strip on top, full-height folder browser below. */
   .sws-body {
-    grid-template-columns: 1fr;
-    grid-template-rows: minmax(140px, 36%) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
   }
   .sws-pane-nodes {
     border-right: 0;
     border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.12));
   }
-  .sws-active-chip {
-    display: none;
+  .sws-node-list {
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    gap: 8px;
   }
-  .sws-binding-code {
-    max-width: 140px;
+  .sws-node-card {
+    flex: 0 0 auto;
+    width: 176px;
   }
+  .sws-active-chip { display: none; }
+  .sws-binding-code { max-width: 140px; }
 }

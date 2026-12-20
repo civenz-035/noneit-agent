@@ -172,7 +172,6 @@
     clipboard = { mode: "cut", path, type, sessionKey: getSessionKey() };
     clearCutVisual();
     if (rowEl) {
-      rowElEl = rowEl;
       rowEl.classList.add("is-cut");
       cutRowEl = rowEl;
     }
@@ -253,6 +252,22 @@
 
   // -------------------- Menu builder --------------------
 
+  // Keep the menu fully inside the visible viewport. Uses the visual viewport when present so
+  // mobile browser chrome and the on-screen keyboard cannot clip it off the right/bottom edge.
+  function positionMenu(menu, x, y) {
+    const vv = window.visualViewport;
+    const width = vv ? vv.width : window.innerWidth;
+    const height = vv ? vv.height : window.innerHeight;
+    const offsetX = vv ? vv.offsetLeft : 0;
+    const offsetY = vv ? vv.offsetTop : 0;
+    const margin = 8;
+    const rect = menu.getBoundingClientRect();
+    const left = Math.min(Math.max(x, offsetX + margin), offsetX + width - rect.width - margin);
+    const top = Math.min(Math.max(y, offsetY + margin), offsetY + height - rect.height - margin);
+    menu.style.left = `${Math.round(left)}px`;
+    menu.style.top = `${Math.round(top)}px`;
+  }
+
   function buildMenu(x, y, path, type, rowEl) {
     closeMenu();
 
@@ -311,9 +326,7 @@
     }
 
     document.body.appendChild(menu);
-    const rect = menu.getBoundingClientRect();
-    menu.style.left = Math.max(8, Math.min(x, window.innerWidth - rect.width - 8)) + "px";
-    menu.style.top = Math.max(8, Math.min(y, window.innerHeight - rect.height - 8)) + "px";
+    positionMenu(menu, x, y);
     menuEl = menu;
 
     document.addEventListener("keydown", onMenuKeydown, true);
@@ -359,6 +372,65 @@
     });
   }
 
+  // -------------------- Long-press (touch) --------------------
+
+  // contextmenu is unreliable on touch (iOS Safari in particular), so a 480ms press opens the
+  // same menu. The click that follows the press is swallowed so the row does not also open.
+  let suppressClickUntil = 0;
+
+  function setupLongPress() {
+    const tree = $("#files-tree");
+    if (!tree) return;
+
+    let timer = null;
+    let startX = 0;
+    let startY = 0;
+    let target = null;
+
+    const cancel = () => {
+      if (timer) clearTimeout(timer);
+      timer = null;
+      target = null;
+    };
+
+    tree.addEventListener("touchstart", (event) => {
+      if (event.touches.length !== 1) return void cancel();
+      const row = event.target.closest?.(".tree-row");
+      if (!row || !row.dataset.path) return void cancel();
+      const touch = event.touches[0];
+      startX = touch.clientX;
+      startY = touch.clientY;
+      target = row;
+      timer = setTimeout(() => {
+        timer = null;
+        const pressed = target;
+        target = null;
+        if (!pressed) return;
+        suppressClickUntil = Date.now() + 800;
+        if (navigator.vibrate) navigator.vibrate(12);
+        buildMenu(startX, startY, pressed.dataset.path, pressed.dataset.type, pressed);
+      }, 480);
+    }, { passive: true });
+
+    tree.addEventListener("touchmove", (event) => {
+      const touch = event.touches[0];
+      if (!touch) return void cancel();
+      if (Math.abs(touch.clientX - startX) > 10 || Math.abs(touch.clientY - startY) > 10) cancel();
+    }, { passive: true });
+
+    tree.addEventListener("touchend", cancel, { passive: true });
+    tree.addEventListener("touchcancel", cancel, { passive: true });
+
+    tree.addEventListener("click", (event) => {
+      if (Date.now() < suppressClickUntil) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }, true);
+
+    tree.addEventListener("scroll", closeMenu, true);
+  }
+
   // -------------------- External API --------------------
 
   window.PARFilesMenu = {
@@ -390,8 +462,12 @@
 
   // Init shortcuts on DOMContentLoaded
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", setupKeyboardShortcuts);
+    document.addEventListener("DOMContentLoaded", () => {
+      setupKeyboardShortcuts();
+      setupLongPress();
+    });
   } else {
     setupKeyboardShortcuts();
+    setupLongPress();
   }
 })();

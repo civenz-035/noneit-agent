@@ -431,6 +431,35 @@ class NodeMeshResolver:
             if ep is not None:
                 endpoint_index.add(ep)
 
+        # 1. Load manual nodes FIRST (highest priority)
+        try:
+            from app.workspace.manual_nodes import ManualNodeStore
+            store = ManualNodeStore()
+            for mn in store.to_node_descriptors():
+                desc = NodeDescriptor(
+                    node_id=mn["node_id"],
+                    host=mn.get("host", ""),
+                    ip="",
+                    port=mn.get("port", 22),
+                    user=mn.get("user", ""),
+                    key=mn.get("key", ""),
+                    platform=mn.get("platform"),
+                    shell=None,
+                    aliases=tuple(),
+                    bookmarks=tuple(
+                        (bm["label"], bm["path"])
+                        for bm in mn.get("bookmarks", [])
+                        if bm.get("label") and bm.get("path")
+                    ),
+                    role=mn.get("role", ""),
+                    source="manual",
+                )
+                if desc.node_id not in nodes:
+                    _register(desc)
+        except Exception:
+            pass  # Best effort, manual store may not exist yet
+
+        # 2. Load .node.env files
         for directory in dirs:
             if not directory.is_dir():
                 continue
@@ -442,6 +471,7 @@ class NodeMeshResolver:
                     continue
                 _register(desc)
 
+        # 3. Load ~/.ssh/config entries (lowest priority)
         ssh_cfg = (
             self._ssh_config_path
             if self._ssh_config_path is not None
