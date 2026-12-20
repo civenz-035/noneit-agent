@@ -240,7 +240,12 @@
       event.preventDefault();
       closeAttachMenu();
       row.focus();
-      openAttachMenu(event.clientX, event.clientY, path, type);
+      // Delegate to PARFilesMenu if available, fallback to simple attach menu
+      if (window.PARFilesMenu && typeof window.PARFilesMenu.open === "function") {
+        window.PARFilesMenu.open(event.clientX, event.clientY, path, type, row);
+      } else {
+        openAttachMenu(event.clientX, event.clientY, path, type);
+      }
     });
     return row;
   }
@@ -1101,6 +1106,11 @@
     close: closePanel,
     refresh: () => loadRoot().then(() => loadTree({ force: true })),
     openPath: (path) => revealPath(path, true),
+    // Internal helpers for context menu integration
+    _getView: () => files.view,
+    _setViewPath: (p) => { if (files.view) files.view.path = p; },
+    _getDirty: () => files.dirty,
+    _closeViewer: closeViewer,
   };
 
   // Reload tree/root when the active session or its bound workspace changes.

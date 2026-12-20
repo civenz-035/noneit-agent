@@ -23,6 +23,7 @@ from app.api.routes import (
     workspace_attach,
     workspace_browser,
     workspace_nodes,
+    workspace_ops,
     workspace_preview,
     workspace_preview_fix,
     workspace_search,
@@ -74,6 +75,7 @@ app.include_router(agent.router, prefix="/api")
 app.include_router(shared_sessions.router, prefix="/api")
 app.include_router(workspace.router, prefix="/api")
 app.include_router(workspace_nodes.router, prefix="/api")
+app.include_router(workspace_ops.router, prefix="/api")
 app.include_router(workspace_attach.router, prefix="/api")
 app.include_router(workspace_preview.router, prefix="/api")
 app.include_router(workspace_preview_fix.router, prefix="/api")

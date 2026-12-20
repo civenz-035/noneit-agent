@@ -1560,3 +1560,20 @@ body.preview-app-fullscreen #workspace-panel-preview {
   color: var(--text-strong);
   outline: none;
 }
+
+.files-context-item:disabled,
+.files-context-item.is-disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.files-context-sep {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--border-soft);
+}
+
+/* Visual feedback for cut items */
+.files-split .tree-row.is-cut {
+  opacity: 0.45;
+}
