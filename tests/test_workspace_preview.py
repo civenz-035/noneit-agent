@@ -261,6 +261,64 @@ def test_start_preview_includes_stderr_tail_on_crash(client, tmp_path: Path):
     assert "boom-preview-detail" in detail or "Error" in detail or "ModuleNotFoundError" in detail
 
 
+def test_remote_app_host_binds_and_returns_preview_host_url(client, tmp_path, monkeypatch):
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    (ws / "package.json").write_text(
+        '{"scripts": {"dev": "vite"}, "devDependencies": {"vite": "^5"}}', encoding="utf-8"
+    )
+    _use(client, ws)
+    real = get_settings()
+    fake = type(
+        "S", (), {"app_host": "100.119.5.0", "app_port": 8000, "workspace_root": real.workspace_root}
+    )()
+    monkeypatch.setattr(workspace_preview, "get_settings", lambda: fake)
+
+    data = client.get("/api/agent/workspace/preview/discover").json()
+    assert data["status"] == "unstarted"
+    assert data["app"]["command"] == "npm run dev -- --port {port} --host 100.119.5.0"
+
+    captured = {}
+
+    class _FakeProc:
+        pid = 4242
+
+        def poll(self):
+            return None
+
+        def terminate(self):
+            pass
+
+    def _fake_popen(command, **kwargs):
+        captured["command"] = command
+        return _FakeProc()
+
+    monkeypatch.setattr(workspace_preview, "_free_port", lambda: 51234)
+    monkeypatch.setattr(workspace_preview, "_is_port_listening", lambda port: port == 51234)
+    monkeypatch.setattr(workspace_preview.subprocess, "Popen", _fake_popen)
+
+    res = client.post("/api/agent/workspace/preview/start")
+    assert res.status_code == 200
+    assert captured["command"] == "npm run dev -- --port 51234 --host 100.119.5.0"
+    assert res.json()["app"]["url"] == "http://100.119.5.0:51234"
+    assert workspace_preview._started[str(ws.resolve())]["host"] == "100.119.5.0"
+
+
+def test_registry_url_honors_stored_host_and_legacy_entries_stay_loopback(client, tmp_path, monkeypatch):
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    _use(client, ws)
+    monkeypatch.setattr(workspace_preview, "_is_port_listening", lambda port: port == 5123)
+    key = str(ws.resolve())
+    workspace_preview._started[key] = {"port": 5123, "command": "npm run dev", "pid": 1, "host": "100.119.5.0"}
+    data = client.get("/api/agent/workspace/preview/discover").json()
+    assert data["app"]["url"] == "http://100.119.5.0:5123"
+
+    workspace_preview._started[key] = {"port": 5123, "command": "npm run dev", "pid": 1}
+    data = client.get("/api/agent/workspace/preview/discover").json()
+    assert data["app"]["url"] == "http://127.0.0.1:5123"
+
+
 def test_self_workspace_fast_path_returns_tier1_ui(tmp_path: Path, monkeypatch):
     repo_root = workspace_preview._APP_REPO_ROOT
     monkeypatch.setattr(

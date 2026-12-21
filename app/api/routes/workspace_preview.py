@@ -49,11 +49,12 @@ _FLASK_RE = re.compile(r"^([A-Za-z_]\w*)\s*=\s*Flask\s*\(", re.M)
 # CLI flags that force common Node dev servers onto our chosen loopback port
 # (overrides hardcoded ports such as vite.config server.port).
 _NODE_PORT_FLAGS = {
-    "vite": ("--port", "{port}", "--host", "127.0.0.1"),
-    "svelte": ("--port", "{port}", "--host", "127.0.0.1"),
-    "astro": ("--port", "{port}", "--host", "127.0.0.1"),
-    "next": ("-p", "{port}", "-H", "127.0.0.1"),
+    "vite": ("--port", "{port}", "--host", "{host}"),
+    "svelte": ("--port", "{port}", "--host", "{host}"),
+    "astro": ("--port", "{port}", "--host", "{host}"),
+    "next": ("-p", "{port}", "-H", "{host}"),
 }
+_LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1", "0.0.0.0", "::"}
 _STATIC_PREFIX = "/api/agent/workspace/preview-static/"
 _ROOT_ATTR_RE = re.compile(
     r"""(\b(?:src|href|action)\s*=\s*)(["'])/(?!/)""", re.IGNORECASE
@@ -135,19 +136,48 @@ def _root_str() -> str:
     return str(get_settings().workspace_root.resolve())
 
 
+def _preview_host() -> str:
+    """Host that serves workspace preview dev servers for this app instance.
+
+    When the app is configured on a non-loopback bind address (e.g. a
+    Tailscale IP on a remote host), preview servers bind the same address so
+    a browser on another machine loads pages, assets and HMR directly instead
+    of resolving ``127.0.0.1`` to its own device. Loopback-only setups keep
+    127.0.0.1.
+    """
+    host = str(getattr(get_settings(), "app_host", "") or "").strip().strip("[]")
+    if not host or host.lower() in _LOOPBACK_HOSTS or any(ch in host for ch in " /?#"):
+        return "127.0.0.1"
+    return host
+
+
+def _preview_url(port: int, host: Optional[str] = None) -> str:
+    target = host or _preview_host()
+    literal = f"[{target}]" if ":" in target and not target.startswith("[") else target
+    return f"http://{literal}:{port}"
+
+
 def _autostart_enabled(root: str) -> bool:
     return bool(_load_json(AUTOSTART_STORE).get(root))
 
 
 def _is_port_listening(port: int) -> bool:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.settimeout(0.25)
-        return sock.connect_ex(("127.0.0.1", port)) == 0
+    for host in dict.fromkeys((_preview_host(), "127.0.0.1")):
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+                sock.settimeout(0.25)
+                if sock.connect_ex((host, port)) == 0:
+                    return True
+        except OSError:
+            continue
+    return False
 
 
 def _free_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.bind(("127.0.0.1", 0))
+    host = _preview_host()
+    family = socket.AF_INET6 if ":" in host else socket.AF_INET
+    with socket.socket(family, socket.SOCK_STREAM) as sock:
+        sock.bind((host, 0))
         return int(sock.getsockname()[1])
 
 
@@ -294,7 +324,8 @@ def _detect_running_server(root_str: str, root: Path) -> Optional[Dict[str, Any]
     entry = _registry_entry(root_str)
     if entry:
         port = int(entry["port"])
-        return {"name": root.name, "url": f"http://127.0.0.1:{port}", "port": port, "source": "started"}
+        host = str(entry.get("host") or "127.0.0.1")
+        return {"name": root.name, "url": _preview_url(port, host), "port": port, "source": "started"}
 
     self_entry = _self_server_entry(root)
     if self_entry:
@@ -342,7 +373,9 @@ def _detect_unstarted(root: Path) -> Optional[Dict[str, Any]]:
             command = f"npm run {script}"
             flags = _NODE_PORT_FLAGS.get(framework)
             if flags:
-                command = f"{command} -- {' '.join(flags)}"
+                host = _preview_host()
+                resolved = [flag.replace("{host}", host) for flag in flags]
+                command = f"{command} -- {' '.join(resolved)}"
             return {
                 "framework": framework,
                 "kind": "node",
@@ -388,7 +421,7 @@ def _detect_unstarted(root: Path) -> Optional[Dict[str, Any]]:
                     "entry": entry_rel,
                     "module": f"{module}:{app_var}",
                     "cwd": str(run_cwd),
-                    "command": f"{python_bin} -m uvicorn {module}:{app_var} --host 127.0.0.1 --port {{port}}",
+                    "command": f"{python_bin} -m uvicorn {module}:{app_var} --host {_preview_host()} --port {{port}}",
                 }
             match = _FLASK_RE.search(source)
             if match or "Flask" in source:
@@ -643,7 +676,7 @@ def start_preview() -> Dict[str, Any]:
         except OSError:
             pass
 
-    entry = {"port": port, "command": command, "pid": proc.pid}
+    entry = {"port": port, "command": command, "pid": proc.pid, "host": _preview_host()}
     _started[root_str] = entry
     store = _load_json(REGISTRY_STORE)
     store[root_str] = entry
@@ -651,6 +684,6 @@ def start_preview() -> Dict[str, Any]:
     return {
         "workspace_root": root_str,
         "status": "running",
-        "app": {"name": root.name, "url": f"http://127.0.0.1:{port}", "port": port},
+        "app": {"name": root.name, "url": _preview_url(port, entry["host"]), "port": port},
         "command": command,
     }
