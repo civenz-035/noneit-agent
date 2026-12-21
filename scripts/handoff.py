@@ -58,6 +58,18 @@ def recent_commits(limit: int = 10) -> list[str]:
     return [line.strip() for line in output.splitlines() if line.strip()]
 
 
+def _format_test_counts(total: int, failures: int, errors: int, skipped: int) -> str:
+    passed = max(0, total - failures - errors - skipped)
+    parts = [f"{passed} passed"]
+    if failures:
+        parts.append(f"{failures} failed")
+    if errors:
+        parts.append(f"{errors} errors")
+    if skipped:
+        parts.append(f"{skipped} skipped")
+    return ", ".join(parts)
+
+
 def test_facts() -> str:
     with tempfile.TemporaryDirectory() as tmp:
         report = Path(tmp) / "report.xml"
@@ -85,9 +97,7 @@ def test_facts() -> str:
                     failures = int(suite.get("failures", "0"))
                     errors = int(suite.get("errors", "0"))
                     skipped = int(suite.get("skipped", "0"))
-                    status = "passed" if failures + errors == 0 else "FAILED"
-                    extra = f", {skipped} skipped" if skipped else ""
-                    return f"{total} {status}{extra}"
+                    return _format_test_counts(total, failures, errors, skipped)
             except ET.ParseError:
                 pass
     return "FAILED — fix before closing session" if result.returncode else "unknown"
