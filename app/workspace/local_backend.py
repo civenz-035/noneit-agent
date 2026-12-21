@@ -1,4 +1,5 @@
 """Local filesystem and subprocess implementation of WorkspaceBackend."""
+import os
 from pathlib import Path
 import re
 from typing import Iterable, List, Optional
@@ -108,8 +109,28 @@ class LocalWorkspaceBackend:
             if item.name in IGNORED_DIRS:
                 continue
             is_directory = item.is_dir()
-            size = 0 if is_directory else item.stat().st_size
-            entries.append(DirEntry(name=item.name, is_dir=is_directory, size=size))
+            try:
+                st = item.stat()
+            except OSError:
+                st = None
+            size = 0 if is_directory else (st.st_size if st else 0)
+            mtime = st.st_mtime if st else 0.0
+            item_count = -1
+            if is_directory:
+                try:
+                    with os.scandir(item) as scan:
+                        item_count = sum(1 for _ in scan)
+                except OSError:
+                    item_count = -1
+            entries.append(
+                DirEntry(
+                    name=item.name,
+                    is_dir=is_directory,
+                    size=size,
+                    mtime=mtime,
+                    item_count=item_count,
+                )
+            )
             if len(entries) >= max_entries:
                 break
         return entries

@@ -37,10 +37,20 @@ def _entry(item: Path) -> Dict[str, Any]:
         stat = item.stat()
     except OSError:
         stat = None
+    is_dir = item.is_dir()
+    items = -1
+    if is_dir:
+        try:
+            with os.scandir(item) as scan:
+                items = sum(1 for _ in scan)
+        except OSError:
+            items = -1
     return {
         "name": item.name,
-        "type": "dir" if item.is_dir() else "file",
+        "type": "dir" if is_dir else "file",
         "size": stat.st_size if stat and item.is_file() else 0,
+        "mtime": stat.st_mtime if stat else 0.0,
+        "items": items,
     }
 
 
@@ -334,6 +344,8 @@ async def list_workspace_tree(
                     "name": e.name,
                     "type": "dir" if e.is_dir else "file",
                     "size": e.size,
+                    "mtime": getattr(e, "mtime", 0.0),
+                    "items": getattr(e, "item_count", -1) if e.is_dir else -1,
                 }
                 for e in dir_entries
             ]
@@ -446,6 +458,8 @@ async def browse_filesystem(
                     "name": e.name,
                     "type": "dir" if e.is_dir else "file",
                     "size": e.size,
+                    "mtime": getattr(e, "mtime", 0.0),
+                    "items": getattr(e, "item_count", -1) if e.is_dir else -1,
                 }
                 for e in dir_entries
             ]

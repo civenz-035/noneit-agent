@@ -411,7 +411,7 @@ window.PAR_LOCALES.en = {
   "นำทางเพื่อตรวจสอบ element (Phase 3)": "Inspect element (Phase 3)",
   "มือถือ 390×844": "Mobile 390×844",
   "แท็บเล็ต 820×1180": "Tablet 820×1180",
-  "เดสก์ท็อป 100%": "Desktop 100%",
+  "เดสก์ท็อป 1280×800": "Desktop 1280×800",
   "เต็มจอ": "Fullscreen",
   "เริ่มอัตโนมัติเมื่อเปิด workspace": "Start automatically when the workspace opens",
   "ยังไม่มีพรีวิวให้แสดง": "Your build, brought to life.",
@@ -540,6 +540,12 @@ window.PAR_LOCALES.en = {
   "ชื่อ": "Name",
   "ชนิด": "Type",
   "โฟลเดอร์": "Folder",
+  "รายการ": "Items",
+  "{count} รายการ": "{count} items",
+  "แก้ไข": "Modified",
+  "ตอนนี้": "now",
+  "ขึ้น": "Up",
+  "โฟลเดอร์ทำงาน": "Working folder path",
 
   // -------------------------------------------------- file ops context menu
   "สร้างไฟล์ใหม่…": "New file…",

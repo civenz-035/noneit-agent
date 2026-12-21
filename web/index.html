@@ -103,23 +103,7 @@
           </button>
 
           <div class="menu-wrap">
-            <button id="tools-btn" class="chip-btn" type="button" aria-haspopup="true" aria-expanded="false">
-              <span data-i18n="เครื่องมือ">เครื่องมือ</span> <span id="tool-count" class="pill">0</span>
-            </button>
-            <div id="tools-menu" class="dropdown" hidden>
-              <div class="dropdown-head">
-                <span data-i18n="เครื่องมือที่เปิดใช้">เครื่องมือที่เปิดใช้</span>
-                <span class="muted tiny" data-i18n="ป้ายสี = ระดับความเสี่ยง">ป้ายสี = ระดับความเสี่ยง</span>
-              </div>
-              <div id="tool-list" class="tool-list">
-                <p class="empty" data-i18n="กำลังโหลด...">กำลังโหลด...</p>
-              </div>
-              <p class="dropdown-note" data-i18n="งานเขียนไฟล์/คำสั่งอันตรายจะหยุดรออนุมัติเสมอ">งานเขียนไฟล์/คำสั่งอันตรายจะหยุดรออนุมัติเสมอ</p>
-            </div>
-          </div>
-
-          <div class="menu-wrap">
-            <button id="settings-btn" class="chip-btn" type="button" aria-haspopup="dialog" aria-expanded="false">
+            <button id="settings-btn" class="chip-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Settings" data-i18n-aria-label="ตั้งค่า" data-i18n-title="ตั้งค่า" title="ตั้งค่า">
               <span data-i18n="ตั้งค่า">ตั้งค่า</span>
             </button>
           </div>
@@ -489,6 +473,11 @@
               <span class="settings-tab-icon" aria-hidden="true">🤖</span>
               <span data-i18n="เอเจนต์">เอเจนต์</span>
             </button>
+            <button class="settings-tab" type="button" role="tab" aria-selected="false" data-settings-tab="tools">
+              <span class="settings-tab-icon" aria-hidden="true">🧰</span>
+              <span data-i18n="เครื่องมือ">เครื่องมือ</span>
+              <span id="tool-count" class="pill">0</span>
+            </button>
             <button class="settings-tab" type="button" role="tab" aria-selected="false" data-settings-tab="security">
               <span class="settings-tab-icon" aria-hidden="true">🛡</span>
               <span data-i18n="ความปลอดภัย">ความปลอดภัย</span>
@@ -570,6 +559,19 @@
                   <span data-i18n="Traces ล่าสุด (debug)">Traces ล่าสุด (debug)</span>
                   <span aria-hidden="true">→</span>
                 </button>
+              </div>
+            </section>
+
+            <section class="settings-pane" data-settings-pane="tools" role="tabpanel" hidden>
+              <div>
+                <h3 class="settings-section-title" data-i18n="เครื่องมือที่เปิดใช้">เครื่องมือที่เปิดใช้</h3>
+                <p class="settings-section-desc" data-i18n="ป้ายสี = ระดับความเสี่ยง">ป้ายสี = ระดับความเสี่ยง</p>
+              </div>
+              <div class="settings-group">
+                <div id="tool-list" class="tool-list">
+                  <p class="empty" data-i18n="กำลังโหลด...">กำลังโหลด...</p>
+                </div>
+                <p class="dropdown-note" data-i18n="งานเขียนไฟล์/คำสั่งอันตรายจะหยุดรออนุมัติเสมอ">งานเขียนไฟล์/คำสั่งอันตรายจะหยุดรออนุมัติเสมอ</p>
               </div>
             </section>
 
@@ -779,7 +781,7 @@
                   <button id="preview-device-tablet" class="preview-app-btn preview-device-btn" type="button" aria-pressed="false" data-i18n-title="แท็บเล็ต 820×1180" title="Tablet 820×1180">
                     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4.5" y="3" width="15" height="18" rx="2"/><path d="M11 18h2"/></svg>
                   </button>
-                  <button id="preview-device-desktop" class="preview-app-btn preview-device-btn" type="button" aria-pressed="false" data-i18n-title="เดสก์ท็อป 100%" title="Desktop 100%">
+                  <button id="preview-device-desktop" class="preview-app-btn preview-device-btn" type="button" aria-pressed="false" data-i18n-title="เดสก์ท็อป 1280×800" title="Desktop 1280×800">
                     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2.5" y="4" width="19" height="12.5" rx="2"/><path d="M9 20.5h6M12 16.5v4"/></svg>
                   </button>
                   <span class="preview-app-sep" aria-hidden="true"></span>

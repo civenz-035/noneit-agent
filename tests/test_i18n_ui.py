@@ -49,6 +49,22 @@ def test_language_selector_offers_thai_and_english():
     assert "Thai" in client.get("/ui/js/locales/en.js").text
 
 
+def test_tools_and_ssh_servers_are_available_in_settings():
+    html = client.get("/ui/").text
+    assert 'id="ssh-settings-btn"' not in html
+    assert 'id="settings-btn"' in html
+    assert 'data-settings-tab="tools"' in html
+    assert 'data-settings-pane="tools"' in html
+    assert 'data-settings-tab="nodes"' in html
+    assert 'data-settings-pane="nodes"' in html
+    assert 'id="tool-list"' in html
+    assert 'id="tools-btn"' not in html
+    assert 'id="tools-menu"' not in html
+
+    app_js = client.get("/ui/js/app.js").text
+    assert "ssh-settings-btn" not in app_js
+
+
 def test_i18n_engine_persists_choice_and_sets_html_lang():
     js = client.get("/ui/js/i18n.js").text
     assert "par_ui_prefs" in js

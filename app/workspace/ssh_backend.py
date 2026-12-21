@@ -231,7 +231,8 @@ class SSHWorkspaceBackend:
             mode = getattr(attrs, "permissions", None) or 0
             is_directory = bool(stat_mod.S_ISDIR(mode)) if mode else False
             size = 0 if is_directory else int(getattr(attrs, "size", 0) or 0)
-            entries.append(DirEntry(name=name, is_dir=is_directory, size=size))
+            mtime = float(getattr(attrs, "mtime", 0.0) or 0.0)
+            entries.append(DirEntry(name=name, is_dir=is_directory, size=size, mtime=mtime))
 
         entries.sort(key=lambda e: (not e.is_dir, e.name.lower()))
         return entries[:max_entries]

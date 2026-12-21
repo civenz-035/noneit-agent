@@ -51,6 +51,9 @@ class DirEntry:
     name: str
     is_dir: bool
     size: int = 0
+    mtime: float = 0.0
+    # -1 means the count is unknown (e.g. remote listing does not scan children).
+    item_count: int = -1
 
 
 @dataclass(frozen=True)

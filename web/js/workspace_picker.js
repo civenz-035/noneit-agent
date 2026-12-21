@@ -1,9 +1,34 @@
 /* Session Workspace & Node Picker UI (2-column split-pane modal).
  * Classic script exposing window.PARWorkspacePicker.
+ *
+ * Layout follows docs/workspace/ssh-server/ui_fix (tablet/desktop 5:7 split,
+ * mobile stacked full-screen sheet). Icons are inline SVG so there is no CDN.
  */
 (() => {
   const $ = (sel) => document.querySelector(sel);
   const t = (text, vars) => (window.PARI18n ? window.PARI18n.t(text, vars) : text);
+
+  const ICONS = {
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    close: '<path d="M6 6l12 12M18 6 6 18"/>',
+    server: '<rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01"/>',
+    terminal: '<path d="m5 7 5 5-5 5M12 17h7"/>',
+    "arrow-up": '<path d="M12 19V5M6 11l6-6 6 6"/>',
+    home: '<path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/>',
+    folder: '<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.6l2 2.2h7.4A2.5 2.5 0 0 1 21 9.7v7.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z" fill="currentColor" stroke="none"/>',
+    link: '<path d="M10 13a5 5 0 0 0 7.1 0l2-2A5 5 0 0 0 12 4l-1 1"/><path d="M14 11a5 5 0 0 0-7.1 0l-2 2A5 5 0 0 0 12 20l1-1"/>',
+  };
+
+  const ico = (name, cls = "") =>
+    `<svg class="sws-ico${cls ? ` ${cls}` : ""}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ""}</svg>`;
+
+  function iconEl(name, cls = "") {
+    const span = document.createElement("span");
+    span.className = `sws-icon${cls ? ` ${cls}` : ""}`;
+    span.innerHTML = ico(name);
+    return span;
+  }
 
   const state = {
     sessionId: null,
@@ -53,11 +78,17 @@
     return node;
   }
 
-  function makeBtn(id, className, text, onClick, title) {
-    const b = el("button", className, text, { id, type: "button" });
-    if (title) b.title = title;
-    if (onClick) b.addEventListener("click", onClick);
-    return b;
+  function formatAge(mtime) {
+    const ts = Number(mtime);
+    if (!Number.isFinite(ts) || ts <= 0) return "—";
+    const sec = Math.max(0, Date.now() / 1000 - ts);
+    if (sec < 60) return t("ตอนนี้");
+    if (sec < 3600) return `${Math.floor(sec / 60)}m`;
+    if (sec < 86400) return `${Math.floor(sec / 3600)}h`;
+    if (sec < 86400 * 7) return `${Math.floor(sec / 86400)}d`;
+    if (sec < 86400 * 30) return `${Math.floor(sec / (86400 * 7))}w`;
+    if (sec < 86400 * 365) return `${Math.floor(sec / (86400 * 30))}mo`;
+    return `${Math.floor(sec / (86400 * 365))}y`;
   }
 
   function formatPillLabel(ws, effective) {
@@ -66,7 +97,7 @@
     const folder = basename(active.root) || active.root;
     if (active.kind === "ssh" && active.node) {
       return {
-        label: `${active.node} · ${folder}`,
+        label: active.node,
         title: active.display_uri || `ssh://${active.node}:${active.root}`,
         isRemote: true,
       };
@@ -149,70 +180,86 @@
     const modal = el("div", "modal sws-modal");
     modal.id = "session-ws-modal";
     modal.hidden = true;
+    modal.innerHTML = `
+      <div class="modal-card sws-card" role="dialog" aria-modal="true" aria-labelledby="sws-title">
+        <header class="modal-head sws-head">
+          <div class="sws-head-text">
+            <h2 id="sws-title">${t("เลือกเครื่องและโฟลเดอร์ทำงาน")}</h2>
+            <p>${t("ผูกโฟลเดอร์นี้กับเซสชันปัจจุบัน (ทั้งไฟล์และเทอร์มินัล)")}</p>
+          </div>
+          <button type="button" class="sws-close" id="sws-close" aria-label="${t("ปิด")}" title="${t("ปิด")}">${ico("close", "sws-ico-lg")}</button>
+        </header>
+        <div class="sws-body">
+          <aside class="sws-pane-nodes">
+            <div class="sws-section-head">
+              <div class="sws-head-left">
+                <span class="sws-head-icon">${ico("server")}</span>
+                <h3 class="sws-label">${t("1. เลือกเครื่อง")}</h3>
+              </div>
+              <span class="sws-count-pill" id="sws-online-count"></span>
+            </div>
+            <div class="sws-node-tools">
+              <div class="sws-search-wrap">
+                <span class="sws-field-icon">${ico("search")}</span>
+                <input class="sws-filter-input" id="sws-node-filter" type="search" placeholder="${t("ค้นหาเครื่อง…")}" aria-label="${t("ค้นหาเครื่อง…")}" autocomplete="off" />
+              </div>
+              <button type="button" class="sws-add-server" id="sws-add-server" title="${t("เพิ่มเซิร์ฟเวอร์ SSH ที่กำหนดเอง")}">
+                ${ico("plus", "sws-ico-sm")}<span>${t("เพิ่มเซิร์ฟเวอร์")}</span>
+              </button>
+            </div>
+            <div class="sws-node-list" id="sws-node-grid"></div>
+          </aside>
+          <section class="sws-pane-browse">
+            <div class="sws-bm-block">
+              <h3 class="sws-label">${t("2. ทางลัดโฟลเดอร์")}</h3>
+              <div class="sws-bookmarks" id="sws-bookmarks"></div>
+            </div>
+            <div class="sws-browse-section">
+              <div class="sws-section-head">
+                <h3 class="sws-label">${t("3. เลือกโฟลเดอร์")}</h3>
+                <span class="sws-dir-count" id="sws-dir-count"></span>
+              </div>
+              <div class="sws-path-row">
+                <div class="sws-path-wrap">
+                  <span class="sws-field-icon">${ico("terminal")}</span>
+                  <input class="sws-path-input" id="sws-path-input" type="text" placeholder="${t("เช่น /srv/app หรือ ~")}" aria-label="${t("โฟลเดอร์ทำงาน")}" autocomplete="off" />
+                </div>
+                <button type="button" class="sws-btn" id="sws-go">${t("ไป")}</button>
+                <button type="button" class="sws-btn" id="sws-up">${ico("arrow-up", "sws-ico-sm")}<span>${t("ขึ้น")}</span></button>
+              </div>
+              <div class="sws-dir-table-wrap">
+                <div class="sws-dir-head">
+                  <span>${t("ชื่อ")}</span>
+                  <span class="sws-col-items">${t("รายการ")}</span>
+                  <span class="sws-col-mod">${t("แก้ไข")}</span>
+                </div>
+                <div class="sws-dir-list" id="sws-dir-list"></div>
+              </div>
+            </div>
+          </section>
+        </div>
+        <footer class="modal-foot sws-foot">
+          <div class="sws-foot-left">
+            <div class="sws-binding" title="${t("เชื่อมต่อเป้าหมาย:")}" aria-label="${t("เชื่อมต่อเป้าหมาย:")}">
+              <span class="sws-binding-icon">${ico("link", "sws-ico-sm")}</span>
+              <code class="sws-binding-code" id="sws-binding-code">local</code>
+            </div>
+            <span class="sws-error" id="sws-error" role="alert"></span>
+          </div>
+          <div class="sws-actions">
+            <button type="button" class="sws-btn" id="sws-reset">${t("รีเซ็ตเป็นค่าเริ่มต้น")}</button>
+            <button type="button" class="sws-btn sws-btn-primary" id="sws-confirm">${t("ใช้โฟลเดอร์นี้")}</button>
+          </div>
+        </footer>
+      </div>`;
 
-    const card = el("div", "modal-card sws-card");
-    card.setAttribute("role", "dialog");
-    card.setAttribute("aria-modal", "true");
-    card.setAttribute("aria-labelledby", "sws-title");
-
-    // Header
-    const head = el("div", "modal-head sws-head");
-    const headText = el("div");
-    headText.append(
-      el("h2", "", t("เลือกเครื่องและโฟลเดอร์ทำงาน"), { id: "sws-title" }),
-      el("p", "muted tiny", t("ผูกโฟลเดอร์นี้กับเซสชันปัจจุบัน (ทั้งไฟล์และเทอร์มินัล)"))
-    );
-    head.append(headText, makeBtn("sws-close", "icon-btn ghost", "✕", close, t("ปิด")));
-
-    // Split body
-    const body = el("div", "sws-body");
-
-    // Left pane: machine list + search
-    const leftPane = el("aside", "sws-pane-nodes");
-    const leftHead = el("div", "sws-section-head");
-    leftHead.append(
-      el("span", "sws-label", t("1. เลือกเครื่อง")),
-      el("span", "sws-count-pill", "", { id: "sws-online-count" })
-    );
-    const filterInput = el("input", "sws-filter-input", undefined, {
-      id: "sws-node-filter",
-      type: "search",
-      placeholder: t("ค้นหาเครื่อง…"),
-      autocomplete: "off",
-    });
+    const q = (sel) => modal.querySelector(sel);
+    const filterInput = q("#sws-node-filter");
     filterInput.addEventListener("input", () => {
       state.nodeFilter = filterInput.value.trim().toLowerCase();
       renderNodes();
     });
-    const addServerBtn = makeBtn("sws-add-server", "chip-btn sws-add-server", `+ ${t("เพิ่มเซิร์ฟเวอร์")}`, () => {
-      close();
-      if (window.PARSettingsNodes) window.PARSettingsNodes.openAdd();
-    }, t("เพิ่มเซิร์ฟเวอร์ SSH ที่กำหนดเอง"));
-    leftPane.append(leftHead, filterInput, addServerBtn, el("div", "sws-node-list", undefined, { id: "sws-node-grid" }));
-
-    // Right pane: shortcuts + path + folder table
-    const rightPane = el("section", "sws-pane-browse");
-    const topRow = el("div", "sws-top-row");
-    const bmBlock = el("div", "sws-bm-block");
-    bmBlock.append(
-      el("div", "sws-label", t("2. ทางลัดโฟลเดอร์")),
-      el("div", "sws-bookmarks", undefined, { id: "sws-bookmarks" })
-    );
-    topRow.append(bmBlock, el("div", "sws-active-chip", undefined, { id: "sws-active-chip" }));
-
-    const browseSection = el("div", "sws-section sws-browse-section");
-    const browseHead = el("div", "sws-section-head");
-    browseHead.append(
-      el("span", "sws-label", t("3. เลือกโฟลเดอร์")),
-      el("span", "sws-dir-count", "", { id: "sws-dir-count" })
-    );
-    const pathRow = el("div", "sws-path-row");
-    const pathInput = el("input", "sws-path-input", undefined, {
-      id: "sws-path-input",
-      type: "text",
-      placeholder: t("เช่น /srv/app หรือ ~"),
-      autocomplete: "off",
-    });
+    const pathInput = q("#sws-path-input");
     pathInput.addEventListener("keydown", (event) => {
       if (event.key === "Enter") {
         event.preventDefault();
@@ -220,42 +267,15 @@
       }
     });
     pathInput.addEventListener("input", renderBindingPreview);
-    pathRow.append(
-      pathInput,
-      makeBtn("sws-go", "chip-btn", t("ไป"), () => browsePath(pathInput.value.trim())),
-      makeBtn("sws-up", "chip-btn", "↑ Up", () => state.parentPath && browsePath(state.parentPath))
-    );
-
-    const dirWrap = el("div", "sws-dir-table-wrap");
-    const dirHead = el("div", "sws-dir-head");
-    dirHead.append(el("span", "", t("ชื่อ")), el("span", "sws-col-type", t("ชนิด")));
-    dirWrap.append(dirHead, el("div", "sws-dir-list", undefined, { id: "sws-dir-list" }));
-
-    browseSection.append(browseHead, pathRow, dirWrap);
-    rightPane.append(topRow, browseSection);
-    body.append(leftPane, rightPane);
-
-    // Footer
-    const foot = el("div", "modal-foot sws-foot");
-    const footLeft = el("div", "sws-foot-left");
-    const binding = el("div", "sws-binding");
-    binding.append(
-      el("span", "muted tiny", `🔗 ${t("เชื่อมต่อเป้าหมาย:")}`),
-      el("code", "sws-binding-code", "local", { id: "sws-binding-code" })
-    );
-    const status = el("span", "muted tiny sws-error", "", { id: "sws-error" });
-    status.setAttribute("role", "alert");
-    footLeft.append(binding, status);
-
-    const actions = el("div", "modal-actions");
-    actions.append(
-      makeBtn("sws-reset", "chip-btn", t("รีเซ็ตเป็นค่าเริ่มต้น"), resetWorkspace),
-      makeBtn("sws-confirm", "chip-btn btn-primary", t("ใช้โฟลเดอร์นี้"), saveWorkspace)
-    );
-    foot.append(footLeft, actions);
-
-    card.append(head, body, foot);
-    modal.appendChild(card);
+    q("#sws-close").addEventListener("click", close);
+    q("#sws-add-server").addEventListener("click", () => {
+      close();
+      if (window.PARSettingsNodes) window.PARSettingsNodes.openAdd();
+    });
+    q("#sws-go").addEventListener("click", () => browsePath(pathInput.value.trim()));
+    q("#sws-up").addEventListener("click", () => state.parentPath && browsePath(state.parentPath));
+    q("#sws-reset").addEventListener("click", resetWorkspace);
+    q("#sws-confirm").addEventListener("click", saveWorkspace);
     modal.addEventListener("click", (event) => {
       if (event.target === modal) close();
     });
@@ -270,23 +290,12 @@
   }
 
   function renderBindingPreview() {
-    const chip = $("#sws-active-chip");
+    const code = $("#sws-binding-code");
+    if (!code) return;
     const node = state.selectedNode;
     const isLocal = state.selectedTarget === "local" || !node || node.id === "local";
-    if (chip) {
-      chip.replaceChildren();
-      const dot = el("span", "sws-dot");
-      if (node?.reachable === true) dot.classList.add("is-online");
-      else if (node?.reachable === false) dot.classList.add("is-offline");
-      const label = isLocal ? "local" : node.id;
-      const mode = isLocal ? "host" : "ssh";
-      chip.append(dot, el("span", "sws-chip-name", label), el("span", "sws-chip-sep", "·"), el("span", "sws-chip-mode", mode));
-    }
-    const code = $("#sws-binding-code");
-    if (code) {
-      const pathVal = ($("#sws-path-input")?.value || state.currentPath || "").trim() || "~";
-      code.textContent = isLocal ? `local:${pathVal}` : `${node.id}:${pathVal}`;
-    }
+    const pathVal = ($("#sws-path-input")?.value || state.currentPath || "").trim() || "~";
+    code.textContent = isLocal ? `local:${pathVal}` : `${node.id}:${pathVal}`;
   }
 
   function renderNodes() {
@@ -301,30 +310,39 @@
     if (!grid) return;
     grid.replaceChildren();
     if (state.loadingNodes) {
-      grid.appendChild(el("span", "muted tiny sws-empty-note", t("กำลังค้นหาเครื่อง…")));
+      grid.appendChild(el("span", "sws-empty-note", t("กำลังค้นหาเครื่อง…")));
       return;
     }
     const q = state.nodeFilter;
     const filtered = !q ? state.nodes : state.nodes.filter((n) =>
       [n.id, n.host, n.platform, n.role, ...(n.aliases || [])].filter(Boolean).join(" ").toLowerCase().includes(q)
     );
-    if (!filtered.length) return void grid.appendChild(el("span", "muted tiny sws-empty-note", t("ไม่พบเครื่องที่ใช้งานได้")));
+    if (!filtered.length) return void grid.appendChild(el("span", "sws-empty-note", t("ไม่พบเครื่องที่ใช้งานได้")));
     for (const node of filtered) {
       const isSelected = state.selectedTarget === targetSpecForNode(node);
-      const card = el("button", `sws-node-card${isSelected ? " is-selected" : ""}`, undefined, { type: "button" });
+      const offline = node.reachable === false;
+      const statusCls = node.reachable === true ? " is-online" : offline ? " is-offline" : "";
+      const card = el("button", `sws-node-card${isSelected ? " is-selected" : ""}${offline ? " is-offline" : ""}`, undefined, { type: "button" });
+      if (offline) {
+        card.disabled = true;
+        card.setAttribute("aria-disabled", "true");
+      }
       const top = el("div", "sws-node-top");
-      const dotCls = node.reachable === true ? " is-online" : node.reachable === false ? " is-offline" : "";
-      top.append(el("span", `sws-dot${dotCls}`), el("span", "sws-node-name", node.id === "local" ? t("เครื่องนี้ (Local)") : node.id));
+      const idWrap = el("div", "sws-node-id");
+      idWrap.append(el("span", `sws-dot${statusCls}`), el("span", "sws-node-name", node.id === "local" ? t("เครื่องนี้ (Local)") : node.id));
+      top.appendChild(idWrap);
       if (isSelected) top.appendChild(el("span", "sws-active-badge", t("ใช้งานอยู่")));
       const meta = el("div", "sws-node-meta");
       const metaLeft = el("div", "sws-meta-left");
-      metaLeft.appendChild(el("span", "sws-tag", node.id === "local" ? "local" : "ssh"));
-      const sub = node.id === "local" ? "host" : node.platform || node.role || "";
-      if (sub) metaLeft.appendChild(el("span", "sws-node-sub", sub));
+      const proto = node.id === "local" ? "local" : "ssh";
+      const sub = node.id === "local" ? "" : String(node.platform || node.role || "").trim();
+      metaLeft.appendChild(el("span", "sws-tag", sub ? `${proto} · ${sub}` : proto));
       meta.appendChild(metaLeft);
-      if (node.reachable !== undefined) meta.appendChild(el("span", `sws-status-text${dotCls}`, t(node.reachable ? "online" : "offline")));
+      if (node.reachable !== undefined) {
+        meta.appendChild(el("span", `sws-status-text${statusCls}`, t(node.reachable ? "online" : "offline")));
+      }
       card.append(top, meta);
-      card.addEventListener("click", () => selectNode(node));
+      if (!offline) card.addEventListener("click", () => selectNode(node));
       grid.appendChild(card);
     }
   }
@@ -334,15 +352,15 @@
     if (!row) return;
     row.replaceChildren();
     if (!state.bookmarks.length) {
-      row.appendChild(el("span", "muted tiny", t("ไม่มีทางลัด")));
+      row.appendChild(el("span", "sws-empty-note", t("ไม่มีทางลัด")));
       return;
     }
     for (const bm of state.bookmarks) {
-      const btn = el("button", "sws-bm-btn", bm.label);
-      btn.type = "button";
-      btn.title = bm.path;
       const isCurrent = state.currentPath && bm.path && state.currentPath === bm.path;
-      btn.classList.toggle("is-active", Boolean(isCurrent));
+      const isHome = /home|บ้าน/i.test(bm.label || "") || /^(~|\/home\/?$|\/root$|[A-Za-z]:\\?$)/.test(String(bm.path || ""));
+      const btn = el("button", `sws-bm-btn${isCurrent ? " is-active" : ""}`, undefined, { type: "button" });
+      btn.title = bm.path;
+      btn.append(iconEl(isHome ? "home" : "folder", isHome ? "" : "is-folder"), el("span", "", bm.label));
       btn.addEventListener("click", () => browsePath(bm.path));
       row.appendChild(btn);
     }
@@ -352,7 +370,8 @@
     const list = $("#sws-dir-list"), upBtn = $("#sws-up"), input = $("#sws-path-input"), dirCount = $("#sws-dir-count");
     if (input) input.value = state.currentPath || "";
     if (upBtn) upBtn.disabled = !state.parentPath || state.loadingBrowse;
-    renderBindingPreview(); renderBookmarks();
+    renderBindingPreview();
+    renderBookmarks();
     if (!list) return;
     list.replaceChildren();
     const dirs = state.entries.filter((e) => e.type === "dir");
@@ -360,22 +379,25 @@
     if (state.loadingBrowse) return void list.appendChild(el("div", "sws-dir-empty is-loading", t("กำลังเชื่อมต่อ…")));
     if (state.browseError) {
       const errBox = el("div", "sws-dir-error-box");
-      errBox.innerHTML = `<div class="sws-error-stage">[${state.browseErrorStage || "connect"}]</div><div class="sws-error-msg">${state.browseError}</div>`;
-      const retryBtn = el("button", "sws-retry-btn", t("ลองใหม่"));
-      retryBtn.type = "button"; retryBtn.addEventListener("click", () => browsePath(state.currentPath || ""));
-      errBox.appendChild(retryBtn); list.appendChild(errBox); return;
-    }
-    if (state.parentPath) {
-      const up = el("button", "sws-dir-row is-up", undefined, { type: "button" });
-      const left = el("span", "sws-dir-main"); left.append(el("span", "sws-dir-icon", "↩"), el("span", "sws-dir-name", ".."));
-      up.append(left, el("span", "sws-col-type", "")); up.addEventListener("click", () => browsePath(state.parentPath));
-      list.appendChild(up);
+      errBox.append(
+        el("div", "sws-error-stage", `[${state.browseErrorStage || "connect"}]`),
+        el("div", "sws-error-msg", state.browseError)
+      );
+      const retryBtn = el("button", "sws-retry-btn", t("ลองใหม่"), { type: "button" });
+      retryBtn.addEventListener("click", () => browsePath(state.currentPath || ""));
+      errBox.appendChild(retryBtn);
+      list.appendChild(errBox);
+      return;
     }
     if (!dirs.length) return void list.appendChild(el("div", "sws-dir-empty", t("ไม่มีโฟลเดอร์ย่อย")));
     for (const entry of dirs) {
-      const btn = el("button", "sws-dir-row"); btn.type = "button";
-      const left = el("span", "sws-dir-main"); left.append(el("span", "sws-dir-icon", "📁"), el("span", "sws-dir-name", entry.name));
-      btn.append(left, el("span", "sws-col-type", t("โฟลเดอร์")));
+      const btn = el("button", "sws-dir-row", undefined, { type: "button" });
+      const main = el("span", "sws-dir-main");
+      main.append(iconEl("folder", "sws-dir-icon"), el("span", "sws-dir-name", entry.name));
+      const items = Number(entry.items);
+      const itemsText = Number.isFinite(items) && items >= 0 ? t("{count} รายการ", { count: items }) : "—";
+      btn.append(main, el("span", "sws-col-items", itemsText), el("span", "sws-col-mod", formatAge(entry.mtime)));
+      btn.title = entry.name;
       btn.addEventListener("click", () => {
         let nextPath = entry.name;
         if (!/^[A-Za-z]:\\$/.test(entry.name) && !entry.name.startsWith("/")) {
@@ -539,6 +561,7 @@
     state.nodeFilter = "";
     const fi = $("#sws-node-filter");
     if (fi) fi.value = "";
+    if (state.sessionId) await refreshSessionWorkspace(state.sessionId);
     await loadNodes();
     const active = state.workspace || state.effective;
     const preferredId = active && active.kind === "ssh" && active.node ? active.node : "local";

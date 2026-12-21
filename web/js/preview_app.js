@@ -10,7 +10,7 @@
   const DEVICES = {
     mobile: { width: 390, height: 844, label: "Mobile 390×844" },
     tablet: { width: 820, height: 1180, label: "Tablet 820×1180" },
-    desktop: { width: 0, height: 0, label: "Desktop 100%" }, // 0 = fill container
+    desktop: { width: 1280, height: 800, label: "Desktop 1280×800" },
   };
 
   const state = {
@@ -52,17 +52,6 @@
     if (!viewport || !frame || state.status !== "ready") return;
 
     const device = DEVICES[state.device];
-    if (!device.width) {
-      // Desktop: the frame fills the viewport, no scaling.
-      frame.style.width = "100%";
-      frame.style.height = "100%";
-      frame.style.transform = "none";
-      viewport.classList.remove("is-scaled");
-      state.scale = 1;
-      syncViewportState();
-      return;
-    }
-
     const box = viewport.getBoundingClientRect();
     const scale = Math.min(
       1,

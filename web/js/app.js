@@ -24,7 +24,6 @@ import {
   state,
   syncBackdrop,
   t,
-  toggleMenu,
   updateScrollHint,
 } from "./core.js";
 import { loadApprovals } from "./approvals.js";
@@ -205,9 +204,6 @@ function bind() {
   );
   chat.addEventListener("touchmove", updateScrollHint, { passive: true });
 
-  $("#tools-btn").addEventListener("click", () =>
-    toggleMenu("#tools-btn", "#tools-menu")
-  );
   $("#settings-btn").addEventListener("click", () => {
     const modal = $("#settings-modal");
     if (modal && modal.hidden) {

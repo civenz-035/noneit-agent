@@ -6,132 +6,21 @@
  * while app.css / workspace.css wait for their Wave 3 split.
  */
 
-/* ---------- Session Workspace Picker: full-screen sheet ---------- */
-
-@media (max-width: 720px) {
-  .modal.sws-modal {
-    padding: 0;
-    align-items: stretch;
-  }
-
-  .sws-card {
-    width: 100vw;
-    height: 100dvh;
-    max-height: 100dvh;
-    border: 0;
-    border-radius: 0;
-  }
-
-  .sws-head {
-    padding: 10px 12px;
-  }
-
-  .sws-head h2 {
-    font-size: 14px;
-  }
-
-  /* Subtitle is decorative: drop it so the picker keeps vertical room. */
-  .sws-head p {
-    display: none;
-  }
-
-  .sws-pane-nodes {
-    min-width: 0;
-    padding: 10px 12px;
-    gap: 8px;
-  }
-
-  /* The node strip is a single horizontal row that sizes to its content (49px cards);
-   * the folder browser below takes the remaining height. */
-  .sws-node-list {
-    flex: 0 0 auto;
-  }
-
-  .sws-filter-input {
-    min-height: 40px;
-    font-size: 13px;
-  }
-
-  .sws-node-card {
-    width: 168px;
-    min-height: 44px;
-    padding: 8px 10px;
-  }
-
-  .sws-pane-browse {
-    padding: 10px 12px 12px;
-    gap: 10px;
-  }
-
-  .sws-bm-btn,
-  .sws-retry-btn,
-  #sws-go,
-  #sws-up {
-    min-height: 40px;
-    padding: 0 12px;
-    font-size: 12.5px;
-  }
-
-  .sws-path-input {
-    min-height: 40px;
-    font-size: 13px;
-  }
-
-  .sws-dir-row {
-    min-height: 44px;
-    padding: 0 10px;
-  }
-
-  .sws-foot {
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
-  }
-
-  .sws-foot-left {
-    flex: 1 1 100%;
-    flex-wrap: wrap;
-  }
-
-  /* Long SSH errors sit on their own line instead of squeezing the binding chip. */
-  .sws-foot-left .sws-error:not(:empty) {
-    flex: 1 1 100%;
-    line-height: 1.4;
-  }
-
-  .sws-binding-code {
-    max-width: min(60vw, 220px);
-  }
-
-  .sws-foot .modal-actions {
-    flex: 1 1 100%;
-    flex-wrap: wrap;
-  }
-
-  /* Primary action gets the full width: nothing is clipped or pushed off-screen. */
-  .sws-foot .modal-actions .chip-btn {
-    flex: 1 1 100%;
-    min-height: 44px;
-  }
-}
-
 /* ---------- Topbar workspace pill ---------- */
 
 @media (max-width: 720px) {
+  .topbar {
+    height: auto;
+    min-height: 52px;
+  }
+
   .sws-pill {
-    max-width: 128px;
-    padding: 2px 7px;
-    font-size: 11px;
+    max-width: min(240px, calc(100vw - 180px));
+    padding: 4px 8px;
   }
 
   .sws-pill-icon {
     flex: none;
-  }
-}
-
-@media (max-width: 420px) {
-  .sws-pill {
-    max-width: 92px;
   }
 }
 

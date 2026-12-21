@@ -355,10 +355,7 @@ export async function api(path, options = {}, _retried = false) {
 // ---------------------------------------------------------------- chrome
 
 export function closeMenus() {
-  for (const [button, menu] of [
-    ["#tools-btn", "#tools-menu"],
-    ["#settings-btn", "#settings-menu"],
-  ]) {
+  for (const [button, menu] of [["#settings-btn", "#settings-menu"]]) {
     const menuEl = $(menu);
     const btnEl = $(button);
     if (menuEl) menuEl.hidden = true;

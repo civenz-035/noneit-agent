@@ -292,9 +292,45 @@ def test_ui_assets_and_shared_sessions_workspace_field(tmp_path: Path, monkeypat
 
     css_res = client.get("/ui/css/workspace_picker.css")
     assert css_res.status_code == 200
+    css_text = css_res.text
+    assert "linear-gradient(135deg, #1769d2, #0b4faa)" in css_text
+    assert "overflow-wrap: anywhere" in css_text
+    assert "grid-template-columns: minmax(0, 5fr) minmax(0, 7fr)" in css_text
+    assert "@media (max-width: 639px)" in css_text
+    assert "height: 100dvh" in css_text
+    assert "grid-template-columns: minmax(0, 1fr)" in css_text
+    assert "overflow-y: auto" in css_text
+    assert "min-height: 180px" in css_text
+    mobile_css_res = client.get("/ui/css/mobile_fixes.css")
+    assert mobile_css_res.status_code == 200
+    assert "height: auto;" in mobile_css_res.text
+    assert "max-width: min(240px, calc(100vw - 180px))" in mobile_css_res.text
 
     js_res = client.get("/ui/js/workspace_picker.js")
     assert js_res.status_code == 200
+    js_text = js_res.text
+    assert "label: active.node" in js_text
+    assert "label: `${active.node} · ${folder}`" not in js_text
+    open_picker = js_text.index("async function open()")
+    assert js_text.index(
+        "if (state.sessionId) await refreshSessionWorkspace(state.sessionId);",
+        open_picker,
+    ) < js_text.index("await loadNodes();", open_picker)
+    assert "const ICONS =" in js_text
+    assert "https://" not in js_text
+
+    preview_js = client.get("/ui/js/preview_app.js")
+    assert preview_js.status_code == 200
+    for mode in (
+        "mobile: { width: 390, height: 844",
+        "tablet: { width: 820, height: 1180",
+        "desktop: { width: 1280, height: 800",
+    ):
+        assert mode in preview_js.text
+
+    files_js = client.get("/ui/js/files.js")
+    assert files_js.status_code == 200
+    assert 'mode === "folder" && window.PARWorkspacePicker?.open' in files_js.text
 
     sessions_res = client.get("/api/shared/sessions")
     assert sessions_res.status_code == 200

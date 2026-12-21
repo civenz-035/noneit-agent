@@ -901,6 +901,10 @@
   // ------------------------------------------------------------ picker
 
   async function openPicker(mode) {
+    if (mode === "folder" && window.PARWorkspacePicker?.open) {
+      return window.PARWorkspacePicker.open();
+    }
+
     files.picker.mode = mode;
     $("#ws-picker-hint").textContent = t(
       mode === "folder"
