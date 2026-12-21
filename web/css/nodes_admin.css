@@ -1,0 +1,300 @@
+/* Author `display` rules beat the UA `[hidden] { display: none }`. */
+.nodes-form[hidden],
+.nodes-test-result[hidden],
+.nodes-pubkeys-list[hidden],
+.nodes-error[hidden] {
+  display: none;
+}
+
+/* Manual SSH / self-host server admin UI (Settings → เซิร์ฟเวอร์ SSH). */
+
+.nodes-admin {
+  gap: 14px;
+}
+
+.nodes-toolbar {
+  order: -3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.nodes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nodes-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg);
+}
+
+.nodes-row.is-readonly {
+  background: var(--surface-2, var(--surface));
+}
+
+.nodes-row-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nodes-row-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.nodes-row-name {
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nodes-tag {
+  flex: none;
+  padding: 1px 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: lowercase;
+}
+
+.nodes-tag.is-manual {
+  border-color: rgba(96, 165, 250, 0.5);
+  color: #60a5fa;
+}
+
+.nodes-row-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nodes-row-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nodes-row-actions .tiny-btn {
+  padding: 4px 9px;
+  font-size: 11.5px;
+}
+
+.nodes-row-actions .tiny-btn.is-danger {
+  color: var(--danger);
+}
+
+.nodes-status {
+  order: -1;
+  margin: 0;
+  min-height: 14px;
+}
+
+.nodes-status.is-error,
+.nodes-error {
+  color: var(--danger);
+}
+
+/* Shown above the list so "Add server" is visible without scrolling. */
+.nodes-form {
+  order: -2;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.nodes-form-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.nodes-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.nodes-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.nodes-field-wide {
+  grid-column: 1 / -1;
+}
+
+.nodes-field input,
+.nodes-field select {
+  width: 100%;
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface-2, var(--surface));
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.nodes-field input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.nodes-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.nodes-form-spacer {
+  flex: 1;
+}
+
+.nodes-test-result {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.nodes-test-result.is-ok {
+  border-color: rgba(74, 222, 128, 0.45);
+  background: rgba(74, 222, 128, 0.1);
+  color: #4ade80;
+}
+
+.nodes-test-result.is-err {
+  border-color: rgba(248, 113, 113, 0.45);
+  background: rgba(248, 113, 113, 0.1);
+  color: #f87171;
+}
+
+.nodes-result-icon {
+  flex: none;
+  font-weight: 700;
+}
+
+.nodes-spinner {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--border);
+  border-top-color: #60a5fa;
+  border-radius: 50%;
+  animation: nodes-spin 0.7s linear infinite;
+}
+
+@keyframes nodes-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.nodes-pubkeys {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nodes-pubkeys-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nodes-pubkey-btn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  gap: 2px 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nodes-pubkey-btn:hover {
+  border-color: var(--muted);
+  background: var(--surface-3);
+}
+
+.nodes-pubkey-name {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.nodes-pubkey-val {
+  grid-column: 1 / -1;
+  font-size: 10.5px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nodes-pubkey-hint {
+  grid-row: 1;
+  grid-column: 2;
+  align-self: center;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+/* "+ Add server" shortcut inside the session workspace picker. */
+.sws-add-server {
+  width: 100%;
+  justify-content: center;
+  margin: 2px 0 8px;
+}
+
+@media (max-width: 640px) {
+  .nodes-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .nodes-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .nodes-row-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

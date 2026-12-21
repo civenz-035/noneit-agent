@@ -16,6 +16,7 @@
     <link rel="stylesheet" href="/ui/css/inspector.css" />
     <link rel="stylesheet" href="/ui/css/review.css" />
     <link rel="stylesheet" href="/ui/css/settings.css" />
+    <link rel="stylesheet" href="/ui/css/nodes_admin.css" />
     <link rel="stylesheet" href="/ui/css/providers_ui.css" />
     <link rel="stylesheet" href="/ui/css/workspace_picker.css" />
     <link rel="stylesheet" href="/ui/css/mobile_fixes.css" />
@@ -496,6 +497,10 @@
               <span class="settings-tab-icon" aria-hidden="true">🎙</span>
               <span data-i18n="เสียงและช่องทาง">เสียงและช่องทาง</span>
             </button>
+            <button class="settings-tab" type="button" role="tab" aria-selected="false" data-settings-tab="nodes">
+              <span class="settings-tab-icon" aria-hidden="true">🖥</span>
+              <span data-i18n="เซิร์ฟเวอร์ SSH">เซิร์ฟเวอร์ SSH</span>
+            </button>
           </nav>
 
           <div class="settings-content">
@@ -620,6 +625,78 @@
                   <span data-i18n="สถานะ WhatsApp / QR">สถานะ WhatsApp / QR</span>
                   <span aria-hidden="true">→</span>
                 </button>
+              </div>
+            </section>
+
+            <section class="settings-pane" data-settings-pane="nodes" role="tabpanel" hidden>
+              <div>
+                <h3 class="settings-section-title" data-i18n="เซิร์ฟเวอร์ SSH (Self-Host)">เซิร์ฟเวอร์ SSH (Self-Host)</h3>
+                <p class="settings-section-desc" data-i18n="เพิ่ม แก้ไข ลบ และทดสอบการเชื่อมต่อเซิร์ฟเวอร์ SSH ที่กำหนดเอง">เพิ่ม แก้ไข ลบ และทดสอบการเชื่อมต่อเซิร์ฟเวอร์ SSH ที่กำหนดเอง</p>
+              </div>
+              <div class="settings-group nodes-admin" id="nodes-admin">
+                <div class="nodes-toolbar">
+                  <button id="nodes-add-btn" class="chip-btn btn-primary" type="button" data-i18n="+ เพิ่มเซิร์ฟเวอร์">+ เพิ่มเซิร์ฟเวอร์</button>
+                  <button id="nodes-refresh-btn" class="icon-btn ghost" type="button" data-i18n-title="รีเฟรช" title="รีเฟรช">↻</button>
+                </div>
+                <div id="nodes-list" class="nodes-list">
+                  <p class="empty" data-i18n="กำลังโหลด...">กำลังโหลด...</p>
+                </div>
+                <p id="nodes-status" class="nodes-status muted tiny" role="status"></p>
+
+                <form id="node-form" class="nodes-form" hidden novalidate>
+                  <span id="node-form-title" class="nodes-form-title" data-i18n="เพิ่มเซิร์ฟเวอร์ใหม่">เพิ่มเซิร์ฟเวอร์ใหม่</span>
+                  <div class="nodes-form-grid">
+                    <label class="nodes-field">
+                      <span data-i18n="Node ID">Node ID</span>
+                      <input id="node-id" type="text" maxlength="48" placeholder="vps-demo" autocomplete="off" spellcheck="false" />
+                    </label>
+                    <label class="nodes-field">
+                      <span data-i18n="Host">Host</span>
+                      <input id="node-host" type="text" placeholder="198.51.100.10" autocomplete="off" spellcheck="false" />
+                    </label>
+                    <label class="nodes-field">
+                      <span data-i18n="Port">Port</span>
+                      <input id="node-port" type="number" min="1" max="65535" value="22" />
+                    </label>
+                    <label class="nodes-field">
+                      <span data-i18n="User">User</span>
+                      <input id="node-user" type="text" placeholder="admin" autocomplete="off" spellcheck="false" />
+                    </label>
+                    <label class="nodes-field nodes-field-wide">
+                      <span data-i18n="Private Key Path">Private Key Path</span>
+                      <input id="node-key" type="text" placeholder="~/.ssh/id_ed25519" autocomplete="off" spellcheck="false" />
+                    </label>
+                    <label class="nodes-field">
+                      <span data-i18n="Platform">Platform</span>
+                      <select id="node-platform">
+                        <option value="">auto</option>
+                        <option value="posix">POSIX</option>
+                        <option value="windows">Windows</option>
+                        <option value="android">Android</option>
+                      </select>
+                    </label>
+                    <label class="nodes-field">
+                      <span data-i18n="Role">Role</span>
+                      <input id="node-role" type="text" placeholder="production" autocomplete="off" />
+                    </label>
+                  </div>
+                  <p id="node-form-error" class="nodes-error tiny" role="alert" hidden></p>
+                  <div id="node-test-result" class="nodes-test-result" role="status" hidden></div>
+                  <div class="nodes-form-actions">
+                    <button id="node-test-btn" class="chip-btn" type="button" data-i18n="ทดสอบการเชื่อมต่อ">ทดสอบการเชื่อมต่อ</button>
+                    <span class="nodes-form-spacer"></span>
+                    <button id="node-cancel-btn" class="chip-btn ghost" type="button" data-i18n="ยกเลิก">ยกเลิก</button>
+                    <button id="node-save-btn" class="chip-btn btn-primary" type="submit" data-i18n="บันทึก">บันทึก</button>
+                  </div>
+                </form>
+
+                <div class="nodes-pubkeys">
+                  <button id="nodes-pubkeys-toggle" class="settings-action-btn" type="button" aria-expanded="false">
+                    <span data-i18n="แสดง Public Key (คัดลอกไปใส่ authorized_keys)">แสดง Public Key (คัดลอกไปใส่ authorized_keys)</span>
+                    <span aria-hidden="true">🔑</span>
+                  </button>
+                  <div id="nodes-pubkeys-list" class="nodes-pubkeys-list" hidden></div>
+                </div>
               </div>
             </section>
           </div>
@@ -955,6 +1032,7 @@
     <script src="/ui/js/browser.js"></script>
     <script src="/ui/js/terminal.js"></script>
     <script src="/ui/js/workspace_picker.js"></script>
+    <script src="/ui/js/settings_custom_nodes.js"></script>
     <script src="/ui/js/review.js"></script>
     <script type="module" src="/ui/js/voice.js"></script>
     <script type="module" src="/ui/js/app.js"></script>

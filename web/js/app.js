@@ -223,6 +223,10 @@ function bind() {
   for (const tab of document.querySelectorAll("[data-settings-tab]")) {
     tab.addEventListener("click", () => selectSettingsTab(tab.dataset.settingsTab));
   }
+  // Lets classic scripts (e.g. settings_custom_nodes.js) open Settings on a tab.
+  document.addEventListener("par:open-settings", (event) => {
+    openSettingsModal(event.detail && event.detail.tab);
+  });
   for (const card of document.querySelectorAll("[data-approval-mode]")) {
     card.addEventListener("click", () => {
       saveApprovalSetting(card.dataset.approvalMode);
@@ -486,6 +490,7 @@ async function init() {
   if (window.PARTerminal) window.PARTerminal.init();
   if (window.PARTraces) window.PARTraces.init({ fetchJson: api });
   if (window.PARChannels) window.PARChannels.init({ fetchJson: api });
+  if (window.PARSettingsNodes) window.PARSettingsNodes.init({ fetchJson: api });
   if (window.PARScheduler) window.PARScheduler.init({ fetchJson: api });
   if (window.PARWorkspace) window.PARWorkspace.init();
 

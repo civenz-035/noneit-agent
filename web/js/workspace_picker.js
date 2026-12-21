@@ -184,7 +184,11 @@
       state.nodeFilter = filterInput.value.trim().toLowerCase();
       renderNodes();
     });
-    leftPane.append(leftHead, filterInput, el("div", "sws-node-list", undefined, { id: "sws-node-grid" }));
+    const addServerBtn = makeBtn("sws-add-server", "chip-btn sws-add-server", `+ ${t("เพิ่มเซิร์ฟเวอร์")}`, () => {
+      close();
+      if (window.PARSettingsNodes) window.PARSettingsNodes.openAdd();
+    }, t("เพิ่มเซิร์ฟเวอร์ SSH ที่กำหนดเอง"));
+    leftPane.append(leftHead, filterInput, addServerBtn, el("div", "sws-node-list", undefined, { id: "sws-node-grid" }));
 
     // Right pane: shortcuts + path + folder table
     const rightPane = el("section", "sws-pane-browse");

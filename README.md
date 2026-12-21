@@ -76,6 +76,15 @@ Open **Settings → Standard Settings** to configure:
 - Scheduler options and workspace root
 - Terminal tab toggle and host/port
 
+## SSH / Self-Host Servers
+
+Open **Settings → เซิร์ฟเวอร์ SSH (SSH Servers)** to manage manual SSH nodes stored in `data/nodes/manual_nodes.json`:
+- Add / edit / delete custom servers (`Node ID`, `Host`, `Port`, `User`, private key path, `Platform`, `Role`)
+- **Test connection** probes the target and reports `platform` + `home_dir`, or the failing stage (`[connect]`, `[auth]`, `[sftp]`)
+- **Public keys** lists `~/.ssh/*.pub` and click-to-copies a key for pasting into `authorized_keys`
+- Auto-discovered nodes from `.env` / `~/.ssh/config` are listed read-only (`discovered` / `env`)
+- The workspace picker's left panel has a **+ Add server** shortcut that opens this form directly
+
 ## Update Notifications & One-Click Update
 
 The UI checks the configured git remote (`origin`, or `upstream` if `origin` is unset):
