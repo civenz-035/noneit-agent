@@ -14,18 +14,6 @@ from app.workspace.protocol import (
 )
 
 
-def _resolve_in_workspace(workspace_root: Path, rel_path: str) -> Path:
-    """Resolve a relative path and ensure it stays inside workspace_root."""
-    candidate = (workspace_root / rel_path).resolve()
-    try:
-        candidate.relative_to(workspace_root)
-    except ValueError as exc:
-        raise PermissionError(
-            f"Access denied: '{rel_path}' is outside workspace root"
-        ) from exc
-    return candidate
-
-
 class ReadFileArgs(BaseModel):
     path: str = Field(
         ...,
@@ -64,17 +52,6 @@ class ReadFileTool(BaseTool):
         self.backend: WorkspaceBackend = workspace_backend or LocalWorkspaceBackend(
             self.workspace_root
         )
-
-    def _resolve_safe_path(self, rel_path: str) -> Path:
-        """Resolve path and verify it stays inside workspace_root."""
-        candidate = (self.workspace_root / rel_path).resolve()
-        try:
-            candidate.relative_to(self.workspace_root)
-        except ValueError as exc:
-            raise PermissionError(
-                f"Access denied: '{rel_path}' is outside workspace root"
-            ) from exc
-        return candidate
 
     async def run(
         self,
@@ -168,22 +145,6 @@ class WriteFileTool(BaseTool):
         self.backend: WorkspaceBackend = workspace_backend or LocalWorkspaceBackend(
             self.workspace_root, protected_dirs=self.protected_dirs
         )
-
-    def _resolve_safe_path(self, rel_path: str) -> Path:
-        candidate = (self.workspace_root / rel_path).resolve()
-        try:
-            candidate.relative_to(self.workspace_root)
-        except ValueError as exc:
-            raise PermissionError(
-                f"Access denied: '{rel_path}' is outside workspace root"
-            ) from exc
-        for protected in self.protected_dirs:
-            if candidate == protected or protected in candidate.parents:
-                raise PermissionError(
-                    f"'{rel_path}' is protected: system prompt files can only be "
-                    "edited from Settings > Prompt (SOUL.md / AGENTS.md)"
-                )
-        return candidate
 
     async def run(
         self,

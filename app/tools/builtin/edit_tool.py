@@ -56,22 +56,6 @@ class EditFileTool(BaseTool):
             self.workspace_root, protected_dirs=self.protected_dirs
         )
 
-    def _resolve_safe_path(self, rel_path: str) -> Path:
-        candidate = (self.workspace_root / rel_path).resolve()
-        try:
-            candidate.relative_to(self.workspace_root)
-        except ValueError as exc:
-            raise PermissionError(
-                f"Access denied: '{rel_path}' is outside workspace root"
-            ) from exc
-        for protected in self.protected_dirs:
-            if candidate == protected or protected in candidate.parents:
-                raise PermissionError(
-                    f"'{rel_path}' is protected: system prompt files can only be "
-                    "edited from Settings > Prompt (SOUL.md / AGENTS.md)"
-                )
-        return candidate
-
     async def run(
         self,
         path: str,

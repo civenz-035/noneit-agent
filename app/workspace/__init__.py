@@ -146,7 +146,6 @@ __all__ = [
     "close_shared_ssh_pool",
     "create_workspace_backend",
     "default_nodes_dirs",
-    "default_manual_store",
     "default_ssh_config_path",
     "expand_posix_defaults",
     "get_default_manual_store",

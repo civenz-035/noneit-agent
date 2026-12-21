@@ -1,5 +1,5 @@
 ---
-description: ปิด session — รัน script สรุปสถานะและอัปเดต session_joint.md
+description: ปิด session — รัน script สรุปสถานะและอัปเดต session-joint.md
 ---
 
 Summarise this session for the next agent. Follow the steps in order; do not skip step 1.
@@ -7,10 +7,10 @@ Summarise this session for the next agent. Follow the steps in order; do not ski
 1. Run the helper script that owns the mechanical facts:
    `python scripts/handoff.py --write --tests`
    It rewrites the block between `HANDOFF:FACTS:START` and `HANDOFF:FACTS:END` in
-   `session_joint.md` with today's date, current commit, dirty-file count and the
+   `session-joint.md` with today's date, current commit, dirty-file count and the
    pytest result. Never edit that block by hand.
 
-2. Read `session_joint.md` and update only the sections whose facts changed:
+2. Read `session-joint.md` and update only the sections whose facts changed:
    - **สถานะปัจจุบัน** — what works now that did not before
    - **ต้องทำด่วน** — max 3 items, each naming a file path
    - **ปัญหา / ข้อจำกัด** — new limits, risks, failed attempts
@@ -22,7 +22,8 @@ Summarise this session for the next agent. Follow the steps in order; do not ski
 3. Verify the block is fresh: `python scripts/handoff.py --check` must exit 0.
 
 4. Commit and push:
-   `git add -A && git commit -m "docs: short summary what were done in this session <date>" && git push`
+   Check for dirty files: `git status -sb`
+   Then add only the handoff file: `git add session-joint.md && git commit -m "docs: short summary what were done in this session <date>" && git push`
 
 5. Reply with a 6-line summary: done / broken / next 3 / files touched / tests / commit.
 

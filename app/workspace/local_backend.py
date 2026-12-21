@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 from typing import Iterable, List, Optional
 
-from app.tools.process_bridge import CommandTimeout, run_capture
+from app.core.process_bridge import CommandTimeout, run_capture
 from app.workspace.protocol import (
     CommandResult,
     DEFAULT_SHELL_TIMEOUT,

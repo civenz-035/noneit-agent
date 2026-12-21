@@ -18,11 +18,19 @@ qa_cli_tmp*.txt
 
 docs/
 session-joint.md
-AGENTS.md
 
+# Temp/scratch files
+app/temp/
+**/qr-*.png
+**/qr-*.png.b64
+web/test/
 
+# Private downstream files (never commit to public repo)
+PROJECT_CONTEXT.md
+.opencode/commands/ship-upstream.md
 
 # WhatsApp Gateway
+
 whatsapp-gateway/node_modules/
 whatsapp-gateway/auth_info_baileys/
 whatsapp-gateway/auth_info_baileys.bak*/

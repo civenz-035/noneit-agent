@@ -15,20 +15,8 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
-# Import from modules directly (before any app.workspace package import)
-# to avoid circular import: local_backend <-> edit_tool
-import importlib.util
-spec = importlib.util.spec_from_file_location("manual_nodes", REPO_ROOT / "app" / "workspace" / "manual_nodes.py")
-manual_nodes_mod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(manual_nodes_mod)  # type: ignore
-ManualNodeError = manual_nodes_mod.ManualNodeError
-ManualNodeStore = manual_nodes_mod.ManualNodeStore
-
-spec2 = importlib.util.spec_from_file_location("node_mesh", REPO_ROOT / "app" / "workspace" / "node_mesh.py")
-node_mesh_mod = importlib.util.module_from_spec(spec2)
-spec2.loader.exec_module(node_mesh_mod)  # type: ignore
-NodeDescriptor = node_mesh_mod.NodeDescriptor
-NodeMeshResolver = node_mesh_mod.NodeMeshResolver
+# Standard package imports (circular import resolved via app.core.process_bridge)
+from app.workspace import ManualNodeError, ManualNodeStore, NodeDescriptor, NodeMeshResolver
 
 
 @pytest.fixture
@@ -208,7 +196,6 @@ class TestManualNodeFileStorage:
 class TestResolverIntegration:
     """Test manual nodes integrate with NodeMeshResolver."""
 
-    @pytest.mark.skip(reason="Circular import prevents app.workspace import")
     def test_manual_nodes_have_source_manual(
         self, tmp_store: ManualNodeStore
     ) -> None:
@@ -224,7 +211,6 @@ class TestResolverIntegration:
         finally:
             del os.environ["NONEIT_MANUAL_NODES_PATH"]
 
-    @pytest.mark.skip(reason="Circular import prevents app.workspace import")
     def test_manual_nodes_priority_over_ssh_config(self, tmp_store: ManualNodeStore) -> None:
         # This test verifies that manual nodes don't conflict with discovery
         # In practice, manual nodes are loaded first and others are skipped if ID matches
@@ -240,7 +226,6 @@ class TestResolverIntegration:
         finally:
             del os.environ["NONEIT_MANUAL_NODES_PATH"]
 
-    @pytest.mark.skip(reason="Circular import prevents app.workspace import")
     def test_manual_node_bookmarks_as_tuples(self, tmp_store: ManualNodeStore) -> None:
         tmp_store.upsert({
             "node_id": "vps-demo",
@@ -264,7 +249,6 @@ class TestResolverIntegration:
 class TestAPIContract:
     """Test that serialization matches API contract expected by frontend."""
 
-    @pytest.mark.skip(reason="Circular import prevents app.api.routes import")
     def test_descriptor_serialization(self, tmp_store: ManualNodeStore) -> None:
         from app.api.routes.workspace_nodes import _serialize_node
         
