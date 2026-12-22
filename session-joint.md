@@ -1,8 +1,8 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-22 23:12 · commit `3c95878` (master)
-> **Dirty files:** 0 · **Last commit:** fix: recover truncated tool JSON and increase step default
+> **Updated:** 2026-12-22 23:13 · commit `b92e2d5` (master)
+> **Dirty files:** 0 · **Last commit:** docs: session summary 2026-12-22
 > **Tests:** 455 passed
 <!-- HANDOFF:FACTS:END -->
 
