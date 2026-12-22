@@ -1,9 +1,9 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-22 23:13 · commit `b92e2d5` (master)
-> **Dirty files:** 0 · **Last commit:** docs: session summary 2026-12-22
-> **Tests:** 455 passed
+> **Updated:** 2026-12-22 23:25 · commit `3819fe5` (master)
+> **Dirty files:** 0 · **Last commit:** docs: refresh session summary facts 2026-12-22
+> **Tests:** (run `python scripts/handoff.py --write --tests` to update)
 <!-- HANDOFF:FACTS:END -->
 
 ## Current Status
