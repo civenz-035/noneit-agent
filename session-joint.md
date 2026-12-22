@@ -1,49 +1,49 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-22 14:03 · commit `2336c22` (master)
-> **Dirty files:** 0 · **Last commit:** chore(tests): remove downstream-only test_par_cli.py
-> **Tests:** 438 passed
+> **Updated:** 2026-12-22 18:24 · commit `bc8209d` (master)
+> **Dirty files:** 9 · **Last commit:** docs: session summary 2026-12-22
+> **Tests:** 447 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## Current Status
 
-- Phase 2 modularization is complete: every code/style module stays under 600 lines; the only exception is the flat i18n dictionary `web/js/locales/en.js` (614 lines).
-- Backend split: workspace preview and node mesh logic now live in focused modules (`node_discovery.py`, `node_mesh.py`, `preview_detect.py`, `workspace_preview.py`).
-- Frontend split: CSS is divided into domain files (chat, composer/voice, files/nav, panels, preview/theme, tools/drawers, workspace, picker, terminal) and JS helpers are split into `composer_attachments.js`, `files_ops.js`, `inspector_dom.js`, `providers_updates.js`, `voice_*` and `workspace_*`.
-- Latest split modules load in dependency order; all `/ui/` assets return 200 on the initial shell load.
-- WSL `.venv` is installed; full suite passes there: **438 passed**.
-- Removed `tests/test_par_cli.py` (no `par/` CLI package in this repo).
-- Real-browser shell check on `http://127.0.0.1:8137/ui/` passed static assets (`63× 200`), `100dvh` viewport lock (`499px`), and `#chat` scrolling.
+- **Phase 1 Stabilization COMPLETE**: Repo-root `AGENTS.md` is now protected from accidental tool overwrites.
+- `PromptFiles.write()` now raises `ValueError` when `prompts_dir` points to the repo root.
+- `resolve_local_path()` properly handles individual protected files (not just directories).
+- `create_default_registry()` adds `repo_root/AGENTS.md` and `repo_root/.git` to protected paths.
+- Handoff filename fixed: `session_joint.md` → `session-joint.md` in `app/commands/registry.py` and `data/commands/handoffs.md`.
+- WSL Git CRLF alignment: `core.autocrlf=true` set locally to eliminate phantom diffs.
+- New test module `tests/test_agent_readiness.py` (9 tests) validates all guards.
+- Full suite: **447 passed** (438 existing + 9 new).
 
 ## Do First
 
-1. Run an authenticated real-browser flow pass on the split UI (`web/index.html`, `web/js/providers_ui.js`, `web/js/workspace_controls.js`) — unauthenticated load currently hits `4× 401` on bootstrap fetches.
-2. Confirm whether bootstrap fetches (`/api/agent/workspace/root`, `/api/agent/approvals`, `/api/settings/providers`, `/api/updates/status`) should wait for auth before firing when `auth_required` is `true`.
-3. Confirm the deploy target for `deploy/noneit-agent.service`; upstream has no app deploy script.
+1. Review and commit Phase 1 changes (see Changelog for files).
+2. Run authenticated UI flow to verify no regressions from security changes.
+3. Optionally commit the pre-existing UI i18n edits (`web/js/locales/en.js`, `web/js/workspace_picker.js`) separately.
 
 ## Issues / Limits
 
-- Running Windows pytest from the UNC WSL path (`\\wsl.localhost\...`) makes SQLite fail with `database is locked` on `data/*.db`; run tests in WSL `.venv` instead.
-- Upstream has no app deploy script: `deploy/deploy_lightsail.sh` was removed in `c777d1b`.
-- Browser verification confirmed the unauthenticated shell (`63× 200`, `100dvh` PASS, `#chat` scroll PASS), but 4 protected bootstrap fetches returned `401` behind the sign-in modal; post-login interactive verification is still pending.
+- 2 pre-existing UI i18n edits still dirty: `web/js/locales/en.js:545`, `web/js/workspace_picker.js:179` — NOT touched by Phase 1.
+- Phase 2 pre-login 401 issue still pending (bootstrap fetches fire before auth check).
+- Deploy script removed upstream; no app deploy target configured.
 
 ## Backlog
 
-- Guard the 4 bootstrap fetches behind `authenticated` state (or `auth_required === false`) to eliminate `401` console errors on the sign-in screen.
-- Exercise changed UI flows in an authenticated browser session: Settings providers/updates, Files, Preview, workspace picker, composer attachments/settings, inspector, terminal/review drawers.
+- Phase 2: Guard bootstrap fetches behind `authenticated` state to eliminate 401s.
+- Exercise UI flows in authenticated browser session.
 - Decide deployment target and verify `/api/health` after deploy.
 
 ## Changelog
 
-- `2336c22` chore(tests): remove downstream-only test_par_cli.py
-- `a5263a0` docs: refresh handoff and test status 2026-12-22
-- `e263a58` Update from ML AI Code
-- `0402d09` refactor(foundation): resolve workspace circular import, unlock tests, sanitize git index
-- `8e16643` fix(handoff): exclude skipped tests from pass count
-- `a3de51e` fix(ui): improve mobile workspace and preview behavior
-- `355fc69` fix(preview): bind workspace dev servers to APP_HOST for remote previews
-- `6514a5e` docs: Phase 4B manual SSH server settings UI, test connection, picker shortcut 2026-12-21
+- (uncommitted) `app/core/prompt_files.py` — repo-root write guard
+- (uncommitted) `app/workspace/security.py` — protected file handling fix
+- (uncommitted) `app/tools/builtin/__init__.py` — add AGENTS.md + .git to protected
+- (uncommitted) `app/commands/registry.py` — fix session_joint.md typo
+- (uncommitted) `data/commands/handoffs.md` — fix session_joint.md typo
+- (uncommitted) `.gitignore` — remove stale session-joint.md ignore rule
+- (uncommitted) `tests/test_agent_readiness.py` — new Phase 1 test module
 
 ## Notes
 
