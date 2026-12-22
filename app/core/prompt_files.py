@@ -180,7 +180,25 @@ class PromptFiles:
         return {name: self._read_one(name) for name in MANAGED_FILES}
 
     def write(self, name: str, content: str) -> Dict[str, object]:
-        """Replace one prompt file, enforcing the size cap and UTF-8 text."""
+        """Replace one prompt file, enforcing the size cap and UTF-8 text.
+
+        Raises ValueError if prompts_dir resolves to the application repo root,
+        which would dangerously overwrite contributor files like AGENTS.md.
+        """
+        # Guard: refuse to write if prompts_dir points to the repo root
+        # This protects the contributor <repo_root>/AGENTS.md from being overwritten
+        # when PROMPTS_DIR is misconfigured to "." or the repo root.
+        from app.config import get_settings
+
+        repo_root = Path(__file__).resolve().parent.parent.parent
+        prompts_dir_resolved = self.directory.resolve()
+        if prompts_dir_resolved == repo_root:
+            raise ValueError(
+                f"Refusing to write prompt files to repository root ({repo_root}). "
+                "PROMPTS_DIR must not point to the application repo root. "
+                "This protects contributor files like AGENTS.md from being overwritten."
+            )
+
         target = self.path_for(name)
         if not isinstance(content, str):
             raise ValueError("content must be a string")

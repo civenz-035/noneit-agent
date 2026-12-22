@@ -89,9 +89,17 @@ def resolve_local_path(
         ) from exc
 
     if protected_dirs:
-        for directory in protected_dirs:
-            protected = Path(directory).resolve()
-            if candidate == protected or protected in candidate.parents:
+        for item in protected_dirs:
+            protected = Path(item).resolve()
+            # Support both individual files and directories in protected list
+            if candidate == protected:
+                # Exact match: file or directory
+                raise PermissionError(
+                    f"'{user_path}' is protected: system prompt files can only be "
+                    "edited from Settings > Prompt (SOUL.md / AGENTS.md)"
+                )
+            if protected.is_dir() and protected in candidate.parents:
+                # Directory match: candidate is inside a protected directory
                 raise PermissionError(
                     f"'{user_path}' is protected: system prompt files can only be "
                     "edited from Settings > Prompt (SOUL.md / AGENTS.md)"

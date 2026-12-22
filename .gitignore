@@ -17,7 +17,6 @@ data/*
 qa_cli_tmp*.txt
 
 docs/
-session-joint.md
 
 # Temp/scratch files
 app/temp/

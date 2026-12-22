@@ -40,7 +40,7 @@ Create a concise end-of-session handoff summary for this project:
    - What was completed in this session
    - Issues or blockers encountered
    - Urgent next steps for the next session
-3. If `scripts/handoff.py` exists, run `python scripts/handoff.py --write --tests` to update `session_joint.md` facts block.
+3. If `scripts/handoff.py` exists, run `python scripts/handoff.py --write --tests` to update `session-joint.md` facts block.
 4. Keep the reply crisp and actionable. Extra context from user: $ARGUMENTS
 """,
 }

@@ -40,11 +40,20 @@ def create_default_registry(
     workspace_backend: Optional[WorkspaceBackend] = None,
 ) -> ToolRegistry:
     """Create a ToolRegistry pre-populated with general-purpose builtin tools."""
+    from app.core.prompt_files import PromptFiles
+
     registry = ToolRegistry()
     registry.register(GetCurrentTimeTool())
     registry.register(CalculatorTool())
     root = Path(workspace_root).resolve() if workspace_root else get_settings().workspace_root
+
+    # Protect: prompts_dir, repo_root/AGENTS.md, and repo_root/.git
     protected = [get_settings().prompts_dir]
+    # Resolve the application repo root dynamically (no hardcoded paths)
+    # __file__ is app/tools/builtin/__init__.py -> 3 parents up = repo root
+    repo_root = Path(__file__).resolve().parents[3]
+    protected.append(repo_root / "AGENTS.md")  # Contributor rules file
+    protected.append(repo_root / ".git")  # Git metadata
     registry.register(
         ReadFileTool(workspace_root=root, workspace_backend=workspace_backend)
     )
