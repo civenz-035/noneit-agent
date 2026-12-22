@@ -92,7 +92,7 @@ def test_ui_includes_model_picker():
     html = client.get("/ui/").text
     js = client.get("/ui/js/app.js").text
     settings_js = client.get("/ui/js/settings.js").text
-    composer = client.get("/ui/js/composer.js").text
+    composer = client.get("/ui/js/composer.js").text + client.get("/ui/js/composer_attachments.js").text
     assert 'id="model-picker"' in html
     assert 'id="model-menu"' in html
     assert 'id="attach-btn"' in html

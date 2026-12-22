@@ -26,8 +26,11 @@ app/temp/
 web/test/
 
 # Private downstream files (never commit to public repo)
-PROJECT_CONTEXT.md
-.opencode/commands/ship-upstream.md
+/PROJECT_CONTEXT.md
+/.opencode/commands/ship-upstream.md
+/skills/session-summary/
+/skills/ship-upstream/
+/skills/verify-and-deploy/
 
 # WhatsApp Gateway
 

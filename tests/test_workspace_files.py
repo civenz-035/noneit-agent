@@ -318,8 +318,12 @@ def test_default_context_budget_keeps_attachment_sized_workspace_context():
 
 def test_ui_wires_folder_attachments_drag_drop_and_context_menu():
     web = Path(__file__).resolve().parents[1] / "web" / "js"
-    composer = (web / "composer.js").read_text(encoding="utf-8")
-    files = (web / "files.js").read_text(encoding="utf-8")
+    composer = (web / "composer.js").read_text(encoding="utf-8") + (
+        web / "composer_attachments.js"
+    ).read_text(encoding="utf-8")
+    files = (web / "files.js").read_text(encoding="utf-8") + (
+        web / "files_ops.js"
+    ).read_text(encoding="utf-8")
 
     assert "/api/agent/workspace/attach" in composer
     assert "/api/agent/workspace/upload" in composer

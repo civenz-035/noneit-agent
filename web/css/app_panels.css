@@ -1,0 +1,480 @@
+.dropdown-action:hover {
+  background: var(--surface-3);
+}
+
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.62);
+}
+
+.modal[hidden] {
+  display: none;
+}
+
+.modal-card {
+  width: min(820px, 100%);
+  height: min(78vh, 720px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.modal-head h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.modal-head p {
+  margin: 4px 0 0;
+}
+
+.prompt-tabs {
+  display: flex;
+  gap: 6px;
+}
+
+.prompt-tab {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.prompt-tab.is-active {
+  background: var(--surface-3);
+  border-color: #3a3a3a;
+  color: var(--text);
+}
+
+.prompt-editor {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  resize: none;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Cascadia Mono", Consolas, "Courier New", monospace;
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.prompt-editor:focus {
+  outline: none;
+  border-color: #434343;
+}
+
+.modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.chip-btn.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #101010;
+}
+
+.chip-btn.btn-primary:hover {
+  background: #ffffff;
+}
+
+.chip-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+@media (max-width: 560px) {
+  .modal {
+    padding: 0;
+  }
+
+  .modal-card {
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+    border: none;
+  }
+}
+
+.wa-modal-card {
+  width: min(560px, 100%);
+  height: auto;
+  max-height: 86vh;
+}
+
+.wa-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px;
+  overflow-y: auto;
+}
+
+.wa-status-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.wa-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--surface-2, #2a2b2f);
+  color: var(--text, #e6e7ea);
+}
+
+.wa-badge.is-ok {
+  background: rgba(52, 211, 153, 0.16);
+  color: #6ee7b7;
+}
+
+.wa-badge.is-warn {
+  background: rgba(251, 191, 36, 0.16);
+  color: #fcd34d;
+}
+
+.wa-badge.is-err {
+  background: rgba(248, 113, 113, 0.16);
+  color: #fca5a5;
+}
+
+.wa-qr-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #111827;
+}
+
+/* An author `display` rule beats the UA `[hidden] { display: none }`, so the
+   QR frame stayed visible after pairing and showed a broken image. */
+.wa-qr-box[hidden] {
+  display: none;
+}
+
+.wa-qr-box img {
+  width: 220px;
+  height: 220px;
+  object-fit: contain;
+}
+
+.wa-test-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border, #2e3035);
+}
+
+.wa-test-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+/* ---------- traces drawer ---------- */
+
+body.traces-open #traces-drawer {
+  transform: translateX(0);
+}
+
+.trace-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.trace-list,
+.trace-detail,
+.trace-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.trace-detail {
+  flex: 1;
+}
+
+.trace-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: left;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+}
+
+.trace-card:hover,
+.trace-card:focus-visible {
+  border-color: rgba(217, 178, 106, 0.45);
+  outline: none;
+}
+
+.trace-card-head,
+.trace-detail-head,
+.trace-step-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.trace-card-title {
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.trace-card-meta {
+  line-height: 1.3;
+}
+
+.trace-id {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 60%;
+}
+
+.trace-stop {
+  font-size: 10px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--muted);
+}
+
+.trace-stop.final_answer {
+  color: var(--ok);
+}
+
+.trace-stop.awaiting_approval {
+  color: var(--warn);
+}
+
+.trace-stop.error,
+.trace-stop.cancelled,
+.trace-stop.timeout,
+.trace-stop.max_steps,
+.trace-stop.budget_exceeded {
+  color: var(--danger);
+}
+
+.trace-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.trace-summary-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.trace-step {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-left: 2px solid var(--border);
+  background: var(--surface);
+  border-radius: 0 8px 8px 0;
+}
+
+.trace-step strong {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.trace-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.trace-tools code {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--surface-3);
+  color: var(--warn);
+}
+
+.trace-error {
+  margin: 0;
+  padding: 8px;
+  border-radius: 8px;
+  background: rgba(217, 122, 122, 0.08);
+  color: var(--danger);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.trace-raw {
+  font-size: 11px;
+}
+
+.trace-raw summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.trace-raw pre {
+  margin: 6px 0 0;
+  padding: 8px;
+  max-height: 260px;
+  overflow: auto;
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--faint);
+}
+
+/* ---------- slash command menu (composer) ---------- */
+
+.slash-menu {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: calc(100% + 8px);
+  z-index: 40;
+  max-height: min(46vh, 340px);
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+}
+
+.slash-menu[hidden] {
+  display: none;
+}
+
+.slash-item {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  text-align: left;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.slash-item:hover,
+.slash-item.is-active {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.slash-name {
+  flex: 0 0 auto;
+  font-family: var(--mono, monospace);
+  color: var(--text);
+}
+
+.slash-desc {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--faint);
+}
+
+@media (max-width: 520px) {
+  .slash-desc {
+    display: none;
+  }
+}
+
+/* ---------- scheduler drawer ---------- */
+
+body.scheduler-open #scheduler-drawer {
+  transform: translateX(0);
+}
+
+.scheduler-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.scheduler-form .field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.scheduler-form textarea,
+.scheduler-form input,
+.scheduler-form select {
+  font: inherit;
+  color: inherit;
+  background: var(--bg, #14161a);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+

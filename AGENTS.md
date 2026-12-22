@@ -105,8 +105,10 @@ Files worth knowing first:
 ## Conventions
 
 1. **One feature = one module.** A new capability gets its own file, not another block inside an existing one.
-2. **File budget ~600 lines.** Past that, split by domain before adding more.
-   Current watchlist: `web/js/app.js` (~1,260) and `app/api/routes/agent.py` (~1,270). They are the next two to split.
+2. **File budget < 600 lines.** No `.py`, `.css` or `.js` file under `app/` or `web/`
+   may reach 600 lines (the only exception is the flat i18n dictionary
+   `web/js/locales/en.js`). Split by domain, bridging shared helpers through a single
+   `window.PAR*Core` namespace and keeping helper sub-modules loaded before their consumer.
 3. **Routes stay thin.** `app/api/routes/*` validates input and calls core/services; no business logic, no SQL.
 4. **Tools never reach into each other.** Shared helpers live in `app/tools/builtin/_shared.py` or a dedicated module.
 5. **UI has no build step and no CDN.** Split JS with native ES modules when needed, not a bundler.
@@ -157,8 +159,12 @@ Files worth knowing first:
   proxy; restrict access with Tailscale ACLs.
 - **No dotenv magic.** A new variable needs a line in `app/config.py`, `.env.example` (name +
   comment, never a value), and the README table if it is user-facing.
-- **`web/index.html` loads classic `<script>` tags in order** (`composer.js`, `channels.js`, `app.js`),
-  not modules; keep that order when adding a file, or switch to `type="module"` deliberately.
+- **`web/index.html` loads classic `<script>` tags in order** (helper sub-modules such as
+  `composer_attachments.js`, `files_ops.js`, `inspector_dom.js`, `workspace.js` +
+  `workspace_controls.js`, `workspace_picker_helpers.js`, `providers_updates.js` before their
+  consumers, with `channels.js` and `app.js` last), not modules; keep that order when adding
+  a file, or switch to `type="module"` deliberately. `voice.js` is an ES module importing
+  `voice_text.js`, `voice_tts.js` and `voice_recognition.js`.
 - **Gateways run as separate services** (`deploy/whatsapp-gateway.service`); restarting the app does
   not restart the gateway, and a Baileys 401 means the WhatsApp session was revoked (re-scan the QR).
 

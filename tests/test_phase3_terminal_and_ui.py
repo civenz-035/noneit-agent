@@ -290,9 +290,12 @@ def test_ui_assets_and_shared_sessions_workspace_field(tmp_path: Path, monkeypat
     assert "workspace_picker.css" in html_res.text
     assert "workspace_picker.js" in html_res.text
 
-    css_res = client.get("/ui/css/workspace_picker.css")
-    assert css_res.status_code == 200
-    css_text = css_res.text
+    css_parts = []
+    for css_name in ("workspace_picker.css", "workspace_picker_browser.css"):
+        css_res = client.get(f"/ui/css/{css_name}")
+        assert css_res.status_code == 200
+        css_parts.append(css_res.text)
+    css_text = "".join(css_parts)
     assert "linear-gradient(135deg, #1769d2, #0b4faa)" in css_text
     assert "overflow-wrap: anywhere" in css_text
     assert "grid-template-columns: minmax(0, 5fr) minmax(0, 7fr)" in css_text
@@ -308,7 +311,9 @@ def test_ui_assets_and_shared_sessions_workspace_field(tmp_path: Path, monkeypat
 
     js_res = client.get("/ui/js/workspace_picker.js")
     assert js_res.status_code == 200
-    js_text = js_res.text
+    picker_helpers_res = client.get("/ui/js/workspace_picker_helpers.js")
+    assert picker_helpers_res.status_code == 200
+    js_text = picker_helpers_res.text + js_res.text
     assert "label: active.node" in js_text
     assert "label: `${active.node} · ${folder}`" not in js_text
     open_picker = js_text.index("async function open()")

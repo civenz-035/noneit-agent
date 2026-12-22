@@ -1,0 +1,480 @@
+.attach-chip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attach-remove {
+  flex: none;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+  padding: 0 3px;
+  cursor: pointer;
+}
+
+.attach-remove:hover {
+  color: var(--text);
+}
+
+.attach-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.attach-row[hidden],
+.attachments[hidden] {
+  display: none;
+}
+
+.attach-row input {
+  flex: 1;
+  min-width: 140px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12.5px;
+  outline: none;
+}
+
+.attach-row input:focus {
+  border-color: #454545;
+}
+
+#attach-meta {
+  flex-basis: 100%;
+}
+
+/* ---------- tools ---------- */
+
+.tool-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.tool-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.tool-item:hover {
+  background: var(--surface-2);
+}
+
+.tool-item input {
+  margin-top: 3px;
+  accent-color: #9a9a9a;
+}
+
+.tool-item .tool-name {
+  display: block;
+  font-size: 11.5px;
+  font-family: "Cascadia Code", Consolas, monospace;
+}
+
+.tool-item .tool-desc {
+  display: block;
+  margin-top: 1px;
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--faint);
+}
+
+.risk {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  line-height: 15px;
+  background: var(--surface-3);
+  color: var(--muted);
+}
+
+.risk.read_only {
+  color: var(--ok);
+  background: rgba(143, 191, 143, 0.1);
+}
+
+.risk.write {
+  color: var(--warn);
+  background: rgba(217, 178, 106, 0.1);
+}
+
+.risk.dangerous {
+  color: var(--danger);
+  background: rgba(217, 122, 122, 0.1);
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.field input {
+  width: 68px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface-2);
+  text-align: center;
+}
+
+.field input.wide {
+  width: 126px;
+  text-align: left;
+  font-size: 12px;
+}
+
+.field select {
+  max-width: 170px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface-2);
+  color: inherit;
+  font-size: 12.5px;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.switch input {
+  accent-color: #9a9a9a;
+}
+
+/* ---------- approvals drawer ---------- */
+
+.drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  width: min(400px, 100vw);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: var(--sidebar);
+  border-left: 1px solid var(--border);
+  transform: translateX(100%);
+  transition: transform 0.22s ease;
+}
+
+body.approvals-open #approvals-drawer {
+  transform: translateX(0);
+}
+
+.drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.drawer-head h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.drawer-head p {
+  margin: 4px 0 0;
+  line-height: 1.4;
+}
+
+.approval-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.approval-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px;
+  border: 1px solid rgba(217, 178, 106, 0.35);
+  border-radius: 10px;
+  background: rgba(217, 178, 106, 0.06);
+}
+
+.approval-card .tool-name {
+  font-size: 11.5px;
+  font-family: "Cascadia Code", Consolas, monospace;
+  color: var(--warn);
+}
+
+.approval-card pre {
+  margin: 0;
+  padding: 7px 8px;
+  border-radius: 7px;
+  background: rgba(0, 0, 0, 0.35);
+  font-size: 10px;
+  color: var(--muted);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 100px;
+  overflow: auto;
+}
+
+.approval-card .run-id {
+  font-size: 10px;
+  color: var(--faint);
+  font-family: "Cascadia Code", Consolas, monospace;
+}
+
+.approval-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.approval-actions button {
+  flex: 1 1 96px;
+  padding: 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 12px;
+}
+
+.approval-actions .approve {
+  border-color: rgba(143, 191, 143, 0.45);
+  color: var(--ok);
+}
+
+.approval-actions .approve:hover {
+  background: rgba(143, 191, 143, 0.12);
+}
+
+.approval-actions .approve-autopilot {
+  flex: 1 1 100%;
+  border-color: rgba(232, 168, 92, 0.45);
+  color: #e8a85c;
+}
+
+.approval-actions .approve-autopilot:hover {
+  background: rgba(232, 168, 92, 0.12);
+}
+
+.dropdown .field select {
+  width: 100%;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.dropdown-note.is-warn {
+  color: #e8a85c;
+}
+
+.approval-actions .reject {
+  border-color: rgba(217, 122, 122, 0.4);
+  color: var(--danger);
+}
+
+.approval-actions .reject:hover {
+  background: rgba(217, 122, 122, 0.1);
+}
+
+/* ---------- scrollbars ---------- */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hover);
+}
+
+*::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+@container topbar (max-width: 560px) {
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 0 10px;
+  }
+
+  .topbar-left {
+    flex: 0 0 auto;
+    width: auto;
+  }
+
+  .title-block {
+    display: none;
+  }
+
+  .view-tabs {
+    flex: 0 0 auto;
+    padding: 2px;
+  }
+
+  .view-tab {
+    padding: 5px 7px;
+  }
+
+  .view-tab-label {
+    display: none;
+  }
+
+  .topbar-right {
+    flex: 0 1 auto;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .topbar .chip-btn {
+    padding: 5px 8px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .topbar .menu-wrap {
+    position: static;
+  }
+
+  .topbar .dropdown {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-width: none;
+  }
+
+  .topbar .dropdown-head {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+}
+
+@container topbar (max-width: 400px) {
+  .topbar .status {
+    display: none;
+  }
+}
+
+/* ---------- responsive ---------- */
+
+@media (max-width: 899px) {
+  body.sidebar-open .backdrop {
+    display: block;
+  }
+
+  .topbar {
+    display: flex;
+    padding: 0 10px;
+  }
+
+  .status {
+    display: none;
+  }
+
+  .dropdown {
+    width: min(340px, calc(100vw - 24px));
+  }
+}
+
+@media (max-width: 560px) {
+  .topbar {
+    height: 52px;
+    gap: 6px;
+  }
+
+  .topbar-right {
+    gap: 6px;
+  }
+
+  .chip-btn {
+    padding: 0 8px;
+    font-size: 11.5px;
+  }
+
+  .chip-btn .chip-label {
+    display: none;
+  }
+
+  .chat {
+    padding: 16px 12px 8px;
+  }
+
+  .msg.user .text {
+    max-width: 88%;
+  }
+
+  .composer-wrap {
+    padding: 6px 12px calc(10px + env(safe-area-inset-bottom));
+  }
+
+  .welcome h2 {
+    font-size: 19px;
+  }
+
+  .drawer {
+    width: 100vw;
+  }
+}
+
+/* ---------------------------------------------------------- prompt files */
+
+.dropdown-action {
+  width: 100%;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 12.5px;
+  text-align: left;
+}
+

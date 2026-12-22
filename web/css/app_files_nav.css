@@ -1,0 +1,479 @@
+.scheduler-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.scheduler-job {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.scheduler-job-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.scheduler-job-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.auth-modal-card {
+  width: min(420px, 100%);
+  height: auto;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.auth-input-row {
+  display: flex;
+  gap: 6px;
+}
+
+.auth-input-row input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  color: inherit;
+  background: var(--bg, #14161a);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 10px;
+}
+
+.auth-error {
+  margin: 0;
+  color: #f87171;
+}
+
+.auth-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 2px;
+}
+
+/* ---------- view tabs (ML AI Code-style centered top tabs) ---------- */
+
+.view-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 auto;
+  padding: 3px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.view-tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.view-tab:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.view-tab.is-active {
+  color: var(--text);
+  background: var(--surface-3);
+}
+
+@media (max-width: 560px) {
+  .view-tab-label {
+    display: none;
+  }
+}
+
+.dropdown-sep {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 6px 0;
+  width: 100%;
+}
+
+.dropdown-note {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+/* ---------- stop button ---------- */
+
+.stop-btn {
+  background: #7f1d1d;
+  color: #fecaca;
+}
+
+.stop-btn:hover {
+  background: #991b1b;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ---------- files drawer ---------- */
+
+.files-drawer {
+  width: min(460px, 100vw);
+  gap: 10px;
+  padding: 14px;
+  overflow: hidden;
+}
+
+body.files-open .files-drawer {
+  transform: translateX(0);
+}
+
+body.files-wide .files-drawer {
+  width: min(760px, 100vw);
+}
+
+.files-head-text {
+  min-width: 0;
+}
+
+.files-head-text h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.files-head-text p {
+  margin: 2px 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 320px;
+}
+
+.files-toolbar input {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 10px;
+}
+
+.files-tree,
+.ws-picker-list {
+  flex: 1;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 4px;
+}
+
+.tree-row {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 8px;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tree-row:hover {
+  background: var(--surface-3);
+}
+
+.tree-row.tree-up {
+  color: var(--muted);
+}
+
+.tree-row.is-disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.files-empty {
+  color: var(--muted);
+  font-size: 13px;
+  padding: 10px 8px;
+}
+
+.files-viewer {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* An author `display` rule beats the UA `[hidden] { display: none }`. */
+.files-viewer[hidden] {
+  display: none;
+}
+
+.files-viewer-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.files-viewer-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.files-viewer-name {
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.files-viewer-meta {
+  flex: none;
+}
+
+.files-viewer-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 30px;
+}
+
+.segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.segmented[hidden] {
+  display: none;
+}
+
+.segment {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.segment:hover {
+  color: var(--text);
+}
+
+.segment.is-active {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.files-viewer-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin: 0;
+  font-family: inherit;
+  color: var(--text);
+}
+
+.files-viewer-body.markdown-body {
+  white-space: normal;
+}
+
+.files-viewer-body.markdown-body h1,
+.files-viewer-body.markdown-body h2,
+.files-viewer-body.markdown-body h3,
+.files-viewer-body.markdown-body h4,
+.files-viewer-body.markdown-body h5,
+.files-viewer-body.markdown-body h6 {
+  margin: 14px 0 8px;
+  line-height: 1.3;
+  font-weight: 650;
+  color: #f6f6f6;
+}
+
+.files-viewer-body.markdown-body h1 {
+  font-size: 22px;
+  margin-top: 4px;
+}
+
+.files-viewer-body.markdown-body h2 {
+  font-size: 18px;
+}
+
+.files-viewer-body.markdown-body h3 {
+  font-size: 15px;
+}
+
+.files-viewer-body.markdown-body p {
+  margin: 8px 0;
+}
+
+.files-viewer-body.markdown-body ul,
+.files-viewer-body.markdown-body ol {
+  margin: 8px 0;
+  padding-left: 20px;
+}
+
+.files-viewer-body.markdown-body code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-soft);
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.files-viewer-body.markdown-body .md-table-wrap {
+  margin: 10px 0;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+}
+
+.files-viewer-body.markdown-body table {
+  border-collapse: collapse;
+  min-width: 100%;
+  font-size: 13px;
+}
+
+.files-viewer-body.markdown-body th,
+.files-viewer-body.markdown-body td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border-soft);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.files-viewer-body.markdown-body th {
+  background: var(--surface-2);
+  font-weight: 650;
+}
+
+.files-viewer-body.markdown-body tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.files-viewer-body.markdown-body pre {
+  margin: 0;
+  padding: 10px 12px;
+  padding-right: 38px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border-soft);
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.files-viewer-body.markdown-body pre code {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: #d6d6d6;
+}
+
+/* ---------- workspace picker modal ---------- */
+
+.ws-picker-card {
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(640px, calc(100dvh - 48px));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ws-path-row {
+  display: flex;
+  gap: 8px;
+}
+
+.ws-path-row input {
+  flex: 1;
+  font: inherit;
+  font-size: 13px;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 10px;
+  min-width: 0;
+}
+
+.ws-picker-list {
+  min-height: 220px;
+}
+
+.ws-picker-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 8px;
+}
+
