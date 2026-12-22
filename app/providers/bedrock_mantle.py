@@ -373,8 +373,8 @@ class BedrockMantleProvider(BaseProvider):
         ) as response:
             response.raise_for_status()
             async for line in response.aiter_lines():
-                if line.startswith("data: "):
-                    data = line[6:]  # Remove "data: " prefix
+                if line.startswith("data:"):
+                    data = line[5:].strip()
                     if data == "[DONE]":
                         break
                     import json

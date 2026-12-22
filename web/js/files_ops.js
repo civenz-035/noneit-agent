@@ -258,6 +258,10 @@
     attachMenu = null;
   }
 
+  function attachMenuContains(target) {
+    return Boolean(attachMenu && attachMenu.contains(target));
+  }
+
   async function attachToComposer(path, type) {
     const composer = window.PARComposer;
     if (!composer || typeof composer.attachPaths !== "function") {
@@ -571,7 +575,7 @@
   window.PARFilesCore = {
     $, t, WORKSPACE_DRAG_MIME, HEAVY_DIRS, CODE_EXT, svg, ICONS, files, api,
     el, joinPath, parentPath, dirKey, activeSessionId, sessionQuerySuffix, loadRoot, fetchDir,
-    loadTree, toggleDir, fileBadge, makeRow, closeAttachMenu, attachToComposer, openAttachMenu, renderDirChildren,
+    loadTree, toggleDir, fileBadge, makeRow, closeAttachMenu, attachMenuContains, attachToComposer, openAttachMenu, renderDirChildren,
     renderSearchResults, renderTree, syncTabIndex, setActiveRow, focusPath, onSearchInput, clearSearch, revealPath,
     visibleRows, moveFocus, onTreeKeydown, formatBytes, countLines, byteLength, flashNotice
   };

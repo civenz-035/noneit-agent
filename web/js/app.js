@@ -126,7 +126,7 @@ async function submitPrompt(text) {
     voice_mode: voice.takeVoiceTurn(),
     workspace_context: window.PARComposer.getWorkspaceContext(),
     model: selectedModel || undefined,
-    max_steps: Math.min(20, Math.max(1, Number($("#max-steps").value) || 5)),
+    max_steps: Math.min(20, Math.max(1, Number($("#max-steps").value) || 10)),
     temperature: 0.7,
     max_tokens: 4096,
     enable_mesh: $("#enable-mesh").checked,
@@ -363,7 +363,7 @@ function bind() {
     if (event.target === $("#prompt-modal")) closePromptModal();
   });
   $("#max-steps").addEventListener("change", (event) => {
-    const clamped = Math.min(20, Math.max(1, Number(event.target.value) || 5));
+    const clamped = Math.min(20, Math.max(1, Number(event.target.value) || 10));
     event.target.value = clamped;
     savePref("maxSteps", clamped);
   });

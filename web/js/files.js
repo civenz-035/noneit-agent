@@ -3,7 +3,7 @@
   "use strict";
   const {
     $, t, files, api, el, joinPath, activeSessionId, sessionQuerySuffix, loadRoot, loadTree,
-    closeAttachMenu, openAttachMenu, renderTree, onSearchInput, revealPath,
+    closeAttachMenu, attachMenuContains, openAttachMenu, renderTree, onSearchInput, revealPath,
     onTreeKeydown, formatBytes, countLines, byteLength, flashNotice
   } = window.PARFilesCore;
   let editor = null, editorPath = null;
@@ -514,7 +514,12 @@
       if (event.key === "Enter") browsePicker(event.target.value.trim());
     });
     document.addEventListener("pointerdown", (event) => {
-      if (attachMenu && !attachMenu.contains(event.target)) closeAttachMenu();
+      if (
+        typeof attachMenuContains === "function" &&
+        !attachMenuContains(event.target)
+      ) {
+        closeAttachMenu();
+      }
     });
     $("#files-tree")?.addEventListener("scroll", closeAttachMenu, true);
     window.addEventListener("resize", closeAttachMenu);

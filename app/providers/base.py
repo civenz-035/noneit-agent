@@ -5,6 +5,51 @@ from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
 
 
+def recover_truncated_tool_json(raw_args: str) -> Optional[Dict[str, Any]]:
+    """Recover only a trailing 1-3 delimiter truncation in a tool JSON object."""
+    if not isinstance(raw_args, str) or not raw_args.strip().startswith("{"):
+        return None
+
+    try:
+        parsed = json.loads(raw_args)
+        return parsed if isinstance(parsed, dict) else None
+    except json.JSONDecodeError:
+        pass
+
+    stack: List[str] = []
+    in_string = False
+    escaped = False
+    for char in raw_args:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+            continue
+        if char == '"':
+            in_string = True
+        elif char == "{":
+            stack.append("}")
+        elif char == "[":
+            stack.append("]")
+        elif char in "}]":
+            if not stack or stack[-1] != char:
+                return None
+            stack.pop()
+
+    if in_string or escaped or not stack or len(stack) > 3:
+        return None
+
+    repaired = raw_args + "".join(reversed(stack))
+    try:
+        parsed = json.loads(repaired)
+    except json.JSONDecodeError:
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
 class ToolCall(BaseModel):
     """Normalized representation of a tool call requested by an LLM."""
 
@@ -24,7 +69,11 @@ class ToolCall(BaseModel):
                 parsed = json.loads(raw_args) if raw_args.strip() else {}
                 parsed_args = parsed if isinstance(parsed, dict) else {"raw": parsed}
             except json.JSONDecodeError:
-                parsed_args = {"_raw_invalid_json": raw_args}
+                repaired = recover_truncated_tool_json(raw_args)
+                if repaired is not None:
+                    parsed_args = repaired
+                else:
+                    parsed_args = {"_raw_invalid_json": raw_args}
         else:
             parsed_args = {}
 

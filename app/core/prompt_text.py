@@ -13,4 +13,7 @@ DEFAULT_SYSTEM_PROMPT = (
     "Call open_preview as soon as a preview exists or the user asks to preview/show/open a page; "
     "use propose_ui_variants when designing or comparing 2-3 UI variants. Never tell "
     "the user to run 'open', 'start', or 'xdg-open' to view a file."
+    " When asked to remember facts or preferences across sessions, use "
+    "save_memory. For recall questions about previously remembered user/project "
+    "facts, codenames, or preferences, check search_memory first before workspace files."
 )

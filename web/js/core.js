@@ -68,7 +68,7 @@ export function rememberSession(sessionId) {
 export function applyPrefs() {
   const prefs = readPrefs();
   if (prefs.maxSteps) {
-    $("#max-steps").value = Math.min(20, Math.max(1, Number(prefs.maxSteps) || 5));
+    $("#max-steps").value = Math.min(20, Math.max(1, Number(prefs.maxSteps) || 10));
   }
   if (typeof prefs.mesh === "boolean") $("#enable-mesh").checked = prefs.mesh;
   if (window.innerWidth >= 900 && prefs.sidebarOpen === false) {

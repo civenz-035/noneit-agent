@@ -104,7 +104,7 @@ class AgentRunRequest(BaseModel):
     workspace_context: str = ""
     memory_context: str = ""
     model: Optional[str] = None
-    max_steps: int = Field(default=5, ge=1, le=20)
+    max_steps: int = Field(default=10, ge=1, le=20)
     max_history_tokens: int = Field(default=6000, ge=256, le=100000)
     temperature: float = 0.7
     max_tokens: int = 4096
