@@ -9,15 +9,15 @@ from app.api.routes.agent_shared import (
     ApprovalDecisionRequest,
     _build_risk_lookup,
     _extract_memories,
+    _prepare_mesh_tools_with_blackboard,
+    _prepare_runtime_registry,
     facade,
 )
 from app.core import AgentLoop, get_run_manager
 from app.core.types import AgentEvent
 from app.memory import ContextManager, SQLiteMemoryStore
-from app.mesh import DelegateTaskTool, create_default_mesh
 from app.observability import RetryPolicy
 from app.security import PendingApproval, Role, SecurityPolicy, require_auth
-from app.tools import create_default_registry
 from app.api.routes.workspace_shared import resolve_session_backend
 from app.workspace import get_shared_ssh_pool
 
@@ -71,20 +71,28 @@ async def resolve_approval(run_id: str, decision: ApprovalDecisionRequest):
         session_store=session_store,
         pool=get_shared_ssh_pool(),
     )
-    registry = create_default_registry(workspace_backend=workspace_backend)
+    memory_store = SQLiteMemoryStore()
+    registry, mcp_manager = await _prepare_runtime_registry(
+        memory_store=memory_store,
+        session_id=pending.session_id,
+        workspace_backend=workspace_backend,
+    )
     context_mgr = ContextManager()
     trace_store = facade().SQLiteTraceStore()
 
+    # Build budget guard for resumed run (always fresh, not persisted)
+    from app.observability.cost import build_run_budget, CostLedger
+    ledger = CostLedger()
+    budget_guard = build_run_budget()
+
     try:
         async with facade().BedrockMantleProvider() as provider:
+            # Register all 3 mesh tools with shared blackboard when enable_mesh is true
             if pending.enable_mesh:
-                registry.register(
-                    DelegateTaskTool(
-                        provider=provider,
-                        tool_registry=registry,
-                        mesh_registry=create_default_mesh(),
-                        trace_store=trace_store,
-                    )
+                _prepare_mesh_tools_with_blackboard(
+                    registry=registry,
+                    provider=provider,
+                    trace_store=trace_store,
                 )
             allowed_tool_names = (
                 pending.allowed_tools
@@ -97,6 +105,7 @@ async def resolve_approval(run_id: str, decision: ApprovalDecisionRequest):
                 system_prompt=pending.system_prompt,
                 workspace_context=pending.workspace_context,
                 memory_context=pending.memory_context,
+                skills_context=pending.skills_context or "",
                 max_steps=pending.max_steps,
                 tools=tool_schemas or None,
                 tool_executor=lambda call: registry.execute(
@@ -108,6 +117,8 @@ async def resolve_approval(run_id: str, decision: ApprovalDecisionRequest):
                 retry_policy=RetryPolicy(),
                 trace_store=trace_store,
                 session_id=pending.session_id,
+                run_timeout_sec=pending.run_timeout_sec,
+                budget_guard=budget_guard,
             )
             result = await agent.resume(
                 messages=pending.messages,
@@ -127,6 +138,7 @@ async def resolve_approval(run_id: str, decision: ApprovalDecisionRequest):
                         system_prompt=pending.system_prompt,
                         workspace_context=pending.workspace_context,
                         memory_context=pending.memory_context,
+                        skills_context=pending.skills_context or "",
                         model=result.model,
                         max_steps=pending.max_steps,
                         current_step=result.total_steps,
@@ -136,6 +148,8 @@ async def resolve_approval(run_id: str, decision: ApprovalDecisionRequest):
                         messages=result.messages,
                         pending_tool_calls=result.pending_tool_calls,
                         steps=result.steps,
+                        run_timeout_sec=pending.run_timeout_sec,
+                        budget_guard=budget_guard,
                     )
                 )
                 return AgentRunResponse(
@@ -171,6 +185,13 @@ async def resolve_approval(run_id: str, decision: ApprovalDecisionRequest):
                 result.answer,
                 pending.session_id,
             )
+            ledger.record(
+                trace_id=result.trace_id,
+                session_id=pending.session_id,
+                model=result.model,
+                usage=result.usage,
+                cost_usd=budget_guard.cost_usd if hasattr(budget_guard, 'cost_usd') else 0.0,
+            )
 
             return AgentRunResponse(
                 answer=result.answer,
@@ -185,6 +206,11 @@ async def resolve_approval(run_id: str, decision: ApprovalDecisionRequest):
             )
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc))
+    finally:
+        try:
+            await mcp_manager.close_all()
+        except Exception:
+            pass
 
 
 @router.post(
@@ -206,9 +232,19 @@ async def resolve_approval_stream(run_id: str, decision: ApprovalDecisionRequest
         session_store=session_store,
         pool=get_shared_ssh_pool(),
     )
-    registry = create_default_registry(workspace_backend=workspace_backend)
+    memory_store = SQLiteMemoryStore()
+    registry, mcp_manager = await _prepare_runtime_registry(
+        memory_store=memory_store,
+        session_id=pending.session_id,
+        workspace_backend=workspace_backend,
+    )
     context_mgr = ContextManager()
     trace_store = facade().SQLiteTraceStore()
+
+    # Build budget guard for resumed run (always fresh, not persisted)
+    from app.observability.cost import build_run_budget, CostLedger
+    ledger = CostLedger()
+    budget_guard = build_run_budget()
 
     async def event_generator():
         queue: asyncio.Queue = asyncio.Queue()
@@ -217,14 +253,13 @@ async def resolve_approval_stream(run_id: str, decision: ApprovalDecisionRequest
             await queue.put(ev)
 
         async with facade().BedrockMantleProvider() as provider:
+            # Register all 3 mesh tools with shared blackboard when enable_mesh is true
             if pending.enable_mesh:
-                registry.register(
-                    DelegateTaskTool(
-                        provider=provider,
-                        tool_registry=registry,
-                        mesh_registry=create_default_mesh(),
-                        trace_store=trace_store,
-                    )
+                _prepare_mesh_tools_with_blackboard(
+                    registry=registry,
+                    provider=provider,
+                    trace_store=trace_store,
+                    on_subagent_event=_on_event,
                 )
             allowed_tool_names = (
                 pending.allowed_tools
@@ -239,10 +274,11 @@ async def resolve_approval_stream(run_id: str, decision: ApprovalDecisionRequest
                 system_prompt=pending.system_prompt,
                 workspace_context=pending.workspace_context,
                 memory_context=pending.memory_context,
+                skills_context=pending.skills_context or "",
                 max_steps=pending.max_steps,
                 tools=tool_schemas,
                 tool_executor=lambda call: registry.execute(
-                    call, allowed_names=pending.allowed_tools
+                    call, allowed_names=allowed_tool_names
                 ),
                 context_manager=context_mgr,
                 security_policy=SecurityPolicy.from_settings(),
@@ -252,6 +288,8 @@ async def resolve_approval_stream(run_id: str, decision: ApprovalDecisionRequest
                 session_id=pending.session_id,
                 on_event=_on_event,
                 run_id=run_id,
+                run_timeout_sec=pending.run_timeout_sec,
+                budget_guard=budget_guard,
             )
 
             async def _runner():
@@ -292,6 +330,7 @@ async def resolve_approval_stream(run_id: str, decision: ApprovalDecisionRequest
                             system_prompt=pending.system_prompt,
                             workspace_context=pending.workspace_context,
                             memory_context=pending.memory_context,
+                            skills_context=pending.skills_context or "",
                             model=result.model,
                             max_steps=pending.max_steps,
                             current_step=result.total_steps,
@@ -301,6 +340,8 @@ async def resolve_approval_stream(run_id: str, decision: ApprovalDecisionRequest
                             messages=result.messages,
                             pending_tool_calls=result.pending_tool_calls,
                             steps=result.steps,
+                            run_timeout_sec=pending.run_timeout_sec,
+                            budget_guard=budget_guard,
                         )
                     )
                 else:
@@ -310,6 +351,13 @@ async def resolve_approval_stream(run_id: str, decision: ApprovalDecisionRequest
                         facade().SQLiteSessionStore().append_messages(
                             pending.session_id, new_messages
                         )
+                    ledger.record(
+                        trace_id=result.trace_id,
+                        session_id=pending.session_id,
+                        model=result.model,
+                        usage=result.usage,
+                        cost_usd=budget_guard.cost_usd if hasattr(budget_guard, 'cost_usd') else 0.0,
+                    )
 
     return StreamingResponse(
         event_generator(),

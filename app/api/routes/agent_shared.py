@@ -237,6 +237,39 @@ def _prepare_tool_schemas(
     return registry.to_openai_tools(allowed_names=allowed) or None
 
 
+def _prepare_mesh_tools_with_blackboard(
+    registry: ToolRegistry,
+    provider: Any,
+    trace_store: SQLiteTraceStore,
+    on_subagent_event: Optional[Any] = None,
+) -> MeshBlackboard:
+    """Register all 3 mesh tools with a shared blackboard for approval-resume paths."""
+    mesh_registry = create_default_mesh()
+    blackboard = MeshBlackboard()
+    registry.register(
+        DelegateTaskTool(
+            provider=provider,
+            tool_registry=registry,
+            mesh_registry=mesh_registry,
+            trace_store=trace_store,
+            blackboard=blackboard,
+            on_subagent_event=on_subagent_event,
+        )
+    )
+    registry.register(
+        DelegateParallelTool(
+            provider=provider,
+            tool_registry=registry,
+            mesh_registry=mesh_registry,
+            trace_store=trace_store,
+            blackboard=blackboard,
+            on_subagent_event=on_subagent_event,
+        )
+    )
+    registry.register(SharedStateTool(blackboard=blackboard, author="coordinator"))
+    return blackboard
+
+
 async def _prepare_runtime_registry(
     memory_store: Optional[Any] = None,
     session_id: Optional[str] = None,

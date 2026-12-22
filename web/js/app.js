@@ -459,6 +459,10 @@ async function init() {
   }
 
   window.PARComposer.init({ fetchJson: api });
+  // Boot providers_ui.js after auth is confirmed (avoids pre-login 401s)
+  if (window.PARProvidersUI && window.PARProvidersUI.init) {
+    window.PARProvidersUI.init(false).catch(() => {});
+  }
   window.renderMarkdownSimple = renderMarkdown;
   if (window.PARFiles) window.PARFiles.init();
   if (window.PARWorkspacePicker) {

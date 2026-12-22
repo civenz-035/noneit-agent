@@ -192,6 +192,7 @@ async def run_prompt_turn(turn: TurnState, request: Any) -> Optional[TurnOutcome
                     system_prompt=system_prompt,
                     workspace_context=request.workspace_context,
                     memory_context=effective_memory_context,
+                    skills_context=skills_context,
                     model=result.model,
                     max_steps=request.max_steps,
                     current_step=result.total_steps,
@@ -201,6 +202,8 @@ async def run_prompt_turn(turn: TurnState, request: Any) -> Optional[TurnOutcome
                     messages=result.messages,
                     pending_tool_calls=result.pending_tool_calls,
                     steps=result.steps,
+                    run_timeout_sec=request.run_timeout_sec,
+                    # Note: budget_guard is NOT persisted - recreated on resume
                 )
                 facade.SQLiteApprovalStore().save(pending)
                 turn.emit("approval_required", _pending_payload(pending))
@@ -289,9 +292,11 @@ async def run_approval_turn(
     # pre_event, before this runner starts; do not emit it a second time.
 
     memory_store = SQLiteMemoryStore()
+    skill_registry = SkillRegistry()
     registry, mcp_manager = await shared._prepare_runtime_registry(
         memory_store=memory_store,
         session_id=session_id,
+        skill_registry=skill_registry,
     )
     context_mgr = ContextManager()
     trace_store = facade.SQLiteTraceStore()
@@ -301,22 +306,27 @@ async def run_approval_turn(
         if translated is not None:
             turn.emit(translated[0], translated[1])
 
+    async def _on_subagent_event(label: str, ev: AgentEvent) -> None:
+        translated = _translate_event(ev)
+        if translated is not None:
+            payload = dict(translated[1])
+            payload["subagent"] = label
+            turn.emit(translated[0], payload)
+
+    # Build budget guard for resumed run (always fresh, not persisted)
+    from app.observability.cost import build_run_budget, CostLedger
+    ledger = CostLedger()
+    budget_guard = build_run_budget()
+
     try:
         async with facade.BedrockMantleProvider() as provider:
+            # Register all 3 mesh tools with shared blackboard when enable_mesh is true
             if pending.enable_mesh:
-                mesh_registry = shared.create_default_mesh()
-                blackboard = shared.MeshBlackboard()
-                registry.register(
-                    shared.DelegateTaskTool(
-                        provider=provider,
-                        tool_registry=registry,
-                        mesh_registry=mesh_registry,
-                        trace_store=trace_store,
-                        blackboard=blackboard,
-                    )
-                )
-                registry.register(
-                    shared.SharedStateTool(blackboard=blackboard, author="coordinator")
+                shared._prepare_mesh_tools_with_blackboard(
+                    registry=registry,
+                    provider=provider,
+                    trace_store=trace_store,
+                    on_subagent_event=_on_subagent_event,
                 )
             allowed_tool_names = (
                 pending.allowed_tools
@@ -329,6 +339,7 @@ async def run_approval_turn(
                 system_prompt=pending.system_prompt,
                 workspace_context=pending.workspace_context,
                 memory_context=pending.memory_context,
+                skills_context=pending.skills_context or "",
                 max_steps=pending.max_steps,
                 tools=tool_schemas or None,
                 tool_executor=lambda call: registry.execute(
@@ -343,6 +354,8 @@ async def run_approval_turn(
                 on_event=_on_event,
                 run_id=turn.run_id,
                 cancel_event=turn.cancel_event,
+                run_timeout_sec=pending.run_timeout_sec,
+                budget_guard=budget_guard,
             )
             try:
                 result = await agent.resume(
@@ -366,6 +379,7 @@ async def run_approval_turn(
                     system_prompt=pending.system_prompt,
                     workspace_context=pending.workspace_context,
                     memory_context=pending.memory_context,
+                    skills_context=pending.skills_context or "",
                     model=result.model,
                     max_steps=pending.max_steps,
                     current_step=result.total_steps,
@@ -375,6 +389,8 @@ async def run_approval_turn(
                     messages=result.messages,
                     pending_tool_calls=result.pending_tool_calls,
                     steps=result.steps,
+                    run_timeout_sec=pending.run_timeout_sec,
+                    # Note: budget_guard is NOT persisted - recreated on next resume
                 )
                 approval_store.delete(approval_run_id)
                 approval_store.save(updated)
@@ -429,6 +445,13 @@ async def run_approval_turn(
                 last_user,
                 result.answer,
                 session_id,
+            )
+            ledger.record(
+                trace_id=result.trace_id,
+                session_id=session_id,
+                model=result.model,
+                usage=result.usage,
+                cost_usd=budget_guard.cost_usd if hasattr(budget_guard, 'cost_usd') else 0.0,
             )
             return TurnOutcome(
                 "turn_complete",

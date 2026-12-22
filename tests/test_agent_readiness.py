@@ -4,7 +4,6 @@ These tests verify the guards that protect the contributor AGENTS.md from
 accidental overwrite and ensure consistent handoff filename references.
 """
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 

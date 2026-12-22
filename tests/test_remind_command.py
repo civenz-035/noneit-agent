@@ -174,6 +174,7 @@ class FakeAgent:
             stop_reason="final_answer",
             trace_id="trace-1",
             usage={"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+            model="test-model",
         )
 
 

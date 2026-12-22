@@ -38,6 +38,9 @@ export const actions = {
   renderHistory: () => {},
   requireAuth: async () => false,
 };
+// Expose actions globally for classic scripts that can't import
+window.PARAppCore = window.PARAppCore || {};
+window.PARAppCore.actions = actions;
 
 const PREFS_KEY = "par_ui_prefs";
 export const LAST_SESSION_KEY = "par_last_session";
@@ -315,13 +318,11 @@ export function scrollChat(force = false) {
 }
 
 export async function api(path, options = {}, _retried = false) {
-  const token = localStorage.getItem("par_api_token") || "";
   const isForm = typeof FormData !== "undefined" && options.body instanceof FormData;
   const headers = {
     ...(isForm ? {} : { "Content-Type": "application/json" }),
     ...(options.headers || {}),
   };
-  if (token) headers.Authorization = `Bearer ${token}`;
 
   const response = await fetch(path, {
     credentials: "same-origin",

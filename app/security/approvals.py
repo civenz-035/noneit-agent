@@ -1,14 +1,15 @@
 """SQLite-backed store for paused agent runs awaiting Human-in-the-Loop approval."""
 from datetime import datetime, timezone
-import json
+from typing import Any, Dict, List, Optional
 from pathlib import Path
 import sqlite3
-from typing import Any, Dict, List, Optional
+import json
 from pydantic import BaseModel, Field
 from app.config import get_settings
 
 from app.core.types import AgentStep
 from app.providers.base import ToolCall
+
 
 class PendingApproval(BaseModel):
     """Serialized state of a paused AgentLoop run."""
@@ -18,6 +19,7 @@ class PendingApproval(BaseModel):
     system_prompt: str
     workspace_context: str = ""
     memory_context: str = ""
+    skills_context: str = ""  # Optional: formatted skill index for resume
     model: str
     max_steps: int
     current_step: int
@@ -27,6 +29,9 @@ class PendingApproval(BaseModel):
     messages: List[Dict[str, Any]] = Field(default_factory=list)
     pending_tool_calls: List[ToolCall] = Field(default_factory=list)
     steps: List[AgentStep] = Field(default_factory=list)
+    # Runtime context fields (optional for backward compatibility)
+    # Note: budget_guard is NOT persisted - it's recreated on resume via _budget_gate()
+    run_timeout_sec: Optional[float] = None
     created_at: str = Field(
         default_factory=lambda: datetime.now(timezone.utc).isoformat()
     )
@@ -85,7 +90,21 @@ class SQLiteApprovalStore:
             ).fetchone()
         if not row:
             return None
-        return PendingApproval.model_validate_json(row["payload_json"])
+        # Use model_validate with extra='ignore' for backward compatibility
+        # with legacy records that don't have new optional fields
+        try:
+            return PendingApproval.model_validate_json(row["payload_json"])
+        except Exception:
+            # Fallback: parse JSON and fill missing fields with defaults
+            data = json.loads(row["payload_json"])
+            # Set defaults for new optional fields if missing
+            if "skills_context" not in data:
+                data["skills_context"] = ""
+            if "run_timeout_sec" not in data:
+                data["run_timeout_sec"] = None
+            # Remove budget_guard if present (legacy) - it's not persisted anymore
+            data.pop("budget_guard", None)
+            return PendingApproval(**data)
 
     def delete(self, run_id: str) -> bool:
         """Remove a pending approval after it has been resolved."""

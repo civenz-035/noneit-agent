@@ -28,28 +28,60 @@ SCHEDULED_JOB_PROMPT = (
 async def _default_agent_factory(job: ScheduleJob) -> Tuple[AgentLoop, Any]:
     from app.providers.bedrock_mantle import BedrockMantleProvider
     from app.tools.builtin import create_default_registry
+    from app.skills import SkillRegistry
+    from app.memory import ContextManager, SQLiteMemoryStore
+    from app.observability.tracer import SQLiteTraceStore
+    from app.observability import RetryPolicy
+    from app.api.routes.agent_shared import _build_risk_lookup, _prepare_runtime_registry
 
     settings = get_settings()
     provider = BedrockMantleProvider()
     await provider.__aenter__()
-    registry = create_default_registry(session_id=job.session_id or f"scheduler-{job.id}")
+
+    # Initialize runtime context components
+    memory_store = SQLiteMemoryStore()
+    skill_registry = SkillRegistry()
+    registry, mcp_manager = await _prepare_runtime_registry(
+        memory_store=memory_store,
+        session_id=job.session_id or f"scheduler-{job.id}",
+        skill_registry=skill_registry,
+    )
+    context_mgr = ContextManager()
+    trace_store = SQLiteTraceStore()
 
     def risk_lookup(name: str) -> RiskLevel:
         tool = registry.get(name)
         return tool.risk_level if tool is not None else RiskLevel.READ_ONLY
 
+    # Build memory context from store
+    from app.api.routes.agent_shared import _build_memory_context
+    effective_memory_context = await _build_memory_context(
+        job.prompt, "", memory_store
+    )
+
+    # Build skills context
+    skills_context = skill_registry.format_index_for_context(prompt=job.prompt)
+
     agent = AgentLoop(
         provider=provider,
         system_prompt=SCHEDULED_JOB_PROMPT,
         workspace_context=f"Workspace root: {settings.workspace_root}",
+        memory_context=effective_memory_context,
+        skills_context=skills_context,
         max_steps=job.max_steps,
         tools=registry.to_openai_tools(),
         tool_executor=registry.execute,
+        context_manager=context_mgr,
         security_policy=SecurityPolicy.from_settings(),
         tool_risk_lookup=risk_lookup,
+        retry_policy=RetryPolicy(),
+        trace_store=trace_store,
         session_id=job.session_id or f"scheduler-{job.id}",
         budget_guard=build_run_budget(settings),
     )
+    # Store mcp_manager for cleanup by attaching to agent or returning with provider
+    # We'll attach it to the agent object for cleanup in the finally block
+    agent._mcp_manager = mcp_manager  # type: ignore
     return agent, provider
 
 
@@ -107,7 +139,10 @@ class SchedulerRunner:
         answer: Optional[str] = None
         error: Optional[str] = None
         trace_id: Optional[str] = None
+        agent = None
         provider = None
+        ledger = CostLedger()
+        budget_guard = build_run_budget(self.settings)
         try:
             agent, provider = await self.agent_factory(job)
             result = await asyncio.wait_for(
@@ -116,6 +151,14 @@ class SchedulerRunner:
             status = result.stop_reason
             answer = result.answer
             trace_id = result.trace_id
+            # Record cost for scheduled job
+            ledger.record(
+                trace_id=trace_id,
+                session_id=job.session_id or f"scheduler-{job.id}",
+                model=result.model,
+                usage=result.usage,
+                cost_usd=budget_guard.cost_usd if hasattr(budget_guard, 'cost_usd') else 0.0,
+            )
             delivery_error = await self._deliver(job, result.answer)
             if delivery_error:
                 error = delivery_error
@@ -126,6 +169,14 @@ class SchedulerRunner:
             error = f"{type(exc).__name__}: {exc}"
             logger.exception("scheduled job %s failed", job.id)
         finally:
+            # Cleanup MCP manager if attached to agent
+            if agent is not None:
+                mcp_manager = getattr(agent, "_mcp_manager", None)  # type: ignore
+                if mcp_manager is not None:
+                    try:
+                        await mcp_manager.close_all()
+                    except Exception:  # pragma: no cover - best effort
+                        pass
             exit_fn = getattr(provider, "__aexit__", None)
             if exit_fn is not None:
                 try:

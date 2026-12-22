@@ -32,12 +32,18 @@
     return node;
   }
 
-  async function apiJson(url, opts) {
+  async function apiJson(url, opts, _retried = false) {
     const res = await fetch(url, {
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", ...(opts && opts.headers) },
       ...opts,
     });
+    if (res.status === 401 && !_retried && window.PARAppCore && window.PARAppCore.actions && window.PARAppCore.actions.requireAuth) {
+      const ok = await window.PARAppCore.actions.requireAuth();
+      if (ok) {
+        return apiJson(url, opts, true);
+      }
+    }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.detail || data.error || `HTTP ${res.status}`);
     return data;
@@ -549,7 +555,7 @@
     window.PARProvidersUpdates.create({ h, apiJson, state, openSettingsOn });
 
 
-  async function init() {
+  async function init(skipBootstrap = false) {
     injectTabs();
 
     // When user clicks Settings button the first time, land on Providers tab cleanly
@@ -565,29 +571,27 @@
       });
     }
 
-    // Background check: update notification pill + first-run setup check
+    if (!skipBootstrap) return;
+
+    // Background check: update notification pill + first-run setup check (called after auth)
     try {
       const prov = await apiJson("/api/settings/providers");
       state.providers = prov;
-      if (prov.active && prov.active.needs_setup) {
-        openSettingsOn("providers");
-      }
-    } catch {
-      // Ignore if auth required until login
-    }
+      if (prov.active && prov.active.needs_setup) openSettingsOn("providers");
+    } catch { /* auth required / offline */ }
 
     try {
       const info = await apiJson("/api/updates/status");
       state.updates = info;
       renderUpdateNotifier(info);
-    } catch {
-      // Offline / auth required
-    }
+    } catch { /* auth required / offline */ }
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
+    document.addEventListener("DOMContentLoaded", () => init(true));
   } else {
-    init();
+    init(true);
   }
+
+  window.PARProvidersUI = { init };
 })();

@@ -6,6 +6,7 @@ from app.core import AgentLoop
 from app.core.prompt_files import PromptFiles
 from app.memory import ContextManager, SQLiteMemoryStore, SQLiteSessionStore
 from app.observability import RetryPolicy, SQLiteTraceStore
+from app.observability.cost import build_run_budget, CostLedger
 from app.providers.bedrock_mantle import BedrockMantleProvider
 from app.security import PendingApproval, RiskLevel, SQLiteApprovalStore, SecurityPolicy
 from app.skills import SkillRegistry
@@ -69,6 +70,10 @@ async def resolve_chat_approval(
         tool = registry.get(tool_name)
         return tool.risk_level if tool is not None else RiskLevel.READ_ONLY
 
+    # Build budget guard for resumed run (always fresh, not persisted)
+    ledger = CostLedger()
+    budget_guard = build_run_budget()
+
     try:
         async with BedrockMantleProvider() as provider:
             agent = AgentLoop(
@@ -77,6 +82,7 @@ async def resolve_chat_approval(
                 prompt_files=PromptFiles(),
                 workspace_context=pending.workspace_context,
                 memory_context=pending.memory_context,
+                skills_context=pending.skills_context or "",
                 max_steps=pending.max_steps,
                 tools=registry.to_openai_tools() or None,
                 tool_executor=registry.execute,
@@ -86,6 +92,8 @@ async def resolve_chat_approval(
                 retry_policy=RetryPolicy(),
                 trace_store=SQLiteTraceStore(),
                 session_id=session_id,
+                run_timeout_sec=pending.run_timeout_sec,
+                budget_guard=budget_guard,
             )
             result = await agent.resume(
                 messages=pending.messages,
@@ -100,6 +108,15 @@ async def resolve_chat_approval(
 
     approval_store.delete(pending.run_id)
 
+    # Record cost ledger for resumed run
+    ledger.record(
+        trace_id=result.trace_id,
+        session_id=session_id,
+        model=result.model,
+        usage=result.usage,
+        cost_usd=budget_guard.cost_usd if hasattr(budget_guard, 'cost_usd') else 0.0,
+    )
+
     if result.stop_reason == "awaiting_approval":
         next_names = ", ".join(tc.name for tc in result.pending_tool_calls)
         next_id = f"{channel_name}_{uuid4().hex[:12]}"
@@ -110,6 +127,7 @@ async def resolve_chat_approval(
                 system_prompt=pending.system_prompt,
                 workspace_context=pending.workspace_context,
                 memory_context=pending.memory_context,
+                skills_context=pending.skills_context or "",
                 model=result.model,
                 max_steps=pending.max_steps,
                 current_step=result.total_steps,
@@ -118,6 +136,8 @@ async def resolve_chat_approval(
                 messages=result.messages,
                 pending_tool_calls=result.pending_tool_calls,
                 steps=result.steps,
+                run_timeout_sec=pending.run_timeout_sec,
+                # Note: budget_guard is NOT persisted - recreated on next resume
             )
         )
         return {
