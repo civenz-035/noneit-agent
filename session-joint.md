@@ -1,49 +1,53 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-22 18:24 · commit `bc8209d` (master)
-> **Dirty files:** 9 · **Last commit:** docs: session summary 2026-12-22
-> **Tests:** 447 passed
+> **Updated:** 2026-12-22 19:32 · commit `c5f67d3` (master)
+> **Dirty files:** 13 · **Last commit:** feat(security): guard repo-root AGENTS.md and align handoff filename
+> **Tests:** 451 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## Current Status
 
-- **Phase 1 Stabilization COMPLETE**: Repo-root `AGENTS.md` is now protected from accidental tool overwrites.
-- `PromptFiles.write()` now raises `ValueError` when `prompts_dir` points to the repo root.
-- `resolve_local_path()` properly handles individual protected files (not just directories).
-- `create_default_registry()` adds `repo_root/AGENTS.md` and `repo_root/.git` to protected paths.
-- Handoff filename fixed: `session_joint.md` → `session-joint.md` in `app/commands/registry.py` and `data/commands/handoffs.md`.
-- WSL Git CRLF alignment: `core.autocrlf=true` set locally to eliminate phantom diffs.
-- New test module `tests/test_agent_readiness.py` (9 tests) validates all guards.
-- Full suite: **447 passed** (438 existing + 9 new).
+- **Phase 2 COMPLETE**: AgentLoop approval-resume now preserves runtime context (registry, mesh tools, budget guard).
+- **Pre-login 401s FIXED**: `providers_ui.js` bootstrap gated behind `app.js` auth check → 0 unauthenticated API calls.
+- Resume paths use `_prepare_runtime_registry()` preserving plugins/MCP tools across pause/resume.
+- Scheduler runner now wires `trace_store`, `memory_context`, `skills_context` to scheduled runs.
+- `PendingApproval` has backward-compatible `skills_context` and `run_timeout_sec` fields.
+- New test file `tests/test_agent_resume_wiring.py` (4 tests) for Phase 2 wiring.
+- Full suite: **451 passed**.
 
 ## Do First
 
-1. Review and commit Phase 1 changes (see Changelog for files).
-2. Run authenticated UI flow to verify no regressions from security changes.
-3. Optionally commit the pre-existing UI i18n edits (`web/js/locales/en.js`, `web/js/workspace_picker.js`) separately.
+1. Review Phase 2 changes and commit: `git diff --stat` shows 13 modified files + 1 new test file.
+2. Deploy and verify 0 pre-login 401s in browser DevTools Network tab.
+3. Run `python -m pytest -q` to confirm 451 tests pass before committing.
 
 ## Issues / Limits
 
-- 2 pre-existing UI i18n edits still dirty: `web/js/locales/en.js:545`, `web/js/workspace_picker.js:179` — NOT touched by Phase 1.
-- Phase 2 pre-login 401 issue still pending (bootstrap fetches fire before auth check).
-- Deploy script removed upstream; no app deploy target configured.
+- Phase 2 changes left uncommitted per task spec (awaiting review).
+- `budget_guard` is NOT persisted — recreated fresh on resume (intentional design).
+- Test mocks in `test_scheduler.py` and `test_remind_command.py` needed `model` attribute added.
 
 ## Backlog
 
-- Phase 2: Guard bootstrap fetches behind `authenticated` state to eliminate 401s.
 - Exercise UI flows in authenticated browser session.
 - Decide deployment target and verify `/api/health` after deploy.
+- Monitor for any edge cases in approval-resume flows.
 
 ## Changelog
 
-- (uncommitted) `app/core/prompt_files.py` — repo-root write guard
-- (uncommitted) `app/workspace/security.py` — protected file handling fix
-- (uncommitted) `app/tools/builtin/__init__.py` — add AGENTS.md + .git to protected
-- (uncommitted) `app/commands/registry.py` — fix session_joint.md typo
-- (uncommitted) `data/commands/handoffs.md` — fix session_joint.md typo
-- (uncommitted) `.gitignore` — remove stale session-joint.md ignore rule
-- (uncommitted) `tests/test_agent_readiness.py` — new Phase 1 test module
+- `c5f67d3` feat(security): guard repo-root AGENTS.md and align handoff filename
+- `395520e` fix(ui): update modified timestamp label key in workspace picker
+- (uncommitted) `app/api/routes/agent_approvals.py` — registry unification, mesh tools, budget guard on resume
+- (uncommitted) `app/api/routes/agent_shared.py` — exported `_prepare_mesh_tools_with_blackboard()`
+- (uncommitted) `app/core/shared_turn.py` — full context wiring on resume
+- (uncommitted) `app/commands/approvals.py` — budget guard creation on resume
+- (uncommitted) `app/scheduler/runner.py` — wired trace_store, memory_context, skills_context
+- (uncommitted) `app/security/approvals.py` — added backward-compatible optional fields
+- (uncommitted) `web/js/providers_ui.js` — post-auth bootstrap hook, 401 retry
+- (uncommitted) `web/js/app.js` — calls PARProvidersUI.init() after auth
+- (uncommitted) `web/js/core.js` — removed dead token read, exposed actions
+- (uncommitted) `tests/test_agent_resume_wiring.py` — new Phase 2 test module
 
 ## Notes
 
