@@ -176,7 +176,7 @@
                 <div class="sws-dir-head">
                   <span>${t("ชื่อ")}</span>
                   <span class="sws-col-items">${t("รายการ")}</span>
-                  <span class="sws-col-mod">${t("แก้ไข")}</span>
+                  <span class="sws-col-mod">${t("อัปเดตล่าสุด")}</span>
                 </div>
                 <div class="sws-dir-list" id="sws-dir-list"></div>
               </div>

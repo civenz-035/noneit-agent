@@ -542,7 +542,7 @@ window.PAR_LOCALES.en = {
   "โฟลเดอร์": "Folder",
   "รายการ": "Items",
   "{count} รายการ": "{count} items",
-  "แก้ไข": "Modified",
+  "อัปเดตล่าสุด": "Modified",
   "ตอนนี้": "now",
   "ขึ้น": "Up",
   "โฟลเดอร์ทำงาน": "Working folder path",
