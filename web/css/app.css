@@ -15,7 +15,7 @@
   --text-soft: #dcdcdc;
   --code-text: #d6d6d6;
   --muted: #9a9a9a;
-  --faint: #6f6f6f;
+  --faint: #8f8f8f;
   --accent: #e6e6e6;
   --accent-ink: #111111;
   --accent-hover: #ffffff;
@@ -49,7 +49,7 @@
   /* type */
   --font-sans: "Segoe UI", "Noto Sans Thai", system-ui, -apple-system, sans-serif;
   --font-mono: "Cascadia Code", Consolas, monospace;
-  --text-xs: 10.5px;
+  --text-xs: 12px;
   --text-sm: 12px;
   --text-base: 13.5px;
   --text-md: 15px;
@@ -152,12 +152,24 @@ a:hover {
   display: none !important;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .muted {
   color: var(--muted);
 }
 
 .tiny {
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 /* ---------- chrome ---------- */
@@ -197,7 +209,7 @@ a:hover {
 .icon-btn.tiny {
   width: 22px;
   height: 22px;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 /* ---------- sidebar ---------- */
@@ -273,7 +285,7 @@ body.sidebar-open .sidebar {
   align-items: center;
   justify-content: space-between;
   padding: 2px 4px 0;
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.8px;
   text-transform: uppercase;
   color: var(--faint);
@@ -328,7 +340,7 @@ body.sidebar-open .sidebar {
 .session-item .meta {
   display: block;
   margin-top: 2px;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--faint);
 }
 
@@ -362,11 +374,16 @@ body.sidebar-open .sidebar {
 .foot-links {
   display: flex;
   gap: 12px;
-  font-size: 11px;
+  font-size: 12px;
+}
+
+.foot-links a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .foot-note {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--faint);
 }
 
@@ -441,7 +458,7 @@ body.sidebar-open .sidebar {
 
 .title-block .muted {
   font-family: "Cascadia Code", Consolas, monospace;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.4;
   color: var(--faint);
   overflow: hidden;
@@ -453,7 +470,7 @@ body.sidebar-open .sidebar {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1;
   color: var(--muted);
   padding: 4px 9px;

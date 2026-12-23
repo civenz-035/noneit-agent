@@ -254,7 +254,7 @@
 .attach-element-icon {
   flex: none;
   color: #93c5fd;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .attach-element-selector {
@@ -263,13 +263,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .attach-element-device {
   flex: none;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -293,7 +293,7 @@
   border-radius: 4px;
   color: var(--info);
   font-family: var(--font-mono, "Cascadia Code", Consolas, monospace);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0.04em;
@@ -302,7 +302,7 @@
 .attach-count {
   flex: none;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
 }
 

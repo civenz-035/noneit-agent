@@ -182,6 +182,7 @@ window.PAR_LOCALES.en = {
   "ขยายแผงไฟล์": "Expand file panel",
   "ย่อแผงไฟล์": "Shrink file panel",
   "กลับไปรายการไฟล์": "Back to file list",
+  "ขึ้นไปโฟลเดอร์ก่อนหน้า": "Go to parent folder",
   "คัดลอกเนื้อหา": "Copy content",
   "ค้นหาไฟล์…": "Search files…",
   "กรองไฟล์…": "Filter files",

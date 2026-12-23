@@ -141,8 +141,6 @@
     const menu = $("#slash-menu");
     if (menu) menu.hidden = true;
     slash.index = 0;
-    const prompt = $("#prompt");
-    if (prompt) prompt.setAttribute("aria-expanded", "false");
   }
 
   function renderSlashMenu(matches) {
@@ -180,8 +178,6 @@
       menu.appendChild(row);
     });
     menu.hidden = false;
-    const prompt = $("#prompt");
-    if (prompt) prompt.setAttribute("aria-expanded", "true");
   }
 
   function updateSlash() {

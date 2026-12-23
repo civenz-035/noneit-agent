@@ -76,7 +76,7 @@
 
 .review-item-element {
   font-family: var(--font-mono, "Cascadia Code", Consolas, monospace);
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--muted);
   overflow-wrap: anywhere;
 }
@@ -88,7 +88,7 @@
 }
 
 .review-item-meta {
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--faint);
 }
 
@@ -118,7 +118,7 @@
   background: var(--surface-3);
   color: var(--text);
   font-family: var(--font-mono, "Cascadia Code", Consolas, monospace);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.4;
   white-space: nowrap;
   overflow: hidden;
@@ -160,7 +160,7 @@
   min-width: 0;
   flex: 1;
   font-family: var(--font-mono, "Cascadia Code", Consolas, monospace);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.45;
   color: var(--muted);
   overflow-wrap: anywhere;

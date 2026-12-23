@@ -367,7 +367,40 @@
     }
   }
 
+  function deepestExpandedDir() {
+    let best = "";
+    let bestDepth = 0;
+    for (const path of files.expanded) {
+      if (!path) continue;
+      const depth = path.split("/").length;
+      if (depth > bestDepth || (depth === bestDepth && path > best)) {
+        best = path;
+        bestDepth = depth;
+      }
+    }
+    return best;
+  }
+
+  function syncUpButton() {
+    const btn = document.querySelector("#files-up");
+    if (!btn) return;
+    const canGoUp = !files.query && Boolean(deepestExpandedDir());
+    btn.disabled = !canGoUp;
+    btn.setAttribute("aria-disabled", canGoUp ? "false" : "true");
+  }
+
+  function goUpDir() {
+    if (files.query) return false;
+    const deepest = deepestExpandedDir();
+    if (!deepest) return false;
+    files.expanded.delete(deepest);
+    renderTree();
+    focusPath(deepest) || focusPath(dirKey(parentPath(deepest)));
+    return true;
+  }
+
   function renderTree() {
+    syncUpButton();
     const tree = $("#files-tree");
     if (!tree) return;
     tree.replaceChildren();
@@ -576,7 +609,7 @@
     $, t, WORKSPACE_DRAG_MIME, HEAVY_DIRS, CODE_EXT, svg, ICONS, files, api,
     el, joinPath, parentPath, dirKey, activeSessionId, sessionQuerySuffix, loadRoot, fetchDir,
     loadTree, toggleDir, fileBadge, makeRow, closeAttachMenu, attachMenuContains, attachToComposer, openAttachMenu, renderDirChildren,
-    renderSearchResults, renderTree, syncTabIndex, setActiveRow, focusPath, onSearchInput, clearSearch, revealPath,
+    renderSearchResults, renderTree, syncTabIndex, setActiveRow, focusPath, deepestExpandedDir, syncUpButton, goUpDir, onSearchInput, clearSearch, revealPath,
     visibleRows, moveFocus, onTreeKeydown, formatBytes, countLines, byteLength, flashNotice
   };
 })();

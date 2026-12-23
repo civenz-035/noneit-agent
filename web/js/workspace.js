@@ -153,6 +153,12 @@
       "--workspace-width",
       `${state.width}px`
     );
+    const resizer = $("#workspace-resizer");
+    if (resizer) {
+      resizer.setAttribute("aria-valuemin", String(MIN_WIDTH));
+      resizer.setAttribute("aria-valuemax", String(maxWidth()));
+      resizer.setAttribute("aria-valuenow", String(state.width));
+    }
   }
 
   // ------------------------------------------------------------ render
@@ -176,8 +182,7 @@
       btn.type = "button";
       btn.className = "workspace-tab-btn";
       btn.id = `workspace-tab-${id}`;
-      btn.setAttribute("role", "tab");
-      btn.setAttribute("aria-selected", String(isActive));
+      btn.setAttribute("aria-pressed", String(isActive));
       btn.setAttribute("aria-controls", `workspace-panel-${id}`);
       btn.title = label;
       btn.addEventListener("click", () => openTab(id));

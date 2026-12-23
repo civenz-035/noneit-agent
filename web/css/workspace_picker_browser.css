@@ -265,7 +265,7 @@
 
 .sws-error-stage {
   margin-bottom: 6px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -507,7 +507,7 @@
 
   .sws-dir-head {
     height: 30px;
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .sws-dir-row {
@@ -516,7 +516,7 @@
 
   .sws-dir-row .sws-col-items,
   .sws-dir-row .sws-col-mod {
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .sws-foot {

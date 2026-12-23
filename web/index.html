@@ -79,6 +79,7 @@
     </aside>
 
     <main class="main">
+      <h1 class="sr-only">NoneIT Agent</h1>
       <header class="topbar">
         <div class="topbar-left">
           <button id="sidebar-toggle" class="icon-btn" type="button" data-i18n-title="เมนู" title="เมนู">☰</button>
@@ -170,6 +171,7 @@
           <textarea
             id="prompt"
             rows="1"
+            aria-controls="slash-menu"
             data-i18n-placeholder="พิมพ์คำสั่ง..."
             placeholder="พิมพ์คำสั่ง..."
             autocomplete="off"
@@ -756,10 +758,10 @@
     <script src="/ui/js/preview_app.js"></script>
     <script src="/ui/js/channels.js"></script>
     <script src="/ui/js/scheduler.js"></script>
-    <div class="workspace-resizer" id="workspace-resizer" role="separator" aria-orientation="vertical" tabindex="0" data-i18n-aria-label="ปรับความกว้างแผงด้านขวา" aria-label="ปรับความกว้างแผงด้านขวา"></div>
     <aside class="workspace-pane" id="workspace-pane" data-i18n-aria-label="แผงทำงาน" aria-label="แผงทำงาน">
+      <div class="workspace-resizer" id="workspace-resizer" role="separator" aria-orientation="vertical" aria-valuemin="300" aria-valuemax="1200" aria-valuenow="480" tabindex="0" data-i18n-aria-label="ปรับความกว้างแผงด้านขวา" aria-label="ปรับความกว้างแผงด้านขวา"></div>
       <div class="workspace-tabbar">
-        <div class="workspace-tabs" id="workspace-tabs" role="tablist" data-i18n-aria-label="แท็บในแผงทำงาน" aria-label="แท็บในแผงทำงาน"></div>
+        <div class="workspace-tabs" id="workspace-tabs" role="group" data-i18n-aria-label="แท็บในแผงทำงาน" aria-label="แท็บในแผงทำงาน"></div>
         <div class="workspace-add-wrap">
           <button id="workspace-add" class="workspace-icon-btn" type="button" aria-haspopup="menu" aria-expanded="false" data-i18n-title="เพิ่มแท็บ" title="เพิ่มแท็บ">+</button>
           <div id="workspace-menu" class="workspace-menu" role="menu" hidden></div>
@@ -863,6 +865,9 @@
           <div class="files-split" id="files-split">
             <aside class="files-explorer" id="files-explorer" data-i18n-aria-label="ไฟล์ใน workspace" aria-label="ไฟล์ใน workspace">
               <div class="files-explorer-head">
+                <button id="files-up" class="icon-btn ghost files-up-btn" type="button" data-i18n-title="ขึ้นไปโฟลเดอร์ก่อนหน้า" data-i18n-aria-label="ขึ้นไปโฟลเดอร์ก่อนหน้า" title="ขึ้นไปโฟลเดอร์ก่อนหน้า" aria-label="ขึ้นไปโฟลเดอร์ก่อนหน้า" disabled>
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </button>
                 <span class="files-explorer-glyph" aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="16" rx="1.5"/><path d="M13 6h8M13 10h8M13 14h5"/></svg>
                 </span>

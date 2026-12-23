@@ -316,12 +316,26 @@ export function selectSettingsTab(tabId) {
   }
 }
 
+function setBackgroundInert(modal, on) {
+  for (const el of modal.parentElement.children) {
+    if (el === modal) continue;
+    if (on) {
+      el.setAttribute("inert", "");
+      el.setAttribute("aria-hidden", "true");
+    } else {
+      el.removeAttribute("inert");
+      el.removeAttribute("aria-hidden");
+    }
+  }
+}
+
 export function openSettingsModal(tabId = null) {
   closeMenus();
   const modal = $("#settings-modal");
   if (!modal) return;
   if (tabId) selectSettingsTab(tabId);
   modal.hidden = false;
+  setBackgroundInert(modal, true);
   $("#settings-btn")?.setAttribute("aria-expanded", "true");
   document.body.classList.add("modal-open");
   loadVoiceSettings();
@@ -332,6 +346,7 @@ export function closeSettingsModal() {
   const modal = $("#settings-modal");
   if (!modal || modal.hidden) return;
   modal.hidden = true;
+  setBackgroundInert(modal, false);
   $("#settings-btn")?.setAttribute("aria-expanded", "false");
   document.body.classList.remove("modal-open");
 }

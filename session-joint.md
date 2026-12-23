@@ -1,13 +1,14 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-24 00:15 · commit `808aaa5` (master)
-> **Dirty files:** 0 · **Last commit:** Update from ML AI Code
-> **Tests:** 455 passed
+> **Updated:** 2026-12-23 19:42 · commit `0c1ae34` (master)
+> **Dirty files:** 30 · **Last commit:** docs: session summary 2026-12-24
+> **Tests:** 467 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## Current Status
 
+- **UI Phase 1 (2026-12-24, uncommitted):** Settings tabs now wrap on ≤640px (9 tabs visible, no clipped/off-screen), global 12px minimum type floor across `web/css/*`, `--faint` raised to `#8f8f8f` for ≥4.5:1 helper text, `.foot-links a`/`.prov-hint a` underlined, sr-only `h1` in `<main>` for mobile, `#prompt` `aria-expanded` removed, workspace resizer gets `aria-valuemin/max/now` (updated on drag) and moved inside the pane landmark, workspace tabs switched to `role="group"` + `aria-pressed`, settings dialog background set `inert` + `aria-hidden` while open (`web/js/settings.js`), `/api/agent/models` wraps provider construction/enter in its try so a broken proxy env returns the 200 fallback instead of 500 (`app/api/routes/agent_tools.py`). Tests: `tests/test_models_fallback.py`, `tests/test_ui_phase1_policy.py`. Verified: axe 0 violations at 390/768/1440 (modal open/closed, workspace open), sub-12px nodes 0, low-contrast text 0, `pytest -q` 464 passed, pip-audit clean, gateway `npm audit --omit=dev` 0. **Open:** browser layout probe still lists 6 overlaps at 390 — all page elements behind the open Settings dialog (0 when closed). **Next:** open parallel read-only scan sessions (A: chat, B: workspace/preview, C: settings/voice/channels) and merge findings back into this session.
 - **Tool-call reliability fix COMMITTED** (`3c95878`): trailing-tool-JSON recovery, `data:` SSE parsing, `max_steps` default 10, memory recall guidance, and UI ReferenceError fixes.
 - **Verification (2026-12-24)**: upstream pytest **455 passed** after fast-forward to `808aaa5`; browser `/ui/` at `8137` — 0 unexpected console errors (only the known preview-iframe `404 /api/fusion/config`), Files tree-row click opens the editor via `window.PARFiles._openFile`, page never scrolls / only `#chat` scrolls.
 - **Mobile/tablet Files editor fix** (`web/js/files_ops.js`, `web/js/files.js`): tree-row tap no longer throws `openFile is not defined` / `noticeTimer is not defined`; at ≤899px or coarse pointer, markdown opens in raw editor mode. Verified with Playwright at 390/820/1280 px, no page errors.
@@ -33,6 +34,8 @@
 
 ## Changelog
 
+- 2026-12-23 fix(ui): Files explorer — back (`#files-up`) button collapses the deepest expanded folder to return to its parent; desktop (≥900px) file column now row-reversed to the right edge (`workspace_files.css`); tree rows use `width: max-content` with horizontal scroll instead of truncating long names
+- 2026-12-24 fix(ui): Phase 1 accessibility & type pass — settings tabs wrap on mobile, 12px type floor, faint contrast, aria fixes
 - 2026-12-24 docs: session summary — re-verified 455 passed + browser `/ui/` Files flow (this commit)
 - 2026-12-23 fix(ui): workspace Files row click works on mobile/tablet (`window.PARFiles._openFile`, declared `noticeTimer`) and text/markdown files open straight in the editor on touch/narrow screens
 - 2026-12-23 feat: standalone `tools/ui-comments/` point-and-comment UI inspector for any agent (MCP + CLI + embeddable widget)

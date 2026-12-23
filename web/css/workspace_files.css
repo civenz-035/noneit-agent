@@ -40,6 +40,18 @@
   font-size: 13px;
 }
 
+.files-explorer-head .files-up-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+.files-explorer-head .files-up-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
 .files-split .files-toolbar {
   position: relative;
   display: flex;
@@ -117,14 +129,22 @@
   align-items: center;
   gap: 5px;
   height: 28px;
-  padding: 0 6px 0 calc(6px + var(--depth, 0) * 12px);
+  width: max-content;
+  min-width: 100%;
+  padding: 0 14px 0 calc(6px + var(--depth, 0) * 12px);
   border-radius: 6px;
   color: var(--text);
   font-size: 12.5px;
   line-height: 1;
   white-space: nowrap;
-  overflow: hidden;
+  overflow: visible;
   user-select: none;
+}
+
+.files-split .tree-name {
+  flex: 0 0 auto;
+  overflow: visible;
+  text-overflow: clip;
 }
 
 .files-split .tree-row:hover {
@@ -171,7 +191,7 @@
 
 .tree-file-badge {
   font-family: var(--font-mono, "Cascadia Code", Consolas, monospace);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1;
   letter-spacing: -0.02em;
@@ -204,7 +224,7 @@
 
 .files-split .tree-empty {
   padding: 6px 8px;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .files-split .files-empty {
@@ -312,10 +332,22 @@
   tab-size: 2;
 }
 
+@media (min-width: 900px) {
+  .files-split {
+    flex-direction: row-reverse;
+  }
+
+  .files-split .files-explorer {
+    border-right: 0;
+    border-left: 1px solid var(--border-soft);
+  }
+}
+
 @container (max-width: 470px) {
   .files-split .files-explorer {
     width: 100%;
     border-right: 0;
+    border-left: 0;
   }
 
   .files-split .files-viewer {

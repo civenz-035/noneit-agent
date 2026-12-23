@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.api.routes.agent_shared import _prepare_runtime_registry, facade
+from app.config import get_settings
 from app.security import Role, require_auth
 from app.skills import SkillRegistry
 from app.tools import (
@@ -35,9 +36,12 @@ async def list_agent_tools() -> Dict[str, Any]:
 @router.get("/agent/models", dependencies=[Depends(require_auth(Role.READER))])
 async def list_agent_models() -> Dict[str, Any]:
     """List available LLM models from the provider, with safe fallback."""
-    async with facade().BedrockMantleProvider(timeout=5.0) as provider:
+    default_model = ""
+    try:
+        provider = facade().BedrockMantleProvider(timeout=5.0)
         default_model = provider.default_model
-        try:
+        async with provider as entered:
+            default_model = entered.default_model or default_model
             models = await provider.list_models()
             models.sort(key=lambda m: (m["id"] != default_model, m["id"]))
             return {
@@ -45,20 +49,21 @@ async def list_agent_models() -> Dict[str, Any]:
                 "source": "proxy",
                 "models": models,
             }
-        except Exception as exc:
-            return {
-                "default_model": default_model,
-                "source": "fallback",
-                "error": str(exc),
-                "models": [
-                    {
-                        "id": default_model,
-                        "owned_by": "system",
-                        "status": "fallback",
-                        "region": "default",
-                    }
-                ],
-            }
+    except Exception as exc:
+        default_model = default_model or get_settings().model_name
+        return {
+            "default_model": default_model,
+            "source": "fallback",
+            "error": str(exc),
+            "models": [
+                {
+                    "id": default_model,
+                    "owned_by": "system",
+                    "status": "fallback",
+                    "region": "default",
+                }
+            ],
+        }
 
 
 class PromptFileUpdate(BaseModel):
