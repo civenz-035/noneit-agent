@@ -1,0 +1,26 @@
+{
+  "name": "ui-comments",
+  "version": "0.1.0",
+  "description": "Point-and-comment UI inspector that hands element context to any AI agent via MCP or CLI",
+  "type": "module",
+  "bin": {
+    "ui-comments": "./bin/ui-comments.mjs"
+  },
+  "exports": {
+    ".": "./src/index.mjs",
+    "./client": "./client/ui-comments.js"
+  },
+  "files": [
+    "bin",
+    "client",
+    "src",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT"
+}
