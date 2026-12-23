@@ -6,7 +6,8 @@
     closeAttachMenu, attachMenuContains, openAttachMenu, renderTree, onSearchInput, revealPath,
     onTreeKeydown, formatBytes, countLines, byteLength, flashNotice
   } = window.PARFilesCore;
-  let editor = null, editorPath = null;
+  let editor = null, editorPath = null, noticeTimer = null;
+  const editorDefault = window.matchMedia("(max-width: 899px), (pointer: coarse)");
 
   async function openFile(relPath) {
     if (files.dirty.has(relPath)) {
@@ -20,7 +21,7 @@
         truncated: false,
         isBinary: false,
         isMd: lower.endsWith(".md"),
-        mode: lower.endsWith(".md") ? "rendered" : "raw",
+        mode: lower.endsWith(".md") && !editorDefault.matches ? "rendered" : "raw",
       };
       renderViewer();
       return;
@@ -42,7 +43,7 @@
         truncated: Boolean(data.truncated),
         isBinary: Boolean(data.is_binary),
         isMd,
-        mode: isMd ? "rendered" : "raw",
+        mode: isMd && !editorDefault.matches ? "rendered" : "raw",
       };
       renderViewer();
     } catch (error) {

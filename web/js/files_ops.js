@@ -224,7 +224,7 @@
     row.addEventListener("click", () => {
       if (onOpen) onOpen();
       else if (type === "dir") toggleDir(path);
-      else openFile(path);
+      else window.PARFiles?._openFile?.(path);
     });
     row.addEventListener("focus", () => setActiveRow(path));
     row.draggable = true;

@@ -1,8 +1,8 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-23 07:33 · commit `8521c08` (master)
-> **Dirty files:** 1 · **Last commit:** docs: refresh session summary facts 2026-12-22
+> **Updated:** 2026-12-23 08:06 · commit `a606be2` (master)
+> **Dirty files:** 2 · **Last commit:** feat(tools): add standalone ui-comments inspector for any agent
 > **Tests:** 455 passed
 <!-- HANDOFF:FACTS:END -->
 
@@ -10,6 +10,7 @@
 
 - **Tool-call reliability fix COMMITTED** (`3c95878`): trailing-tool-JSON recovery, `data:` SSE parsing, `max_steps` default 10, memory recall guidance, and UI ReferenceError fixes.
 - **Verification**: upstream pytest **455 passed**; browser `/ui/` loaded at `8137` with no console errors (only iframe sandbox warnings).
+- **Mobile/tablet Files editor fix** (`web/js/files_ops.js`, `web/js/files.js`): tree-row tap no longer throws `openFile is not defined` / `noticeTimer is not defined`; at ≤899px or coarse pointer, markdown opens in raw editor mode. Verified with Playwright at 390/820/1280 px, no page errors.
 - **Standalone `ui-comments` tool** (`tools/ui-comments/`, zero-dep Node): extracted the element-comment inspector (hover highlight, click-comment popover, Attach to chat) as an embeddable `widget.js`, plus a localhost bridge (`serve`), MCP stdio server (`mcp`: `ui_comments_list`/`ui_comments_wait`/`ui_comments_clear`) and CLI (`list`/`wait`/`clear`/`print`/`snippet`/`install-config`). Tested: 11 node tests pass, browser E2E on a demo page posted comment #1 through the bridge and CLI/MCP read it back. Run `node --test tools/ui-comments/tests/*.test.mjs`.
 
 ## Do First
@@ -32,6 +33,7 @@
 
 ## Changelog
 
+- 2026-12-23 fix(ui): workspace Files row click works on mobile/tablet (`window.PARFiles._openFile`, declared `noticeTimer`) and text/markdown files open straight in the editor on touch/narrow screens
 - 2026-12-23 feat: standalone `tools/ui-comments/` point-and-comment UI inspector for any agent (MCP + CLI + embeddable widget)
 - `3c95878` fix: recover truncated tool JSON and increase step default
 - `eceaf9f` feat(agent): unify approval-resume wiring and gate pre-login UI fetches
