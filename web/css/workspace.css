@@ -185,6 +185,11 @@ body.workspace-resizing .workspace-pane * {
   cursor: pointer;
 }
 
+.workspace-tab-btn:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+
 .workspace-tab.is-active .workspace-tab-btn {
   color: var(--text);
 }
@@ -203,8 +208,8 @@ body.workspace-resizing .workspace-pane * {
 .workspace-tab-close {
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 28px;
   margin-right: 4px;
   border: 0;
   border-radius: 6px;

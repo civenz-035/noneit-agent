@@ -181,11 +181,32 @@
   background: var(--sidebar);
   border-left: 1px solid var(--border);
   transform: translateX(100%);
+  visibility: hidden;
+  transition: transform 0.22s ease, visibility 0s linear 0.22s;
+}
+
+body.approvals-open #approvals-drawer,
+body.preview-open .preview-drawer,
+body.traces-open #traces-drawer,
+body.scheduler-open #scheduler-drawer {
+  visibility: visible;
   transition: transform 0.22s ease;
 }
 
 body.approvals-open #approvals-drawer {
   transform: translateX(0);
+}
+
+.drawer .empty,
+.scheduler-list .empty,
+.trace-list .empty {
+  margin: 8px 0 0;
+  padding: 18px 12px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
 }
 
 .drawer-head {
@@ -361,6 +382,8 @@ body.approvals-open #approvals-drawer {
   }
 
   .view-tab {
+    min-width: 36px;
+    justify-content: center;
     padding: 5px 7px;
   }
 

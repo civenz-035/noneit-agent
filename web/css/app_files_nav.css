@@ -294,6 +294,10 @@ body.files-wide .files-drawer {
 }
 
 .segment {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
   border: none;
   background: transparent;
   color: var(--muted);

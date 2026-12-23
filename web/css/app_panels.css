@@ -463,13 +463,19 @@ body.scheduler-open #scheduler-drawer {
 .scheduler-form .field {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
   gap: 4px;
   font-size: 12px;
+  text-align: left;
 }
 
 .scheduler-form textarea,
 .scheduler-form input,
 .scheduler-form select {
+  width: 100%;
+  box-sizing: border-box;
+  text-align: left;
   font: inherit;
   color: inherit;
   background: var(--bg, #14161a);

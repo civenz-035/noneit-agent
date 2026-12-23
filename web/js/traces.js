@@ -206,7 +206,7 @@
       const menu = $("#settings-menu");
       const modal = $("#settings-modal");
       if (menu) menu.hidden = true;
-      if (modal) modal.hidden = true;
+      if (modal && !modal.hidden) $("#settings-close")?.click();
       $("#settings-btn").setAttribute("aria-expanded", "false");
       open();
     });
