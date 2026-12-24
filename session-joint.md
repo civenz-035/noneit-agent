@@ -1,13 +1,15 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-24 11:26 · commit `a627564` (master)
-> **Dirty files:** 0 · **Last commit:** feat(ui): NoneIT theme, surfaces, brand mark, and topbar language pill
+> **Updated:** 2026-12-24 11:55 · commit `243c568` (master)
+> **Dirty files:** 0 · **Last commit:** polish(ui): compact NoneIT layout, single-row topbar, and borderless composer-wrap
 > **Tests:** (run `python scripts/handoff.py --write --tests` to update)
 <!-- HANDOFF:FACTS:END -->
 
 ## Current Status
 
+- **Compact NoneIT UI polish COMMITTED** (`243c568`): shrunk sidebar to `232px` (pill `+ แชทใหม่` `34px`, pill search `32px`, hid duplicate top `.sidebar-version`), converted `.topbar` to single-row flex `46px` with `container-name: topbar` on `.main` so narrow panes wrap cleanly, scaled welcome/hero (`h2` `26px`, `welcome-mark` `34px`, compact suggestion cards), and removed `.composer-wrap` outer frame (`border-top: 0; background: transparent;`).
+- **Verification (2026-12-24)**: upstream pytest **467 passed in 35.10s** on `243c568`; browser `/ui/` at `8139` (`?v=8`) — 0 console errors from NoneIT UI (only known preview-iframe `404 /api/fusion/config`); `.topbar` `46px` single row with 0 overflow, `.composer-wrap` transparent with `0px` top border, `.sidebar-version` hidden, scroll invariants pass (`100dvh`, only `#chat` scrolls).
 - **NoneIT theme & brand refresh COMMITTED** (`a627564`): added `web/css/noneit_theme.css` (326 lines) and `web/css/noneit_surfaces.css` (407 lines), updated `web/index.html` with SVG hex/check brand mark, `NoneIT` brand name / `v0.1` badge, and topbar `#topbar-lang-select` (TH/EN) pill, and synced both language selectors in `web/js/i18n.js`.
 - **Verification (2026-12-24)**: upstream pytest **467 passed in 30.68s** on `a627564`; browser `/ui/` at `8139` — 0 console/network errors from NoneIT UI (only known preview-iframe `404 /api/fusion/config`); `noneit_theme.css?v=3`, `noneit_surfaces.css?v=3`, `i18n.js?v=2` returned 200; scroll invariants pass (`100dvh`, only `#chat` scrolls); `#topbar-lang-select` and `#lang-select` verified synced TH ↔ EN.
 - **UI Phases 1–3 COMMITTED** (`fa4de26`, `8b6328e`): Settings tabs wrap on ≤640px (9 tabs visible, no clipping), global 12px type floor across `web/css/*`, `--faint` raised to `#8f8f8f`, sr-only `h1` in `<main>`, `#prompt` `aria-expanded` removed, workspace resizer `aria-valuemin/max/now` inside pane landmark, workspace tabs `role="group"` + `aria-pressed`, settings background `inert` + `aria-hidden` while open, `/api/agent/models` wraps provider construction in try for 200 fallback, ≥28px tap targets (36px mobile tabs), closed drawers `visibility:hidden`, global `:focus-visible` accent ring, and Scheduler/Traces/Channels close Settings via `#settings-close` to clear `body.modal-open` and `inert`. Tests: `tests/test_models_fallback.py`, `tests/test_ui_phase1_policy.py`, `tests/test_files_explorer_nav.py`.
@@ -37,6 +39,8 @@
 
 ## Changelog
 
+- 2026-12-24 docs: session summary — verified `243c568` (467 passed + browser `/ui/` `?v=8` compact polish)
+- `243c568` polish(ui): compact NoneIT layout, single-row topbar, and borderless composer-wrap
 - 2026-12-24 docs: session summary — verified `a627564` (467 passed + browser `/ui/` NoneIT theme & language pill)
 - `a627564` feat(ui): NoneIT theme, surfaces, brand mark, and topbar language pill
 - 2026-12-24 docs: session summary — verified `8b6328e` (467 passed + browser `/ui/` Phases 1–3)
