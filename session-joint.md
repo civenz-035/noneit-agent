@@ -1,13 +1,14 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-24 11:55 · commit `243c568` (master)
-> **Dirty files:** 0 · **Last commit:** polish(ui): compact NoneIT layout, single-row topbar, and borderless composer-wrap
-> **Tests:** (run `python scripts/handoff.py --write --tests` to update)
+> **Updated:** 2026-12-25 06:40 · commit `d225554` (master)
+> **Dirty files:** 1 · **Last commit:** fix(preview): scope preview to session workspace with explicit project selector
+> **Tests:** 472 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## Current Status
 
+- **Preview session-scoped + explicit project selector COMMITTED** (`d225554`): Preview endpoints resolve the session workspace, `app/workspace/preview_projects.py` lists/classifies projects, `app/api/routes/workspace_preview_projects.py` exposes `/api/agent/workspace/preview/projects` + `/select` and stores selection in `data/preview_projects.json`; `app/api/routes/workspace_preview.py` serves HMAC-tokenized session static previews; `app/api/routes/workspace_preview_fix.py` `select_subdir` no longer mutates global `WORKSPACE_ROOT`; selector UI lives in `web/js/preview_projects.js` + `web/css/preview_projects.css` wired through `web/index.html` and `web/js/preview_app.js`. Verified: upstream pytest **472 passed**; real Chrome `/ui/` switched project to `frontend` with path/status updated. Also removed stale global `WORKSPACE_ROOT` from runtime `noneit-agent/data/settings.json` (gitignored).
 - **Compact NoneIT UI polish COMMITTED** (`243c568`): shrunk sidebar to `232px` (pill `+ แชทใหม่` `34px`, pill search `32px`, hid duplicate top `.sidebar-version`), converted `.topbar` to single-row flex `46px` with `container-name: topbar` on `.main` so narrow panes wrap cleanly, scaled welcome/hero (`h2` `26px`, `welcome-mark` `34px`, compact suggestion cards), and removed `.composer-wrap` outer frame (`border-top: 0; background: transparent;`).
 - **Verification (2026-12-24)**: upstream pytest **467 passed in 35.10s** on `243c568`; browser `/ui/` at `8139` (`?v=8`) — 0 console errors from NoneIT UI (only known preview-iframe `404 /api/fusion/config`); `.topbar` `46px` single row with 0 overflow, `.composer-wrap` transparent with `0px` top border, `.sidebar-version` hidden, scroll invariants pass (`100dvh`, only `#chat` scrolls).
 - **NoneIT theme & brand refresh COMMITTED** (`a627564`): added `web/css/noneit_theme.css` (326 lines) and `web/css/noneit_surfaces.css` (407 lines), updated `web/index.html` with SVG hex/check brand mark, `NoneIT` brand name / `v0.1` badge, and topbar `#topbar-lang-select` (TH/EN) pill, and synced both language selectors in `web/js/i18n.js`.
@@ -28,7 +29,9 @@
 ## Issues / Limits
 
 - `budget_guard` is recreated fresh on resume (intentional design).
-- A stale preview workspace override could point outside the repository and pollute preview checks with unrelated `404` responses.
+- Preview supports local workspaces only (SSH-bound sessions return HTTP 400). Static preview URLs use an in-process HMAC key, so restarting the app invalidates previously opened token URLs until rediscover runs.
+- When no explicit selection exists, a single detected app subfolder is auto-selected as the preview project; explicit choices persist per resolved workspace root in `data/preview_projects.json`.
+- Runtime cleanup of `noneit-agent/data/settings.json` is untracked/gitignored.
 - `deepseek.v3.1` may still omit JSON delimiters in some streaming payloads; recovery is deliberately limited to a trailing 1-3 delimiter truncation.
 
 ## Backlog
@@ -39,6 +42,7 @@
 
 ## Changelog
 
+- 2026-12-25 fix(preview): session-scoped Preview + explicit project selector `d225554`; upstream 472 passed, Chrome UI project switch verified
 - 2026-12-24 docs: session summary — verified `243c568` (467 passed + browser `/ui/` `?v=8` compact polish)
 - `243c568` polish(ui): compact NoneIT layout, single-row topbar, and borderless composer-wrap
 - 2026-12-24 docs: session summary — verified `a627564` (467 passed + browser `/ui/` NoneIT theme & language pill)
