@@ -82,7 +82,9 @@
       item.setAttribute("aria-label", t(item.dataset.i18nAriaLabel));
     }
 
-    for (const button of document.querySelectorAll("#lang-select [data-lang]")) {
+    for (const button of document.querySelectorAll(
+      "#lang-select [data-lang], #topbar-lang-select [data-lang]"
+    )) {
       const active = button.dataset.lang === current;
       button.classList.toggle("is-active", active);
       button.setAttribute("aria-pressed", String(active));
@@ -124,12 +126,14 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     applyLang(current);
-    const box = document.getElementById("lang-select");
-    if (box) {
-      box.addEventListener("click", (event) => {
-        const button = event.target.closest("[data-lang]");
-        if (button) set(button.dataset.lang);
-      });
+    for (const id of ["lang-select", "topbar-lang-select"]) {
+      const box = document.getElementById(id);
+      if (box) {
+        box.addEventListener("click", (event) => {
+          const button = event.target.closest("[data-lang]");
+          if (button) set(button.dataset.lang);
+        });
+      }
     }
   });
 })();
