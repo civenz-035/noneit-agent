@@ -4,7 +4,8 @@ The Preview tab sends the error text it saw; this module matches it against a
 small set of safe, workspace-scoped recipes:
 
 - ``select_subdir``: workspace opened one level too high (e.g. a monorepo root
-  whose runnable app lives in ``frontend/``) -> move the workspace root there.
+  whose runnable app lives in ``frontend/``) -> select the preview project
+  ``frontend/`` (stored separately; the global workspace root is not rewritten).
 - ``npm_install``: Node app missing ``node_modules`` / dependency errors.
 - ``npm_build``: Node app that serves ``dist/`` but has never been built.
 - ``pip_install``: Python app with a missing module / ``requirements.txt``.
@@ -19,13 +20,12 @@ import subprocess
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
 from app.api.routes import workspace_preview
-from app.config import get_settings
+from app.api.routes import workspace_preview_projects as preview_projects
 from app.security import Role, require_auth
-from app.settings_store import set_override
 
 router = APIRouter()
 
@@ -59,10 +59,6 @@ class AutoFixRequest(BaseModel):
 def _tail(text: str, limit: int = LOG_TAIL_CHARS) -> str:
     text = (text or "").strip()
     return text[-limit:]
-
-
-def _root_str() -> str:
-    return str(get_settings().workspace_root.resolve())
 
 
 def _run(cmd: Any, cwd: Path, timeout: int = INSTALL_TIMEOUT_SEC) -> Tuple[int, str]:
@@ -141,9 +137,14 @@ def _result(
     next_action: str,
     detail: str = "",
     log: str = "",
+    *,
+    app_root: Optional[str] = None,
+    project: str = ".",
 ) -> Dict[str, Any]:
     return {
         "workspace_root": root,
+        "app_root": app_root or root,
+        "project": project,
         "fixed": fixed,
         "recipe": recipe,
         "title": title,
@@ -159,25 +160,28 @@ def _apply_subdir_fix(root: Path) -> Optional[Dict[str, Any]]:
     if not subdir:
         return None
     rel = subdir.relative_to(root).as_posix()
-    set_override("WORKSPACE_ROOT", str(subdir))
-    get_settings.cache_clear()
-    workspace_preview.clear_preview_override()
+    preview_projects.save_project_selection(root, rel)
+    workspace_preview.clear_preview_override(str(root.resolve()))
+    workspace_preview.clear_preview_override(str(subdir.resolve()))
     return _result(
-        root=str(subdir.resolve()),
+        root=str(root.resolve()),
         recipe="select_subdir",
-        title=f"ย้าย workspace ไปที่โฟลเดอร์ {rel} แล้ว",
-        steps=[f"workspace → {rel}"],
+        title=f"เลือกโปรเจกต์ {rel} ให้แล้ว",
+        steps=[f"preview project → {rel}"],
         fixed=True,
         next_action="rediscover",
+        app_root=str(subdir.resolve()),
+        project=rel,
     )
 
 
-def _apply_node_fix(root: Path, error: str) -> Optional[Dict[str, Any]]:
+def _apply_node_fix(root: Path, error: str, *, workspace_root: Optional[Path] = None, project: str = ".") -> Optional[Dict[str, Any]]:
     detected = workspace_preview._detect_unstarted(root)
     if not detected or detected.get("kind") != "node":
         return None
     cwd = Path(detected.get("cwd") or root)
-    root_s = str(root.resolve())
+    root_s = str((workspace_root or root).resolve())
+    app_root_s = str(root.resolve())
     steps: List[str] = []
 
     missing_deps = not (cwd / "node_modules").is_dir() or bool(_JS_MISSING_RE.search(error))
@@ -188,9 +192,11 @@ def _apply_node_fix(root: Path, error: str) -> Optional[Dict[str, Any]]:
             return _result(
                 root_s, "npm_install", "ติดตั้ง dependencies ไม่สำเร็จ", steps, False, "none",
                 detail=f"npm install ล้มเหลว (exit {code})", log=log,
+                app_root=app_root_s, project=project,
             )
         return _result(
             root_s, "npm_install", "ติดตั้ง dependencies ให้แล้ว", steps, True, "retry_start", log=log,
+            app_root=app_root_s, project=project,
         )
 
     manifest = _read_manifest(cwd)
@@ -209,19 +215,22 @@ def _apply_node_fix(root: Path, error: str) -> Optional[Dict[str, Any]]:
             return _result(
                 root_s, "npm_build", "build โปรเจกต์ไม่สำเร็จ", steps, False, "none",
                 detail=f"npm run build ล้มเหลว (exit {code})", log=log,
+                app_root=app_root_s, project=project,
             )
         return _result(
             root_s, "npm_build", "build โปรเจกต์ให้แล้ว", steps, True, "retry_start", log=log,
+            app_root=app_root_s, project=project,
         )
     return None
 
 
-def _apply_python_fix(root: Path, error: str) -> Optional[Dict[str, Any]]:
+def _apply_python_fix(root: Path, error: str, *, workspace_root: Optional[Path] = None, project: str = ".") -> Optional[Dict[str, Any]]:
     detected = workspace_preview._detect_unstarted(root)
     if not detected or detected.get("kind") != "python":
         return None
     cwd = Path(detected.get("cwd") or root)
-    root_s = str(root.resolve())
+    root_s = str((workspace_root or root).resolve())
+    app_root_s = str(root.resolve())
     python_bin = workspace_preview._resolve_python_binary(root)
     steps: List[str] = []
 
@@ -252,17 +261,29 @@ def _apply_python_fix(root: Path, error: str) -> Optional[Dict[str, Any]]:
         return _result(
             root_s, "pip_install", "ติดตั้ง dependencies ไม่สำเร็จ", steps, False, "none",
             detail=f"pip install ล้มเหลว (exit {code})", log=log,
+            app_root=app_root_s, project=project,
         )
     return _result(
         root_s, "pip_install", "ติดตั้ง dependencies ให้แล้ว", steps, True, "retry_start", log=log,
+        app_root=app_root_s, project=project,
     )
 
 
-def _ai_prompt(root: str, request: AutoFixRequest) -> str:
+def _ai_prompt(
+    root: str,
+    request: AutoFixRequest,
+    *,
+    project: Optional[str] = None,
+    app_root: Optional[str] = None,
+) -> str:
     lines = [
         "ช่วยแก้ error ของ Preview ใน workspace นี้ให้หน่อย",
         f"workspace: {root}",
     ]
+    if project and project != ".":
+        lines.append(f"preview project: {project}")
+    if app_root and app_root != root:
+        lines.append(f"preview app root: {app_root}")
     if request.framework:
         lines.append(f"framework: {request.framework}")
     if request.kind:
@@ -275,29 +296,48 @@ def _ai_prompt(root: str, request: AutoFixRequest) -> str:
     "/agent/workspace/preview/autofix",
     dependencies=[Depends(require_auth(Role.ADMIN))],
 )
-def preview_autofix(request: AutoFixRequest) -> Dict[str, Any]:
+def preview_autofix(
+    request: AutoFixRequest,
+    session_id: Optional[str] = Query(None),
+    target: Optional[str] = Query(None),
+) -> Dict[str, Any]:
     """Diagnose a Preview error and apply the matching safe fix recipe."""
-    root = get_settings().workspace_root.resolve()
-    root_s = str(root)
+    workspace_root = preview_projects.resolve_workspace_root(session_id, target)
+    project, _explicit = preview_projects.resolve_selected_project(workspace_root)
+    app_root = preview_projects.project_directory(workspace_root, project)
     error = request.error or ""
 
     result: Optional[Dict[str, Any]] = None
-    if workspace_preview._detect_unstarted(root) is None:
-        result = _apply_subdir_fix(root)
+    if (
+        workspace_preview._detect_unstarted(app_root) is None
+        and workspace_preview._find_static_index(app_root) is None
+    ):
+        result = _apply_subdir_fix(workspace_root)
     if result is None:
-        result = _apply_node_fix(root, error)
+        result = _apply_node_fix(
+            app_root, error, workspace_root=workspace_root, project=project
+        )
     if result is None:
-        result = _apply_python_fix(root, error)
+        result = _apply_python_fix(
+            app_root, error, workspace_root=workspace_root, project=project
+        )
 
     if result is None:
         result = _result(
-            root_s,
+            str(workspace_root.resolve()),
             None,
             "ไม่พบวิธีแก้ที่รู้จักอัตโนมัติ",
             [],
             False,
             "none",
             detail="ลองกด \"ให้ AI ช่วยแก้\" เพื่อส่ง error และบริบทให้ agent ตรวจต่อ",
+            app_root=str(app_root.resolve()),
+            project=project,
         )
-    result["ai_prompt"] = _ai_prompt(result.get("workspace_root") or root_s, request)
+    result["ai_prompt"] = _ai_prompt(
+        result.get("workspace_root") or str(workspace_root),
+        request,
+        project=result.get("project"),
+        app_root=result.get("app_root"),
+    )
     return result

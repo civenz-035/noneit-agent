@@ -25,10 +25,19 @@
     scale: 1,
     lastUpdatedAt: null,
     workspaceRoot: "",
+    appRoot: "",
+    project: ".",
     kind: null,
     lastError: "",
     fixBusy: false,
   };
+
+  function sessionQuery() {
+    if (window.PARPreviewProjects && typeof window.PARPreviewProjects.query === "function") {
+      return window.PARPreviewProjects.query();
+    }
+    return "";
+  }
 
   function api(path, options = {}) {
     const token = localStorage.getItem("par_api_token") || "";
@@ -201,6 +210,8 @@
 
   function setStatus(status, payload = {}) {
     const app = payload.app || {};
+    if (payload.project) state.project = payload.project;
+    if (payload.app_root) state.appRoot = payload.app_root;
     if (status === "running" || status === "static") {
       $("#preview-app-name").textContent = app.name || t("App preview");
       state.lastError = "";
@@ -249,9 +260,12 @@
       return;
     }
     $("#preview-app-name").textContent = t("App preview");
+    const project = payload.project && payload.project !== "." ? payload.project : "";
     showEmpty(
       "empty",
-      t("ไม่พบเซิร์ฟเวอร์, เว็บ static หรือโปรเจกต์แอปใน workspace นี้"),
+      project
+        ? t("ไม่พบเซิร์ฟเวอร์, เว็บ static หรือโปรเจกต์แอปในโปรเจกต์ {project}", { project })
+        : t("ไม่พบเซิร์ฟเวอร์, เว็บ static หรือโปรเจกต์แอปใน workspace นี้"),
       false,
       false
     );
@@ -274,11 +288,14 @@
     if (state.status === "loading" && !options.open) return;
     setStatus("loading");
     try {
-      const res = await api("/api/agent/workspace/preview/discover");
+      const res = await api(`/api/agent/workspace/preview/discover${sessionQuery()}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       state.autostart = Boolean(data.autostart);
       if (data.workspace_root) state.workspaceRoot = data.workspace_root;
+      if (data.project) state.project = data.project;
+      if (data.app_root) state.appRoot = data.app_root;
+      if (window.PARPreviewProjects) window.PARPreviewProjects.sync(data);
       state.lastError = "";
       const nextUpdatedAt = data.updated_at || null;
       const pushedNew =
@@ -304,7 +321,7 @@
 
   async function setAutostart(enabled) {
     try {
-      const res = await api("/api/agent/workspace/preview/autostart", {
+      const res = await api(`/api/agent/workspace/preview/autostart${sessionQuery()}`, {
         method: "POST",
         body: JSON.stringify({ enabled }),
       });
@@ -322,7 +339,7 @@
       button.textContent = "…";
     }
     try {
-      const res = await api("/api/agent/workspace/preview/start", { method: "POST" });
+      const res = await api(`/api/agent/workspace/preview/start${sessionQuery()}`, { method: "POST" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
       setStatus("running", data);
@@ -366,7 +383,7 @@
     const hint = $("#preview-app-empty-hint");
     if (hint) hint.textContent = t("กำลังตรวจหาและแก้ไขอัตโนมัติ…");
     try {
-      const res = await api("/api/agent/workspace/preview/autofix", {
+      const res = await api(`/api/agent/workspace/preview/autofix${sessionQuery()}`, {
         method: "POST",
         body: JSON.stringify({
           error: state.lastError || "",
@@ -407,6 +424,8 @@
   function askAiFix() {
     const lines = ["ช่วยแก้ error ของ Preview ใน workspace นี้ให้หน่อย"];
     if (state.workspaceRoot) lines.push(`workspace: ${state.workspaceRoot}`);
+    if (state.project && state.project !== ".") lines.push(`preview project: ${state.project}`);
+    if (state.appRoot && state.appRoot !== state.workspaceRoot) lines.push(`preview app root: ${state.appRoot}`);
     if (state.framework) lines.push(`framework: ${state.framework}`);
     if (state.kind) lines.push(`kind: ${state.kind}`);
     lines.push(`error: ${(state.lastError || "").slice(0, 1500) || "(ไม่ทราบข้อความ error)"}`);
@@ -518,6 +537,7 @@
   window.PARPreviewApp = {
     init() {
       if (window.self !== window.top) return;
+      if (window.PARPreviewProjects) window.PARPreviewProjects.init();
       if (window.PARInspector && typeof window.PARInspector.register === "function") {
         window.PARInspector.register("preview", {
           getIframe: () => $("#preview-app-iframe"),

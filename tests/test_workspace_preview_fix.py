@@ -4,7 +4,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 import pytest
 
-from app.api.routes import workspace_preview, workspace_preview_fix
+from app.api.routes import workspace_preview, workspace_preview_fix, workspace_preview_projects
 from app.config import get_settings
 from app.main import app
 from app.settings_store import clear_override
@@ -15,10 +15,13 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(workspace_preview, "AUTOSTART_STORE", tmp_path / "autostart.json")
     monkeypatch.setattr(workspace_preview, "REGISTRY_STORE", tmp_path / "registry.json")
     monkeypatch.setattr(workspace_preview, "_started", {})
+    monkeypatch.setattr(workspace_preview_projects, "PROJECTS_STORE", tmp_path / "projects.json")
+    workspace_preview.clear_preview_override()
     clear_override("WORKSPACE_ROOT")
     get_settings.cache_clear()
     with TestClient(app) as test_client:
         yield test_client
+    workspace_preview.clear_preview_override()
     clear_override("WORKSPACE_ROOT")
     get_settings.cache_clear()
 
@@ -35,6 +38,11 @@ def test_autofix_switches_to_subdir_app(client, tmp_path):
     (frontend / "package.json").write_text(
         '{"scripts": {"dev": "vite"}, "devDependencies": {"vite": "^5"}}', encoding="utf-8"
     )
+    api = ws / "api"
+    api.mkdir()
+    (api / "main.py").write_text(
+        "from fastapi import FastAPI\napp = FastAPI()\n", encoding="utf-8"
+    )
     _use(client, ws)
     assert client.get("/api/agent/workspace/preview/discover").json()["status"] == "empty"
 
@@ -47,10 +55,16 @@ def test_autofix_switches_to_subdir_app(client, tmp_path):
     assert data["fixed"] is True
     assert data["recipe"] == "select_subdir"
     assert data["next"] == "rediscover"
-    assert data["workspace_root"].lower().endswith("frontend")
+    assert data["workspace_root"] == str(ws.resolve())
+    assert data["project"] == "frontend"
+    assert data["app_root"] == str(frontend.resolve())
 
     after = client.get("/api/agent/workspace/preview/discover").json()
     assert after["tier"] == 3 and after["status"] == "unstarted"
+    assert after["project"] == "frontend"
+    assert after["workspace_root"] == str(ws.resolve())
+    # Auto-fix selects a preview project; global WORKSPACE_ROOT must stay untouched.
+    assert get_settings().workspace_root.resolve() == ws.resolve()
 
 
 def test_autofix_runs_npm_install_when_node_modules_missing(client, tmp_path, monkeypatch):

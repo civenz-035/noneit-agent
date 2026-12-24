@@ -23,6 +23,7 @@
     <link rel="stylesheet" href="/ui/css/workspace.css" />
     <link rel="stylesheet" href="/ui/css/workspace_files.css" />
     <link rel="stylesheet" href="/ui/css/workspace_preview_terminal.css" />
+    <link rel="stylesheet" href="/ui/css/preview_projects.css" />
     <link rel="stylesheet" href="/ui/css/inspector.css" />
     <link rel="stylesheet" href="/ui/css/review.css" />
     <link rel="stylesheet" href="/ui/css/settings.css" />
@@ -763,6 +764,7 @@
     <script src="/ui/js/preview.js"></script>
     <script src="/ui/js/inspector_dom.js"></script>
     <script src="/ui/js/inspector.js"></script>
+    <script src="/ui/js/preview_projects.js"></script>
     <script src="/ui/js/preview_app.js"></script>
     <script src="/ui/js/channels.js"></script>
     <script src="/ui/js/scheduler.js"></script>
@@ -813,6 +815,11 @@
                     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 5v6h-6"/></svg>
                   </button>
                 </span>
+              </div>
+              <div class="preview-project-bar" id="preview-project-bar">
+                <label class="preview-project-label" for="preview-project-select" data-i18n="โปรเจกต์">โปรเจกต์</label>
+                <select id="preview-project-select" class="preview-project-select" data-i18n-aria-label="โปรเจกต์ใน Preview" aria-label="โปรเจกต์ใน Preview"></select>
+                <span id="preview-project-path" class="preview-project-path" title=""></span>
               </div>
               <div id="preview-app-viewport" class="preview-app-viewport">
                 <div id="preview-app-frame" class="preview-app-frame">

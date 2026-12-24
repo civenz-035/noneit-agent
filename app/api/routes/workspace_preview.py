@@ -13,20 +13,25 @@ Three tiers, checked in order when the UI opens or switches workspace:
 
 Detection helpers live in ``app.workspace.preview_detect``.
 """
+import base64
+import hashlib
+import hmac
 import json
 import os
+import secrets
 import socket
 import subprocess
 import tempfile
 import time
 from pathlib import Path
 from typing import Any, Dict, Optional
+from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
-from app.api.routes.workspace import _root_and_candidate
+from app.api.routes import workspace_preview_projects as preview_projects
 from app.config import get_settings
 from app.security import Role, require_auth
 from app.workspace.preview_detect import (
@@ -99,10 +104,6 @@ def _load_json(path: Path) -> Dict[str, Any]:
 def _save_json(path: Path, payload: Dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-
-
-def _root_str() -> str:
-    return str(get_settings().workspace_root.resolve())
 
 
 def _preview_host() -> str:
@@ -198,64 +199,146 @@ def _find_static_index(root: Path) -> Optional[Path]:
     return find_static_index(root)
 
 
+def _preview_context(session_id: Optional[str], target: Optional[str]) -> tuple:
+    """Resolve (workspace root, project, explicit, app root, token mode)."""
+    root = preview_projects.resolve_workspace_root(session_id, target)
+    project, explicit = preview_projects.resolve_selected_project(root)
+    app_root = preview_projects.project_directory(root, project)
+    return root, project, explicit, app_root, bool(session_id or target)
+
+
+def _token_key() -> bytes:
+    return _PREVIEW_TOKEN_KEY
+
+
+_PREVIEW_TOKEN_KEY = secrets.token_bytes(32)
+
+
+def _root_token(root: Path) -> str:
+    raw = str(root.resolve()).encode("utf-8")
+    encoded = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+    sig = hmac.new(_token_key(), raw, hashlib.sha256).digest()[:16]
+    return f"{encoded}.{base64.urlsafe_b64encode(sig).decode('ascii').rstrip('=')}"
+
+
+def _root_from_token(token: str) -> Path:
+    encoded, _, signature = token.partition(".")
+    if not encoded or not signature:
+        raise HTTPException(status_code=400, detail="invalid preview root token")
+    try:
+        padded = encoded + "=" * (-len(encoded) % 4)
+        raw = base64.urlsafe_b64decode(padded.encode("ascii"))
+        expected = hmac.new(_token_key(), raw, hashlib.sha256).digest()[:16]
+        provided = base64.urlsafe_b64decode(
+            (signature + "=" * (-len(signature) % 4)).encode("ascii")
+        )
+    except (ValueError, UnicodeDecodeError):
+        raise HTTPException(status_code=400, detail="invalid preview root token")
+    if not hmac.compare_digest(expected, provided):
+        raise HTTPException(status_code=400, detail="invalid preview root token")
+    try:
+        return Path(raw.decode("utf-8")).resolve()
+    except UnicodeDecodeError:
+        raise HTTPException(status_code=400, detail="invalid preview root token")
+
+
+def _static_url(root: Path, rel_path: str, *, token_mode: bool) -> str:
+    rel = rel_path.replace("\\", "/").lstrip("/")
+    quoted = quote(rel, safe="/")
+    if token_mode:
+        return f"{_STATIC_PREFIX}r/{_root_token(root)}/{quoted}"
+    return f"{_STATIC_PREFIX}{quoted}"
+
+
 @router.get(
     "/agent/workspace/preview/discover",
     dependencies=[Depends(require_auth(Role.READER))],
 )
-def discover_preview() -> Dict[str, Any]:
+def discover_preview(
+    session_id: Optional[str] = Query(None),
+    target: Optional[str] = Query(None),
+) -> Dict[str, Any]:
     """Three-tier discovery for the Preview tab (cheap, no side effects)."""
-    root_str = _root_str()
-    root = Path(root_str)
-    base = {"workspace_root": root_str, "autostart": _autostart_enabled(root_str)}
+    root, project, explicit, app_root, token_mode = _preview_context(session_id, target)
+    root_str = str(root)
+    app_root_str = str(app_root)
+    base = {
+        "workspace_root": root_str,
+        "app_root": app_root_str,
+        "project": project,
+        "project_explicit": explicit,
+        "autostart": _autostart_enabled(app_root_str),
+        "projects": preview_projects.list_preview_projects(root),
+    }
 
-    override = _preview_override.get(root_str)
+    override = _preview_override.get(app_root_str) or _preview_override.get(root_str)
     if override:
-        status = "static" if override.get("path") else "running"
+        entry = dict(override)
+        if entry.get("path") and token_mode:
+            entry["url"] = _static_url(root, entry["path"], token_mode=True)
+        status = "static" if entry.get("path") else "running"
         return {
             **base,
             "tier": 0,
             "status": status,
-            "app": override,
-            "updated_at": override.get("updated_at"),
+            "app": entry,
+            "updated_at": entry.get("updated_at"),
         }
 
-    running = _detect_running_server(root_str, root)
+    running = _detect_running_server(app_root_str, app_root)
     if running:
         return {**base, "tier": 1, "status": "running", "app": running}
 
-    static = _find_static_index(root)
+    static = _find_static_index(app_root)
     if static:
-        rel = static.relative_to(root).as_posix()
+        static_rel = static.relative_to(app_root).as_posix()
+        full_rel = static_rel if project == "." else f"{project}/{static_rel}"
         return {
             **base,
             "tier": 2,
             "status": "static",
-            "app": {"name": root.name, "path": rel, "url": f"/api/agent/workspace/preview-static/{rel}"},
+            "app": {
+                "name": app_root.name,
+                "path": full_rel,
+                "url": _static_url(root, full_rel, token_mode=token_mode),
+            },
         }
 
-    unstarted = _detect_unstarted(root)
+    unstarted = _detect_unstarted(app_root)
     if unstarted:
-        return {**base, "tier": 3, "status": "unstarted", "app": unstarted}
+        return {
+            **base,
+            "tier": 3,
+            "status": "unstarted",
+            "app": {**unstarted, "name": app_root.name, "project": project},
+        }
 
     return {**base, "tier": 0, "status": "empty", "app": None}
 
 
-@router.get(
-    "/agent/workspace/preview-static/{file_path:path}",
-    dependencies=[Depends(require_auth(Role.READER))],
-)
-async def serve_preview_static(file_path: str):
-    """Serve workspace files for the static-site preview iframe (traversal-safe)."""
-    root, candidate = _root_and_candidate(file_path)
+def _static_candidate(root: Path, file_path: str) -> Path:
+    candidate = (root / file_path).resolve()
+    try:
+        candidate.relative_to(root)
+    except ValueError:
+        raise HTTPException(
+            status_code=400, detail="path must stay inside the workspace"
+        )
     if candidate.is_dir():
         candidate = candidate / "index.html"
     if not candidate.is_file():
         raise HTTPException(status_code=404, detail="not a file: %s" % file_path)
+    return candidate
+
+
+async def _serve_static_file(root: Path, file_path: str, prefix_base: str):
+    root = root.resolve()
+    candidate = _static_candidate(root, file_path)
     media_type = _STATIC_MIME.get(candidate.suffix.lower(), "application/octet-stream")
     if media_type in ("text/html", "text/css"):
         app_root = static_app_root(root, candidate)
         rel = app_root.relative_to(root).as_posix()
-        prefix = _STATIC_PREFIX + ("" if rel == "." else rel + "/")
+        prefix = prefix_base + ("" if rel == "." else rel + "/")
         try:
             text = candidate.read_text(encoding="utf-8", errors="replace")
         except OSError as exc:
@@ -269,6 +352,28 @@ async def serve_preview_static(file_path: str):
     return FileResponse(candidate, media_type=media_type)
 
 
+@router.get(
+    "/agent/workspace/preview-static/r/{root_token}/{file_path:path}",
+    dependencies=[Depends(require_auth(Role.READER))],
+)
+async def serve_preview_static_token(root_token: str, file_path: str):
+    """Serve static preview files for a session workspace (self-contained URLs)."""
+    root = _root_from_token(root_token)
+    if not root.is_dir():
+        raise HTTPException(status_code=404, detail="preview root not found")
+    return await _serve_static_file(root, file_path, f"{_STATIC_PREFIX}r/{root_token}/")
+
+
+@router.get(
+    "/agent/workspace/preview-static/{file_path:path}",
+    dependencies=[Depends(require_auth(Role.READER))],
+)
+async def serve_preview_static(file_path: str):
+    """Serve workspace files for the static-site preview iframe (traversal-safe)."""
+    root = get_settings().workspace_root.resolve()
+    return await _serve_static_file(root, file_path, _STATIC_PREFIX)
+
+
 class AutostartRequest(BaseModel):
     enabled: bool
 
@@ -277,16 +382,26 @@ class AutostartRequest(BaseModel):
     "/agent/workspace/preview/autostart",
     dependencies=[Depends(require_auth(Role.ADMIN))],
 )
-def set_autostart(request: AutostartRequest) -> Dict[str, Any]:
-    """Persist the opt-in auto-start flag for the current workspace root."""
-    root_str = _root_str()
+def set_autostart(
+    request: AutostartRequest,
+    session_id: Optional[str] = Query(None),
+    target: Optional[str] = Query(None),
+) -> Dict[str, Any]:
+    """Persist the opt-in auto-start flag for the selected preview project."""
+    root, project, _explicit, app_root, _token = _preview_context(session_id, target)
+    app_key = str(app_root)
     store = _load_json(AUTOSTART_STORE)
     if request.enabled:
-        store[root_str] = True
+        store[app_key] = True
     else:
-        store.pop(root_str, None)
+        store.pop(app_key, None)
     _save_json(AUTOSTART_STORE, store)
-    return {"workspace_root": root_str, "autostart": request.enabled}
+    return {
+        "workspace_root": str(root),
+        "app_root": app_key,
+        "project": project,
+        "autostart": request.enabled,
+    }
 
 
 def _read_log_tail(log_file: Optional[Any], limit: int = _STDERR_TAIL_CHARS) -> str:
@@ -326,17 +441,20 @@ def _terminate_process(proc: subprocess.Popen) -> None:
     "/agent/workspace/preview/start",
     dependencies=[Depends(require_auth(Role.ADMIN))],
 )
-def start_preview() -> Dict[str, Any]:
+def start_preview(
+    session_id: Optional[str] = Query(None),
+    target: Optional[str] = Query(None),
+) -> Dict[str, Any]:
     """Start the detected unstarted app (Tier 3) and wait for its port."""
-    root_str = _root_str()
-    root = Path(root_str)
-    detected = _detect_unstarted(root)
+    root, project, _explicit, app_root, _token = _preview_context(session_id, target)
+    app_root_str = str(app_root)
+    detected = _detect_unstarted(app_root)
     if not detected:
         raise HTTPException(status_code=400, detail="no startable app found in workspace")
 
     port = _free_port()
     command = detected["command"].replace("{port}", str(port))
-    run_cwd = detected.get("cwd") or str(root)
+    run_cwd = detected.get("cwd") or app_root_str
     env = os.environ.copy()
     for key, value in (detected.get("env") or {}).items():
         env[str(key)] = str(value).replace("{port}", str(port))
@@ -381,13 +499,15 @@ def start_preview() -> Dict[str, Any]:
             pass
 
     entry = {"port": port, "command": command, "pid": proc.pid, "host": _preview_host()}
-    _started[root_str] = entry
+    _started[app_root_str] = entry
     store = _load_json(REGISTRY_STORE)
-    store[root_str] = entry
+    store[app_root_str] = entry
     _save_json(REGISTRY_STORE, store)
     return {
-        "workspace_root": root_str,
+        "workspace_root": str(root),
+        "app_root": app_root_str,
+        "project": project,
         "status": "running",
-        "app": {"name": root.name, "url": _preview_url(port, entry["host"]), "port": port},
+        "app": {"name": app_root.name, "url": _preview_url(port, entry["host"]), "port": port},
         "command": command,
     }

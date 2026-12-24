@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 import pytest
 
-from app.api.routes import workspace_preview
+from app.api.routes import workspace_preview, workspace_preview_projects
 from app.config import get_settings
 from app.main import app
 from app.settings_store import clear_override
@@ -15,11 +15,15 @@ from app.settings_store import clear_override
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr(workspace_preview, "AUTOSTART_STORE", tmp_path / "autostart.json")
     monkeypatch.setattr(workspace_preview, "REGISTRY_STORE", tmp_path / "registry.json")
+    monkeypatch.setattr(workspace_preview_projects, "PROJECTS_STORE", tmp_path / "projects.json")
     monkeypatch.setattr(workspace_preview, "_started", {})
+    monkeypatch.setenv("SESSIONS_DB_PATH", str(tmp_path / "sessions.db"))
+    workspace_preview.clear_preview_override()
     clear_override("WORKSPACE_ROOT")
     get_settings.cache_clear()
     with TestClient(app) as test_client:
         yield test_client
+    workspace_preview.clear_preview_override()
     clear_override("WORKSPACE_ROOT")
     get_settings.cache_clear()
 

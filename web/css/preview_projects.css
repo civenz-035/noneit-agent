@@ -1,0 +1,47 @@
+.preview-project-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+  flex: 0 0 auto;
+}
+
+.preview-project-label {
+  color: var(--muted);
+  font-size: var(--text-xs, 11px);
+  white-space: nowrap;
+}
+
+.preview-project-select {
+  min-width: 0;
+  max-width: 220px;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-xs, 11px);
+  cursor: pointer;
+}
+
+.preview-project-select:focus-visible {
+  outline: 2px solid var(--border-strong);
+  outline-offset: 1px;
+}
+
+.preview-project-select:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.preview-project-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  color: var(--muted);
+  font-size: var(--text-xs, 11px);
+}

@@ -27,6 +27,7 @@ from app.api.routes import (
     workspace_ops,
     workspace_preview,
     workspace_preview_fix,
+    workspace_preview_projects,
     workspace_search,
     workspace_terminal,
     whatsapp,
@@ -81,6 +82,7 @@ app.include_router(workspace_ops.router, prefix="/api")
 app.include_router(workspace_attach.router, prefix="/api")
 app.include_router(workspace_preview.router, prefix="/api")
 app.include_router(workspace_preview_fix.router, prefix="/api")
+app.include_router(workspace_preview_projects.router, prefix="/api")
 app.include_router(workspace_browser.router, prefix="/api")
 app.include_router(workspace_search.router, prefix="/api")
 app.include_router(workspace_terminal.router, prefix="/api")
