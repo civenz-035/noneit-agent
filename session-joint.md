@@ -1,13 +1,15 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-24 03:47 · commit `8b6328e` (master)
-> **Dirty files:** 0 · **Last commit:** fix(ui): accessibility, tap targets, focus rings and drawer state polish
-> **Tests:** 467 passed
+> **Updated:** 2026-12-24 11:26 · commit `a627564` (master)
+> **Dirty files:** 0 · **Last commit:** feat(ui): NoneIT theme, surfaces, brand mark, and topbar language pill
+> **Tests:** (run `python scripts/handoff.py --write --tests` to update)
 <!-- HANDOFF:FACTS:END -->
 
 ## Current Status
 
+- **NoneIT theme & brand refresh COMMITTED** (`a627564`): added `web/css/noneit_theme.css` (326 lines) and `web/css/noneit_surfaces.css` (407 lines), updated `web/index.html` with SVG hex/check brand mark, `NoneIT` brand name / `v0.1` badge, and topbar `#topbar-lang-select` (TH/EN) pill, and synced both language selectors in `web/js/i18n.js`.
+- **Verification (2026-12-24)**: upstream pytest **467 passed in 30.68s** on `a627564`; browser `/ui/` at `8139` — 0 console/network errors from NoneIT UI (only known preview-iframe `404 /api/fusion/config`); `noneit_theme.css?v=3`, `noneit_surfaces.css?v=3`, `i18n.js?v=2` returned 200; scroll invariants pass (`100dvh`, only `#chat` scrolls); `#topbar-lang-select` and `#lang-select` verified synced TH ↔ EN.
 - **UI Phases 1–3 COMMITTED** (`fa4de26`, `8b6328e`): Settings tabs wrap on ≤640px (9 tabs visible, no clipping), global 12px type floor across `web/css/*`, `--faint` raised to `#8f8f8f`, sr-only `h1` in `<main>`, `#prompt` `aria-expanded` removed, workspace resizer `aria-valuemin/max/now` inside pane landmark, workspace tabs `role="group"` + `aria-pressed`, settings background `inert` + `aria-hidden` while open, `/api/agent/models` wraps provider construction in try for 200 fallback, ≥28px tap targets (36px mobile tabs), closed drawers `visibility:hidden`, global `:focus-visible` accent ring, and Scheduler/Traces/Channels close Settings via `#settings-close` to clear `body.modal-open` and `inert`. Tests: `tests/test_models_fallback.py`, `tests/test_ui_phase1_policy.py`, `tests/test_files_explorer_nav.py`.
 - **Verification (2026-12-24)**: upstream pytest **467 passed** on `8b6328e`; browser `/ui/` at `8137` — 0 JS/runtime errors (only known preview-iframe `404 /api/fusion/config`); scroll invariants pass (`100dvh`, only `#chat` scrolls); Settings `modal-open` + 40 `inert` background nodes, 9 tabs wrap cleanly at `390x844`, opening Scheduler clears `modal-open`/`inert` (`remainingInertCount: 0`); closed drawers `visibility: hidden`; workspace resizer ARIA + `#files-up` navigation verified.
 - **Tool-call reliability fix COMMITTED** (`3c95878`): trailing-tool-JSON recovery, `data:` SSE parsing, `max_steps` default 10, memory recall guidance, and UI ReferenceError fixes.
@@ -35,6 +37,8 @@
 
 ## Changelog
 
+- 2026-12-24 docs: session summary — verified `a627564` (467 passed + browser `/ui/` NoneIT theme & language pill)
+- `a627564` feat(ui): NoneIT theme, surfaces, brand mark, and topbar language pill
 - 2026-12-24 docs: session summary — verified `8b6328e` (467 passed + browser `/ui/` Phases 1–3)
 - 2026-12-24 polish(ui): Phase 3 — global `:focus-visible` accent ring (`app.css`), sidebar focus rings switched from `--border-strong` (2:1) to `--accent` (`sidebar.css`), hover feedback on workspace tab buttons (`workspace.css`), Scheduler form labels/inputs no longer inherit Approvals `.field` centering (`app_panels.css`), styled dashed empty state for drawers (`app_tools_drawers.css`), and Scheduler/Traces/Channels no longer hide Settings modal directly — they click `#settings-close` so `body.modal-open` and background `inert` are cleared (`scheduler.js`, `traces.js`, `channels.js`). Verified: pytest 467 passed; browser check across 390/768/1440 passed all steps, 0 errors, 0 overflow, 0 covered controls; remaining overlap flags on phone/tablet are the welcome-card heuristic.
 - 2026-12-24 fix(ui): Phase 2 tap-target pass — all interactive icon buttons/tab close/session pill/segments raised to ≥28px (36px on mobile view tabs) in `app.css`, `sidebar.css`, `workspace.css`, `workspace_picker.css`, `app_files_nav.css`, `app_tools_drawers.css`, `workspace_files.css`, `app_preview_theme.css`; scan at 390/768/1440 across chat, files, preview, settings tabs, scheduler, traces: 0 overflow, 0 clipped text, 0 tiny taps, 0 console errors. Closed drawers now `visibility:hidden` (`app_tools_drawers.css`) so off-screen drawer text/focusables are not exposed. Known: settings modal auto-opens on a fresh env with no model provider (`needs_setup`) — intended.
