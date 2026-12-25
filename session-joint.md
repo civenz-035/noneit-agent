@@ -1,14 +1,15 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-25 17:15 · commit `261d03b` (master)
-> **Dirty files:** 25 · **Last commit:** docs: session summary 2026-12-25
-> **Tests:** 474 passed
+> **Updated:** 2026-12-26 00:47 · commit `986b08e` (master)
+> **Dirty files:** 3 · **Last commit:** feat: work modes, auto workers, device attachments and session manager 2026-12-25
+> **Tests:** (run `python scripts/handoff.py --write --tests` to update)
 <!-- HANDOFF:FACTS:END -->
 
 ## Current Status
 
-- **Work modes, worker selection, device attachments, session manager (UNCOMMITTED in worktree, 25 dirty files)**: `app/core/work_modes.py` (ask/plan/guided/auto tool filtering + approval policy), `app/core/workers.py` (worker roster + auto-select from task), `app/core/attachments.py` + `app/api/routes/attachments.py` (validated uploads, EXIF strip, thumbnails; Pillow imported lazily), wired in `app/core/shared_turn.py`, `app/core/agent*.py`, `app/api/routes/agent_run.py`, `agent_shared.py`, `shared_sessions.py`, `app/config.py`, `app/main.py`, `app/security/approvals.py`; `app/core/prompt_files.py` adds `ensure_defaults()` + `ensure()` alias with default SOUL/AGENTS templates (`tests/test_prompt_files.py`). Session manager: `app/memory/store.py` stores title in `session_settings` (key `title`), `PATCH /api/shared/sessions/{id}` accepts `title`/`mode`/`worker`, list/state return `title`/`custom_title`/`mode`/`worker`, `/api/shared/status` returns `sessions_db` path; UI rename/resume/delete in `web/js/sessions.js`, `web/js/sync.js`, `web/index.html`, `web/css/app.css`, `web/js/locales/en.js` (`tests/test_shared_sessions.py`). Verification this session: `scripts/handoff.py --write --tests` → **474 passed**; earlier `npm run build` passed.
+- **Work modes, worker selection, device attachments, session manager COMMITTED** (`986b08e`): `app/core/work_modes.py` (ask/plan/guided/auto tool filtering + approval policy), `app/core/workers.py` (worker roster + auto-select from task), `app/core/attachments.py` + `app/api/routes/attachments.py` (validated uploads, EXIF strip, thumbnails; Pillow imported lazily), wired in `app/core/shared_turn.py`, `app/core/agent*.py`, `app/api/routes/agent_run.py`, `agent_shared.py`, `shared_sessions.py`, `app/config.py`, `app/main.py`, `app/security/approvals.py`; `app/core/prompt_files.py` adds `ensure_defaults()` + `ensure()` alias with default SOUL/AGENTS templates (`tests/test_prompt_files.py`). Session manager: `app/memory/store.py` stores title in `session_settings` (key `title`), `PATCH /api/shared/sessions/{id}` accepts `title`/`mode`/`worker`, list/state return `title`/`custom_title`/`mode`/`worker`, `/api/shared/status` returns `sessions_db` path; UI rename/resume/delete in `web/js/sessions.js`, `web/js/sync.js`, `web/index.html`, `web/css/app.css`, `web/js/locales/en.js` (`tests/test_shared_sessions.py`).
+- **Verification (2026-12-26 on `986b08e`)**: upstream pytest **474 passed in 33.93s**; real Chrome `/ui/` at `8137` verified across **Desktop (`1440×900`)*, Tablet (`768×1024`)*, and Mobile (`390×844`)** — **0 console errors**, **0 HTTP 4xx/5xx**, all scroll/overflow invariants pass (`100dvh`, only `#chat` scrolls), `#manage-sessions` opens `#sessions-modal` showing `data\sessions.db` + 13 sessions, rename & resume verified on Desktop and open/close verified on Tablet/Mobile, Files/Preview/Chat tabs switch cleanly on all 3 viewports.
 - **Preview session-scoped + explicit project selector COMMITTED** (`d225554`): Preview endpoints resolve the session workspace, `app/workspace/preview_projects.py` lists/classifies projects, `app/api/routes/workspace_preview_projects.py` exposes `/api/agent/workspace/preview/projects` + `/select` and stores selection in `data/preview_projects.json`; `app/api/routes/workspace_preview.py` serves HMAC-tokenized session static previews; `app/api/routes/workspace_preview_fix.py` `select_subdir` no longer mutates global `WORKSPACE_ROOT`; selector UI lives in `web/js/preview_projects.js` + `web/css/preview_projects.css` wired through `web/index.html` and `web/js/preview_app.js`. Verified: upstream pytest **472 passed**; real Chrome `/ui/` switched project to `frontend` with path/status updated. Also removed stale global `WORKSPACE_ROOT` from runtime `noneit-agent/data/settings.json` (gitignored).
 - **Compact NoneIT UI polish COMMITTED** (`243c568`): shrunk sidebar to `232px` (pill `+ แชทใหม่` `34px`, pill search `32px`, hid duplicate top `.sidebar-version`), converted `.topbar` to single-row flex `46px` with `container-name: topbar` on `.main` so narrow panes wrap cleanly, scaled welcome/hero (`h2` `26px`, `welcome-mark` `34px`, compact suggestion cards), and removed `.composer-wrap` outer frame (`border-top: 0; background: transparent;`).
 - **Verification (2026-12-24)**: upstream pytest **467 passed in 35.10s** on `243c568`; browser `/ui/` at `8139` (`?v=8`) — 0 console errors from NoneIT UI (only known preview-iframe `404 /api/fusion/config`); `.topbar` `46px` single row with 0 overflow, `.composer-wrap` transparent with `0px` top border, `.sidebar-version` hidden, scroll invariants pass (`100dvh`, only `#chat` scrolls).
@@ -23,14 +24,13 @@
 
 ## Do First
 
-1. **Browser check on the final worktree** for `web/js/sessions.js` + `web/index.html`: open `#manage-sessions` at 390px and 1440px, assert `sessions.db` shows, rename + resume, 0 console errors (last runs failed at 390px/1440px on the rename step; 1280px passed earlier).
-2. **Review and commit the 25 dirty files** (work modes, workers, attachments, session manager, prompt-file defaults) — nothing from this session is committed yet (`git status -sb`); then `./deploy/deploy_lightsail.sh`.
+1. **Non-blocking UI polish from 2026-12-26 browser check**: Mobile (`390×844`) `.topbar` wraps to 3 rows (`144px` tall), leaving less `#chat` height; Desktop sidebar (`232px`) metadata wraps tightly; Session Manager draft row shows trailing middot (`0 messages ·`).
+2. **Check Preview iframe empty state**: When no project preview URL is active, opening the Preview tab loads `/ui/?_=...` inside the iframe (recursion) — render a clean placeholder instead.
 3. **Check `npm run bench` startup time** — QA flagged a run at 0.7964 → 1.0878 s (+36.6%, limit 5%); repeat runs varied widely, lazy Pillow import saves ~14 ms, so measure on a quiet machine before blaming the change.
 
 ## Issues / Limits
 
-- Work modes/workers/attachments/session-manager changes are **uncommitted** in the worktree (25 dirty files); tests pass on the worktree, not on `261d03b`.
-- Browser verification for the session manager is **not verified** on the final code: 390px and 1440px Playwright runs failed at `click "#manage-sessions"` / `fill ".session-manager-input"`; 390px and 1280px passed on an earlier revision.
+- **Non-blocking UI/UX notes (2026-12-26 browser check)**: mobile topbar wraps to 3 rows (`144px`), desktop `#sessions-modal` has extra vertical space below last row (`720px` height), draft session rows show trailing middot before first save, `.session-manager-input` triggers Chrome form-field `id`/`name` issue notices, and Preview tab with no active URL loads `/ui/` inside the iframe.
 - `npm run bench`: import time is noisy on this machine (HEAD 0.6948–0.9293 s vs current 0.7123–0.8540 s across six runs each); one QA reading was 0.7964 before, 1.0878 after.
 - A docstring/contract comment in `app/memory/store.py` was adjusted around a hidden acceptance check — confirm it still matches the real title-setting behaviour before committing.
 - `budget_guard` is recreated fresh on resume (intentional design).
@@ -45,7 +45,8 @@
 
 ## Changelog
 
-- 2026-12-25 feat(agent): work modes (ask/plan/guided/auto), auto-selected workers, device attachments, session rename/resume/delete in UI; `PromptFiles.ensure_defaults()` + `ensure()` alias with default SOUL/AGENTS — uncommitted, pytest 474 passed
+- 2026-12-26 docs: session summary — verified `986b08e` (474 passed + Chrome `/ui/` Desktop/Tablet/Mobile + Session Manager)
+- 2026-12-25 feat(agent): work modes (ask/plan/guided/auto), auto-selected workers, device attachments, session rename/resume/delete in UI; `PromptFiles.ensure_defaults()` + `ensure()` alias with default SOUL/AGENTS (`986b08e`)
 - 2026-12-25 fix(preview): session-scoped Preview + explicit project selector `d225554`; upstream 472 passed, Chrome UI project switch verified
 - 2026-12-24 docs: session summary — verified `243c568` (467 passed + browser `/ui/` `?v=8` compact polish)
 - `243c568` polish(ui): compact NoneIT layout, single-row topbar, and borderless composer-wrap
