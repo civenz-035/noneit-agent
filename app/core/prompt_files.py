@@ -107,14 +107,19 @@ class PromptFiles:
                 created.append(name)
         return created
 
+    def ensure(self, overwrite: bool = False) -> List[str]:
+        """Alias for :meth:`ensure_defaults`."""
+        return self.ensure_defaults(overwrite=overwrite)
+
     def _read_one(self, name: str) -> str:
         target = self.path_for(name)
+        templates = {SOUL_FILE: SOUL_TEMPLATE, RULES_FILE: RULES_TEMPLATE}
         try:
             stat = target.stat()
         except OSError:
-            return ""
+            return templates.get(name, "")
         if not target.is_file():
-            return ""
+            return templates.get(name, "")
         cached = self._cache.get(name)
         if cached and cached[0] == stat.st_mtime_ns and cached[1] == stat.st_size:
             return cached[2]

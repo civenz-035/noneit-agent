@@ -1,0 +1,10 @@
+{
+  "name": "noneit-agent",
+  "private": true,
+  "description": "Root check scripts for the Python agent runtime; the web UI has no build step.",
+  "scripts": {
+    "test": ".venv/bin/python -m pytest -q",
+    "build": ".venv/bin/python -m compileall -q app",
+    "bench": ".venv/bin/python -c \"import time; t=time.perf_counter(); import app.main; print(f'import_seconds={time.perf_counter()-t:.4f}')\""
+  }
+}

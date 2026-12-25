@@ -112,6 +112,10 @@ class AgentRunRequest(BaseModel):
     disabled_tools: Optional[List[str]] = None
     enable_mesh: bool = False
     run_timeout_sec: Optional[float] = Field(default=None, ge=1.0, le=600.0)
+    mode: Optional[str] = None
+    worker: Optional[str] = None
+    attachment_ids: List[str] = Field(default_factory=list)
+    plan_approved: bool = False
 
     def effective_system_prompt(self) -> str:
         """The prompt handed to AgentLoop, with the voice layer when requested."""

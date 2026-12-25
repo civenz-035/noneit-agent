@@ -133,7 +133,16 @@ window.PAR_LOCALES.en = {
 
   // --------------------------------------------------------------- sessions
   "{count} ข้อความ · {time}": "{count} messages · {time}",
+  "{id} · {count} ข้อความ · {time}": "{id} · {count} messages · {time}",
   "ลบเซสชัน": "Delete session",
+  "จัดการเซสชัน": "Manage sessions",
+  "ทำต่อ (resume)": "Resume",
+  "เปลี่ยนชื่อ": "Rename",
+  "เปลี่ยนชื่อเซสชัน": "Rename session",
+  "ที่เก็บไฟล์เซสชัน: {path}": "Session storage: {path}",
+  "ยังไม่มีเซสชัน": "No sessions yet",
+  "บันทึกชื่อแล้ว": "Session renamed",
+  "เปลี่ยนชื่อไม่ได้: {message}": "Could not rename: {message}",
   "ลบเซสชัน {id} ?": "Delete session {id}?",
   "เซสชันเดิม": "Existing session",
   "เปิดเซสชันไม่ได้: {message}": "Could not open session: {message}",

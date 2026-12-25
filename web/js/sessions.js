@@ -18,6 +18,8 @@ import {
   detachSession,
   deleteSharedSession,
   getSharedSnapshot,
+  renameSharedSession,
+  sharedFetch,
 } from "./sync.js";
 import { resetSharedView } from "./stream.js";
 
@@ -52,8 +54,13 @@ function sessionTimestamp(session) {
   return session.updated_at || session.created_at || null;
 }
 
+function sessionTitle(session) {
+  return session.custom_title || session.title || shortId(session.session_id, 18);
+}
+
 function sessionMeta(session) {
-  return t("{count} ข้อความ · {time}", {
+  return t("{id} · {count} ข้อความ · {time}", {
+    id: shortId(session.session_id, 14),
     count: session.message_count || 0,
     time: formatTime(sessionTimestamp(session)),
   });
@@ -89,11 +96,20 @@ function buildSessionItem(session) {
 
   const open = el("button", "session-open");
   open.type = "button";
-  open.appendChild(el("span", "sid", shortId(session.session_id, 18)));
+  open.title = t("ทำต่อ (resume)");
+  open.appendChild(el("span", "sid", sessionTitle(session)));
   open.appendChild(el("span", "meta", sessionMeta(session)));
   const wsBadge = sessionWorkspaceBadge(session.workspace);
   if (wsBadge) open.appendChild(wsBadge);
   open.addEventListener("click", () => openSession(session.session_id));
+
+  const rename = el("button", "delete-btn rename-btn", "✎");
+  rename.type = "button";
+  rename.title = t("เปลี่ยนชื่อเซสชัน");
+  rename.setAttribute("aria-label", t("เปลี่ยนชื่อเซสชัน"));
+  rename.addEventListener("click", () =>
+    openSessionManager(session.session_id)
+  );
 
   const remove = el("button", "delete-btn", "×");
   remove.type = "button";
@@ -104,7 +120,7 @@ function buildSessionItem(session) {
   );
   remove.addEventListener("click", () => deleteSession(session.session_id));
 
-  item.append(open, remove);
+  item.append(open, rename, remove);
   return item;
 }
 
@@ -163,7 +179,7 @@ export async function openSession(sessionId, silent = false) {
     resetSharedView();
     state.sessionId = sessionId;
     rememberSession(sessionId);
-    $("#session-title").textContent = t("เซสชันเดิม");
+    $("#session-title").textContent = data.title || t("เซสชันเดิม");
     $("#session-id-label").textContent = sessionId;
     actions.renderHistory(data.messages || []);
     if (data.active_turn && typeof actions.onSharedActiveTurn === "function") {
@@ -230,7 +246,160 @@ export function newSession() {
   if (window.innerWidth < 900) closeSidebar();
 }
 
+function sessionManagerModal() {
+  return $("#sessions-modal");
+}
+
+async function loadStoragePath() {
+  const node = $("#sessions-storage-path");
+  if (!node) return;
+  try {
+    const response = await sharedFetch("/api/shared/status");
+    const data = await response.json();
+    node.textContent = t("ที่เก็บไฟล์เซสชัน: {path}", {
+      path: data.sessions_db || "data/sessions.db",
+    });
+  } catch (error) {
+    node.textContent = "";
+  }
+}
+
+export async function renameSession(sessionId, title) {
+  try {
+    const data = await renameSharedSession(sessionId, title);
+    if (state.sessionId === sessionId) {
+      $("#session-title").textContent = data.title || t("เซสชันเดิม");
+    }
+    setStatus(t("บันทึกชื่อแล้ว"), "ok");
+    await loadSessions();
+    renderSessionManager();
+    return data;
+  } catch (error) {
+    setStatus(t("เปลี่ยนชื่อไม่ได้: {message}", { message: error.message }), "error");
+    return null;
+  }
+}
+
+function managerRow(session) {
+  const row = el("div", "session-manager-row");
+  const input = el("input", "session-manager-input");
+  input.type = "text";
+  input.maxLength = 120;
+  input.value = session.custom_title || session.title || "";
+  input.placeholder = t("เปลี่ยนชื่อเซสชัน");
+  input.setAttribute("aria-label", t("เปลี่ยนชื่อเซสชัน"));
+
+  const meta = el("span", "muted tiny", sessionMeta(session));
+  const resize = el("button", "chip-btn", t("บันทึก"));
+  resize.type = "button";
+  const save = async () => {
+    const title = input.value.trim();
+    resize.disabled = true;
+    try {
+      await renameSession(session.session_id, title);
+    } finally {
+      resize.disabled = false;
+    }
+  };
+  resize.addEventListener("click", save);
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      save();
+    }
+  });
+
+  const resume = el("button", "chip-btn", t("ทำต่อ (resume)"));
+  resume.type = "button";
+  resume.addEventListener("click", async () => {
+    closeSessionManager();
+    await openSession(session.session_id);
+  });
+
+  const remove = el("button", "chip-btn danger", "×");
+  remove.type = "button";
+  remove.title = t("ลบเซสชัน");
+  remove.addEventListener("click", async () => {
+    await deleteSession(session.session_id);
+    renderSessionManager();
+  });
+
+  const head = el("div", "session-manager-head");
+  const titleWrap = el("div", "session-manager-title");
+  titleWrap.append(input, meta);
+  const actionsRow = el("div", "session-manager-actions");
+  actionsRow.append(resume, resize, remove);
+  head.append(titleWrap, actionsRow);
+  row.appendChild(head);
+  return row;
+}
+
+function renderSessionManager(focusId = null) {
+  const list = $("#session-manager-list");
+  if (!list) return;
+  list.replaceChildren();
+  const sessions = cachedSessions.slice();
+  if (state.sessionId && !sessions.some((s) => s.session_id === state.sessionId)) {
+    sessions.unshift({
+      session_id: state.sessionId,
+      title: t("แชทใหม่"),
+      custom_title: "",
+      message_count: 0,
+      updated_at: null,
+    });
+  }
+  if (!sessions.length) {
+    list.appendChild(el("p", "muted tiny", t("ยังไม่มีเซสชัน")));
+    return;
+  }
+  for (const session of sessions) {
+    const row = managerRow(session);
+    list.appendChild(row);
+    if (focusId && session.session_id === focusId) {
+      row.querySelector("input")?.focus();
+    }
+  }
+}
+
+export async function openSessionManager(focusId = null) {
+  const modal = sessionManagerModal();
+  if (!modal) return;
+  if (!state.sessionId) {
+    state.sessionId = `s-${Date.now().toString(36)}`;
+    $("#session-id-label").textContent = state.sessionId;
+    rememberSession(state.sessionId);
+  }
+  modal.hidden = false;
+  await loadSessions();
+  renderSessionManager(focusId);
+  loadStoragePath();
+}
+
+export function closeSessionManager() {
+  const modal = sessionManagerModal();
+  if (modal) modal.hidden = true;
+}
+
 // Re-render group labels and meta lines when the UI language changes.
 document.addEventListener("par:langchange", () => {
   if ($("#session-list")) renderSessions();
+  if (sessionManagerModal() && !sessionManagerModal().hidden) {
+    loadStoragePath();
+    renderSessionManager();
+  }
 });
+
+function bindSessionManager() {
+  const modal = sessionManagerModal();
+  if (!modal) return;
+  $("#manage-sessions")?.addEventListener("click", () => openSessionManager());
+  $("#sessions-modal-close")?.addEventListener("click", closeSessionManager);
+  modal.addEventListener("click", (event) => {
+    if (event.target === modal) closeSessionManager();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !modal.hidden) closeSessionManager();
+  });
+}
+
+bindSessionManager();

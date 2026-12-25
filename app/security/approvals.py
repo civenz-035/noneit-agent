@@ -32,6 +32,10 @@ class PendingApproval(BaseModel):
     # Runtime context fields (optional for backward compatibility)
     # Note: budget_guard is NOT persisted - it's recreated on resume via _budget_gate()
     run_timeout_sec: Optional[float] = None
+    work_mode: str = ""
+    worker: str = ""
+    plan_approved: bool = False
+    scope_granted: bool = False
     created_at: str = Field(
         default_factory=lambda: datetime.now(timezone.utc).isoformat()
     )

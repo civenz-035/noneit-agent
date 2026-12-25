@@ -188,6 +188,43 @@ def test_shared_status_and_session_create_list_delete(client):
     assert bad.status_code == 400
 
 
+def test_shared_session_rename_persists_and_reports_storage_path(client):
+    status = client.get("/api/shared/status").json()
+    assert status["sessions_db"].endswith("sessions.db")
+
+    session_id = "par-rename"
+    assert (
+        client.post("/api/shared/sessions", json={"session_id": session_id}).status_code
+        == 201
+    )
+
+    renamed = client.patch(
+        f"/api/shared/sessions/{session_id}", json={"title": "  Lightsail setup  "}
+    )
+    assert renamed.status_code == 200
+    assert renamed.json()["title"] == "Lightsail setup"
+    assert renamed.json()["custom_title"] == "Lightsail setup"
+
+    listed = client.get("/api/shared/sessions").json()
+    item = next(row for row in listed["sessions"] if row["session_id"] == session_id)
+    assert item["title"] == "Lightsail setup"
+    assert item["custom_title"] == "Lightsail setup"
+
+    too_long = client.patch(
+        f"/api/shared/sessions/{session_id}", json={"title": "x" * 121}
+    )
+    assert too_long.status_code == 400
+
+    cleared = client.patch(f"/api/shared/sessions/{session_id}", json={"title": ""})
+    assert cleared.status_code == 200
+    assert cleared.json()["custom_title"] == ""
+    assert cleared.json()["title"] == session_id
+
+    assert (
+        client.delete(f"/api/shared/sessions/{session_id}").json()["deleted"] is True
+    )
+
+
 def test_shared_message_streams_events_persists_history_and_replays(client):
     session_id = "par-stream"
     response = client.post(

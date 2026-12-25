@@ -3,6 +3,7 @@ uvicorn[standard]
 httpx
 pyyaml
 python-multipart
+pillow
 boto3
 edge-tts
 gTTS

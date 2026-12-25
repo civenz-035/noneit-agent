@@ -95,12 +95,19 @@ class AgentLoop(AgentRunMixin):
             return RiskLevel.READ_ONLY
         return self.tool_risk_lookup(tool_name)
 
+    def _evaluate_call(self, tool_call: ToolCall) -> str:
+        if self.security_policy is None:
+            return "allow"
+        risk = self._get_risk_level(tool_call.name)
+        evaluate_call = getattr(self.security_policy, "evaluate_call", None)
+        if callable(evaluate_call):
+            return evaluate_call(tool_call.name, risk, tool_call.arguments)
+        return self.security_policy.evaluate(tool_call.name, risk)
+
     async def _execute_tool(self, tool_call: ToolCall) -> ToolExecutionRecord:
         """Run a single tool call safely, returning an error observation on failure."""
         if self.security_policy is not None:
-            decision = self.security_policy.evaluate(
-                tool_call.name, self._get_risk_level(tool_call.name)
-            )
+            decision = self._evaluate_call(tool_call)
             if decision == "deny":
                 return ToolExecutionRecord(
                     tool_call_id=tool_call.id,
@@ -139,10 +146,7 @@ class AgentLoop(AgentRunMixin):
         if self.security_policy is None:
             return False
         for tc in tool_calls:
-            decision = self.security_policy.evaluate(
-                tc.name, self._get_risk_level(tc.name)
-            )
-            if decision == "require_approval":
+            if self._evaluate_call(tc) == "require_approval":
                 return True
         return False
 

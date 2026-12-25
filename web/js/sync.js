@@ -261,6 +261,18 @@ export async function resolveSharedApproval(sessionId, runId, approved, reason) 
   return response.json();
 }
 
+export async function renameSharedSession(sessionId, title) {
+  const response = await sharedFetch(
+    `/api/shared/sessions/${encodeURIComponent(sessionId)}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title }),
+    }
+  );
+  return response.json();
+}
+
 export async function deleteSharedSession(sessionId) {
   const response = await sharedFetch(
     `/api/shared/sessions/${encodeURIComponent(sessionId)}`,

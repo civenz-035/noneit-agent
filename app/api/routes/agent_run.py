@@ -20,7 +20,22 @@ from app.api.routes.agent_shared import (
 from app.commands import CommandRegistry
 from app.commands.settings import resolve_thinking_level, thinking_effort
 from app.core import AgentLoop, get_run_manager
+from app.core.attachments import AttachmentError, resolve_attachments
 from app.core.types import AgentEvent
+from app.core.work_modes import (
+    ModePolicy,
+    filter_tool_names,
+    mode_addendum,
+    mode_from_approval_policy,
+    normalize_mode,
+)
+from app.core.workers import (
+    AUTO_WORKER,
+    is_read_only_worker,
+    normalize_worker,
+    select_worker,
+    worker_persona,
+)
 from app.memory import ContextManager, SQLiteMemoryStore
 from app.observability import RetryPolicy
 from app.security import PendingApproval, Role, SecurityPolicy, require_auth

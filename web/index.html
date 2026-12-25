@@ -57,7 +57,9 @@
 
       <div class="side-label">
         <span data-i18n="เซสชัน">เซสชัน</span>
-        <button id="refresh-sessions" class="icon-btn ghost tiny" type="button" data-i18n-title="รีเฟรช" title="รีเฟรช">↻</button>
+        <span class="side-label-actions">
+          <button id="refresh-sessions" class="icon-btn ghost tiny" type="button" data-i18n-title="รีเฟรช" title="รีเฟรช">↻</button>
+        </span>
       </div>
       <input
         id="session-search"
@@ -91,6 +93,7 @@
             <h1 id="session-title" data-i18n="แชทใหม่">แชทใหม่</h1>
             <span id="session-id-label" class="muted" data-i18n="ยังไม่ได้ระบุ session">ยังไม่ได้ระบุ session</span>
           </div>
+          <button id="manage-sessions" class="icon-btn ghost" type="button" data-i18n-title="จัดการเซสชัน" data-i18n-aria-label="จัดการเซสชัน" title="จัดการเซสชัน" aria-label="จัดการเซสชัน">⚙</button>
         </div>
 
         <nav class="view-tabs" data-i18n-aria-label="มุมมองหลัก" aria-label="มุมมองหลัก">
@@ -336,6 +339,19 @@
         <div id="trace-steps" class="trace-steps"></div>
       </div>
     </aside>
+
+    <div class="modal" id="sessions-modal" hidden>
+      <div class="modal-card sessions-modal-card" role="dialog" aria-modal="true" aria-labelledby="sessions-modal-title">
+        <div class="modal-head">
+          <div>
+            <h2 id="sessions-modal-title" data-i18n="จัดการเซสชัน">จัดการเซสชัน</h2>
+            <p id="sessions-storage-path" class="muted tiny"></p>
+          </div>
+          <button id="sessions-modal-close" class="icon-btn ghost" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
+        </div>
+        <div id="session-manager-list" class="session-manager-list"></div>
+      </div>
+    </div>
 
     <div class="modal" id="prompt-modal" hidden>
       <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="prompt-title">

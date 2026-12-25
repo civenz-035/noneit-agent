@@ -10,9 +10,25 @@ from fastapi import HTTPException
 from app.api.routes import agent_shared as shared
 from app.commands import CommandRegistry
 from app.commands.settings import resolve_thinking_level, thinking_effort
+from app.config import get_settings
 from app.core.agent import AgentLoop
+from app.core.attachments import AttachmentError, resolve_attachments
 from app.core.session_coordinator import TurnOutcome, TurnState
 from app.core.types import AgentEvent
+from app.core.work_modes import (
+    ModePolicy,
+    filter_tool_names,
+    mode_addendum,
+    mode_from_approval_policy,
+    normalize_mode,
+)
+from app.core.workers import (
+    AUTO_WORKER,
+    is_read_only_worker,
+    normalize_worker,
+    select_worker,
+    worker_persona,
+)
 from app.memory import ContextManager, SQLiteMemoryStore
 from app.observability import RetryPolicy
 from app.providers.base import ToolCall
@@ -65,6 +81,57 @@ def _serialize_calls(calls: List[ToolCall]) -> List[Dict[str, Any]]:
     ]
 
 
+def _resolve_mode(session_store: Any, session_id: str, requested: Any) -> str:
+    """Per-chat mode: explicit request > stored chat setting > legacy APPROVAL_MODE."""
+    explicit = normalize_mode(requested if isinstance(requested, str) else None)
+    if explicit:
+        if session_store.get_session_setting(session_id, "mode") != explicit:
+            session_store.set_session_setting(session_id, "mode", explicit)
+        return explicit
+    stored = normalize_mode(session_store.get_session_setting(session_id, "mode"))
+    if stored:
+        return stored
+    return mode_from_approval_policy(get_settings().approval_mode)
+
+
+def _compose_prompt(base: str, worker: str, mode: str, plan_approved: bool) -> str:
+    parts = [base]
+    persona = worker_persona(worker)
+    if persona:
+        parts.append(persona)
+    addendum = mode_addendum(mode, plan_approved)
+    if addendum:
+        parts.append(addendum)
+    return "\n\n".join(part for part in parts if part)
+
+
+def _message_text(message: Any) -> str:
+    """Text of a user message, collapsing multimodal content to its first text part."""
+    raw = message.get("content", "") if isinstance(message, dict) else getattr(message, "content", "")
+    if isinstance(raw, list):
+        for part in raw:
+            if isinstance(part, dict) and part.get("type") == "text":
+                return str(part.get("text", ""))
+        return ""
+    return str(raw or "")
+
+
+def _sanitize_new_messages(messages: List[Dict[str, Any]], history_text: str) -> List[Dict[str, Any]]:
+    """Keep image data out of stored history: user list content becomes text + hashes."""
+    cleaned = []
+    for message in messages:
+        if not isinstance(message, dict):
+            cleaned.append(message)
+            continue
+        if message.get("role") == "user" and isinstance(message.get("content"), list):
+            copy = dict(message)
+            copy["content"] = history_text
+            cleaned.append(copy)
+        else:
+            cleaned.append(message)
+    return cleaned
+
+
 async def run_prompt_turn(turn: TurnState, request: Any) -> Optional[TurnOutcome]:
     """Execute one shared session prompt turn and publish canonical events."""
     facade = shared.facade()
@@ -110,11 +177,55 @@ async def run_prompt_turn(turn: TurnState, request: Any) -> Optional[TurnOutcome
     context_mgr = ContextManager(max_history_tokens=request.max_history_tokens)
     session_store = facade.SQLiteSessionStore()
     trace_store = facade.SQLiteTraceStore()
+    mode = _resolve_mode(session_store, session_id, getattr(request, "mode", None))
+    plan_approved = bool(getattr(request, "plan_approved", False)) and mode == "brief"
     effective_memory_context = await shared._build_memory_context(
         effective_prompt, request.memory_context, memory_store
     )
     skills_context = skill_registry.format_index_for_context(prompt=effective_prompt)
     trimmed_history = session_store.get_history(session_id)
+    effective_model = (
+        turn.model
+        if turn.model_supplied and turn.model
+        else session_store.get_session_model(session_id)
+    )
+    try:
+        attachment_info = resolve_attachments(
+            session_id,
+            getattr(request, "attachment_ids", None),
+            effective_model,
+        )
+    except AttachmentError as exc:
+        return TurnOutcome("turn_error", {"detail": str(exc), "status": 400})
+    if attachment_info["model"] != (effective_model or ""):
+        effective_model = attachment_info["model"] or effective_model
+        turn.emit(
+            "notice",
+            {"message": f"Switched to vision model '{effective_model}' to read the image."},
+        )
+    history_text = effective_prompt
+    if attachment_info["history_note"]:
+        history_text = effective_prompt + "\n\n" + attachment_info["history_note"]
+    if attachment_info["sha256s"]:
+        turn.emit(
+            "attachments",
+            {
+                "kinds": attachment_info["kinds"],
+                "sha256": attachment_info["sha256s"],
+                "count": len(attachment_info["sha256s"]),
+            },
+        )
+    agent_text = history_text
+    if attachment_info["text_context"]:
+        agent_text = (
+            effective_prompt
+            + "\n\n[Device file attachments]\n"
+            + attachment_info["text_context"]
+            + ("\n\n" + attachment_info["history_note"] if attachment_info["history_note"] else "")
+        )
+    user_content = None
+    if attachment_info["image_parts"]:
+        user_content = [{"type": "text", "text": agent_text}] + attachment_info["image_parts"]
 
     async def _on_event(ev: AgentEvent) -> None:
         translated = _translate_event(ev)
@@ -140,10 +251,59 @@ async def run_prompt_turn(turn: TurnState, request: Any) -> Optional[TurnOutcome
                 trace_store,
                 on_subagent_event=_on_subagent_event,
             )
+            requested_worker = getattr(request, "worker", None)
+            if requested_worker and normalize_worker(requested_worker):
+                session_store.set_session_setting(
+                    session_id, "worker", normalize_worker(requested_worker)
+                )
+            else:
+                requested_worker = (
+                    session_store.get_session_setting(session_id, "worker")
+                    or AUTO_WORKER
+                )
+            worker_choice = await select_worker(
+                provider,
+                effective_prompt,
+                attachment_kinds=attachment_info["kinds"],
+                requested=requested_worker,
+                model=effective_model,
+            )
+            worker = worker_choice.worker
+            worker_info = worker_choice.to_payload()
+            worker_event = {
+                "worker": worker,
+                "mode": mode,
+                "plan_approved": plan_approved,
+                **worker_info,
+            }
+            risk_lookup = shared._build_risk_lookup(registry)
+            worker_read_only = is_read_only_worker(worker)
             allowed_tool_names = shared._resolve_allowed_tools(
                 registry, request.enabled_tools, request.disabled_tools
             )
-            system_prompt = request.effective_system_prompt()
+            allowed_tool_names = filter_tool_names(
+                allowed_tool_names,
+                risk_lookup,
+                mode,
+                worker,
+                plan_approved,
+                worker_read_only,
+            )
+            allowed_set = set(allowed_tool_names)
+            tool_schemas = [
+                schema
+                for schema in tool_schemas
+                if (schema.get("function") or {}).get("name") in allowed_set
+            ]
+            policy = ModePolicy(
+                mode=mode,
+                worker=worker,
+                plan_approved=plan_approved,
+                worker_read_only=worker_read_only,
+            )
+            system_prompt = _compose_prompt(
+                request.effective_system_prompt(), worker, mode, plan_approved
+            )
             agent = AgentLoop(
                 provider=provider,
                 system_prompt=system_prompt,
@@ -151,13 +311,13 @@ async def run_prompt_turn(turn: TurnState, request: Any) -> Optional[TurnOutcome
                 memory_context=effective_memory_context,
                 skills_context=skills_context,
                 max_steps=request.max_steps,
-                tools=tool_schemas,
+                tools=tool_schemas or None,
                 tool_executor=lambda call: registry.execute(
                     call, allowed_names=allowed_tool_names
                 ),
                 context_manager=context_mgr,
-                security_policy=SecurityPolicy.from_settings(),
-                tool_risk_lookup=shared._build_risk_lookup(registry),
+                security_policy=policy,
+                tool_risk_lookup=risk_lookup,
                 retry_policy=RetryPolicy(),
                 trace_store=trace_store,
                 session_id=session_id,
@@ -167,14 +327,11 @@ async def run_prompt_turn(turn: TurnState, request: Any) -> Optional[TurnOutcome
                 cancel_event=turn.cancel_event,
                 budget_guard=budget,
             )
-            effective_model = (
-                turn.model
-                if turn.model_supplied and turn.model
-                else session_store.get_session_model(session_id)
-            )
+            agent_text = user_content[0]["text"] if user_content else agent_text
             try:
                 result = await agent.run(
-                    user_input=effective_prompt,
+                    user_input=agent_text,
+                    user_content=user_content,
                     history=trimmed_history or None,
                     model=effective_model,
                     temperature=request.temperature,
@@ -203,6 +360,10 @@ async def run_prompt_turn(turn: TurnState, request: Any) -> Optional[TurnOutcome
                     pending_tool_calls=result.pending_tool_calls,
                     steps=result.steps,
                     run_timeout_sec=request.run_timeout_sec,
+                    work_mode=mode,
+                    worker=worker,
+                    plan_approved=plan_approved,
+                    scope_granted=policy.scope_granted,
                     # Note: budget_guard is NOT persisted - recreated on resume
                 )
                 facade.SQLiteApprovalStore().save(pending)
@@ -234,6 +395,7 @@ async def run_prompt_turn(turn: TurnState, request: Any) -> Optional[TurnOutcome
                 )
 
             new_messages = result.messages[1 + agent.context_history_count :]
+            new_messages = _sanitize_new_messages(new_messages, history_text)
             session_store.append_messages(session_id, new_messages)
             await shared._extract_memories(
                 provider,
@@ -249,15 +411,25 @@ async def run_prompt_turn(turn: TurnState, request: Any) -> Optional[TurnOutcome
                 usage=result.usage,
                 cost_usd=budget.cost_usd,
             )
+            final_stop_reason = result.stop_reason
+            if mode == "brief" and not plan_approved and final_stop_reason not in (
+                "awaiting_approval",
+                "cancelled",
+            ):
+                final_stop_reason = "plan_ready"
+            turn.emit("worker_selected", worker_event)
             return TurnOutcome(
                 "turn_complete",
                 {
                     "answer": result.answer,
-                    "stop_reason": result.stop_reason,
+                    "stop_reason": final_stop_reason,
                     "total_steps": result.total_steps,
                     "model": result.model,
                     "trace_id": result.trace_id,
                     "usage": result.usage,
+                    "mode": mode,
+                    "worker": worker,
+                    "plan_ready": final_stop_reason == "plan_ready",
                 },
             )
     except asyncio.CancelledError:
@@ -328,10 +500,36 @@ async def run_approval_turn(
                     trace_store=trace_store,
                     on_subagent_event=_on_subagent_event,
                 )
-            allowed_tool_names = (
+            risk_lookup = shared._build_risk_lookup(registry)
+            allowed_tool_names = list(
                 pending.allowed_tools
                 if pending.allowed_tools is not None
                 else registry.list_tools()
+            )
+            resumed_mode = normalize_mode(pending.work_mode) or mode_from_approval_policy(
+                get_settings().approval_mode
+            )
+            resumed_worker = pending.worker or "general"
+            policy_mode = (
+                "guided"
+                if resumed_mode == "brief" and pending.plan_approved
+                else resumed_mode
+            )
+            scope_granted = pending.scope_granted or (approved and policy_mode == "guided")
+            resumed_policy = ModePolicy(
+                mode=resumed_mode,
+                worker=resumed_worker,
+                plan_approved=pending.plan_approved,
+                scope_granted=scope_granted,
+                worker_read_only=is_read_only_worker(resumed_worker),
+            )
+            allowed_tool_names = filter_tool_names(
+                allowed_tool_names,
+                risk_lookup,
+                resumed_mode,
+                resumed_worker,
+                pending.plan_approved,
+                is_read_only_worker(resumed_worker),
             )
             tool_schemas = registry.to_openai_tools(allowed_names=allowed_tool_names)
             agent = AgentLoop(
@@ -346,8 +544,8 @@ async def run_approval_turn(
                     call, allowed_names=allowed_tool_names
                 ),
                 context_manager=context_mgr,
-                security_policy=SecurityPolicy.from_settings(),
-                tool_risk_lookup=shared._build_risk_lookup(registry),
+                security_policy=resumed_policy,
+                tool_risk_lookup=risk_lookup,
                 retry_policy=RetryPolicy(),
                 trace_store=trace_store,
                 session_id=session_id,
@@ -390,6 +588,10 @@ async def run_approval_turn(
                     pending_tool_calls=result.pending_tool_calls,
                     steps=result.steps,
                     run_timeout_sec=pending.run_timeout_sec,
+                    work_mode=resumed_mode,
+                    worker=resumed_worker,
+                    plan_approved=pending.plan_approved,
+                    scope_granted=resumed_policy.scope_granted,
                     # Note: budget_guard is NOT persisted - recreated on next resume
                 )
                 approval_store.delete(approval_run_id)
@@ -422,13 +624,9 @@ async def run_approval_turn(
                     },
                 )
             session_store = facade.SQLiteSessionStore()
-            new_messages = result.messages[1 + pending.history_offset :]
-            session_store.append_messages(session_id, new_messages)
             last_user = next(
                 (
-                    message.get("content", "")
-                    if isinstance(message, dict)
-                    else getattr(message, "content", "")
+                    _message_text(message)
                     for message in reversed(pending.messages)
                     if (
                         message.get("role")
@@ -439,6 +637,9 @@ async def run_approval_turn(
                 ),
                 "",
             )
+            new_messages = result.messages[1 + pending.history_offset :]
+            new_messages = _sanitize_new_messages(new_messages, last_user)
+            session_store.append_messages(session_id, new_messages)
             await shared._extract_memories(
                 provider,
                 memory_store,

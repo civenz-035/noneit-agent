@@ -79,6 +79,9 @@ class AppSettings:
     scheduler_db_path: Path = Path("data/scheduler.db")
     thinking_mode: str = "off"  # off | low | medium | high (sent as reasoning_effort)
     approval_mode: str = "ask"  # ask | auto_write | autopilot
+    worker_router_model: str = ""
+    vision_model: str = ""
+    attachments_dir: Path = Path("data/attachments")
     # Web voice chat (mic button + spoken replies)
     voice_enabled: bool = True
     voice_gender: str = "female"  # female | male
@@ -125,6 +128,9 @@ class AppSettings:
             model_timeout_sec=float(os.getenv("MODEL_TIMEOUT_SEC", "300")),
             thinking_mode=os.getenv("THINKING_MODE", "off").strip().lower(),
             approval_mode=(os.getenv("APPROVAL_MODE", "ask").strip().lower() or "ask"),
+            worker_router_model=os.getenv("WORKER_ROUTER_MODEL", "").strip(),
+            vision_model=os.getenv("VISION_MODEL", "").strip(),
+            attachments_dir=Path(os.getenv("ATTACHMENTS_DIR", "data/attachments")),
             voice_enabled=_as_bool(os.getenv("VOICE_ENABLED", "true"), True),
             voice_gender=(os.getenv("VOICE_GENDER", "female").strip().lower() or "female"),
             voice_stt_provider=(

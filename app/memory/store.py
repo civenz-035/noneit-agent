@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional
 from app.config import get_settings
 
 WORKSPACE_SETTING_KEY = "workspace_target"
+TITLE_SETTING_KEY = "title"
 
 
 def _parse_workspace_json(raw: Optional[str]) -> Optional[Dict[str, Any]]:
@@ -185,21 +186,25 @@ class SQLiteSessionStore:
                 """
                 SELECT s.session_id, s.created_at, s.updated_at,
                        COUNT(m.id) AS message_count,
-                       ws.value AS workspace_json
+                       ws.value AS workspace_json,
+                       tt.value AS custom_title
                 FROM sessions s
                 LEFT JOIN messages m ON s.session_id = m.session_id
                 LEFT JOIN session_settings ws
                   ON s.session_id = ws.session_id AND ws.key = ?
+                LEFT JOIN session_settings tt
+                  ON s.session_id = tt.session_id AND tt.key = ?
                 GROUP BY s.session_id
                 ORDER BY s.updated_at DESC
                 """,
-                (WORKSPACE_SETTING_KEY,),
+                (WORKSPACE_SETTING_KEY, TITLE_SETTING_KEY),
             ).fetchall()
         results: List[Dict[str, Any]] = []
         for row in rows:
             item = dict(row)
             raw_ws = item.pop("workspace_json", None)
             item["workspace"] = _parse_workspace_json(raw_ws)
+            item["custom_title"] = item.get("custom_title") or ""
             results.append(item)
         return results
 
@@ -245,6 +250,15 @@ class SQLiteSessionStore:
                 """,
                 (session_id, key, value, datetime.now(timezone.utc).isoformat()),
             )
+
+    def get_session_title(self, session_id: str) -> str:
+        """Return the operator-set session title, or an empty string when unset."""
+        return (self.get_session_setting(session_id, TITLE_SETTING_KEY) or "").strip()
+
+    def set_session_title(self, session_id: str, title: Optional[str]) -> None:
+        """Persist or clear an operator-visible session title."""
+        self.ensure_session(session_id)
+        self.set_session_setting(session_id, TITLE_SETTING_KEY, (title or "").strip())
 
     def get_session_workspace(self, session_id: str) -> Optional[Dict[str, Any]]:
         """Return the per-session workspace binding dict, or None when unset."""

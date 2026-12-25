@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 from uuid import uuid4
 
@@ -78,14 +79,31 @@ def _session_state(session_id: str) -> Dict[str, Any]:
         model = store.get_session_model(session_id)
     except Exception:
         model = None
+    from app.config import get_settings
+    from app.core.work_modes import mode_from_approval_policy, normalize_mode
+    from app.core.workers import AUTO_WORKER, normalize_worker
+    try:
+        stored_mode = normalize_mode(store.get_session_setting(session_id, "mode"))
+    except Exception:
+        stored_mode = None
+    mode = stored_mode or mode_from_approval_policy(get_settings().approval_mode)
+    try:
+        worker = normalize_worker(store.get_session_setting(session_id, "worker")) or AUTO_WORKER
+    except Exception:
+        worker = AUTO_WORKER
     exists = bool(messages) or turn is not None
     if not exists and hasattr(store, "session_exists"):
         exists = store.session_exists(session_id)
+    custom_title = store.get_session_title(session_id) or ""
     return {
         "session_id": session_id,
         "exists": exists,
+        "title": custom_title or _preview(messages) or session_id,
+        "custom_title": custom_title,
         "messages": messages,
         "model": model,
+        "mode": mode,
+        "worker": worker,
         "active_turn": turn.to_dict() if turn is not None else None,
         "last_event_id": broker.last_event_id(session_id),
         "pending_approvals": approvals,
@@ -104,6 +122,9 @@ class SharedMessageRequest(AgentRunRequest):
 
 class SharedSessionPatchRequest(BaseModel):
     model: Optional[str] = None
+    mode: Optional[str] = None
+    worker: Optional[str] = None
+    title: Optional[str] = None
 
 
 class SharedApprovalRequest(BaseModel):
@@ -133,6 +154,7 @@ async def shared_status() -> Dict[str, Any]:
         "env": settings.app_env,
         "model": settings.model_name,
         "provider": "bedrock-mantle",
+        "sessions_db": str(Path(settings.sessions_db_path).resolve()),
         "active_turns": [turn.to_dict() for turn in coordinator.list_active().values()],
         "pending_approvals": len(approvals),
     }
@@ -155,10 +177,12 @@ async def list_shared_sessions() -> Dict[str, Any]:
             messages = []
         turn = coordinator.active_turn(session_id)
         preview = _preview(messages)
+        custom_title = (row.get("custom_title") or "").strip()
         sessions.append(
             {
                 "session_id": session_id,
-                "title": preview or session_id,
+                "title": custom_title or preview or session_id,
+                "custom_title": custom_title,
                 "preview": preview,
                 "origin": _origin(session_id),
                 "message_count": len(messages),
@@ -228,6 +252,25 @@ async def patch_shared_session(
     store.ensure_session(session_id)
     if request.model is not None:
         store.set_session_model(session_id, request.model)
+    from app.core.work_modes import normalize_mode
+    from app.core.workers import normalize_worker
+    if request.mode is not None:
+        mode = normalize_mode(request.mode)
+        if mode is None:
+            raise HTTPException(status_code=400, detail="invalid mode")
+        store.set_session_setting(session_id, "mode", mode)
+    if request.worker is not None:
+        worker = normalize_worker(request.worker)
+        if worker is None:
+            raise HTTPException(status_code=400, detail="invalid worker")
+        store.set_session_setting(session_id, "worker", worker)
+    if request.title is not None:
+        title = request.title.strip()
+        if len(title) > 120:
+            raise HTTPException(
+                status_code=400, detail="title must be at most 120 characters"
+            )
+        store.set_session_title(session_id, title)
     return _session_state(session_id)
 
 
@@ -249,6 +292,11 @@ async def delete_shared_session(session_id: str) -> Dict[str, Any]:
     except Exception:
         existed = True
     broker.close_session(session_id)
+    try:
+        from app.core.attachments import delete_session_attachments
+        delete_session_attachments(session_id)
+    except Exception:
+        pass
     return {"session_id": session_id, "deleted": existed, "cancelled": cancelled}
 
 

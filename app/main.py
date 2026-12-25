@@ -16,6 +16,7 @@ from app.api.routes import (
     settings as settings_routes,
     settings_providers,
     shared_sessions,
+    attachments,
     ui_proposals,
     updates as updates_routes,
     voice,
@@ -80,6 +81,7 @@ app.include_router(workspace_nodes.router, prefix="/api")
 app.include_router(workspace_nodes_admin.router, prefix="/api")
 app.include_router(workspace_ops.router, prefix="/api")
 app.include_router(workspace_attach.router, prefix="/api")
+app.include_router(attachments.router, prefix="/api")
 app.include_router(workspace_preview.router, prefix="/api")
 app.include_router(workspace_preview_fix.router, prefix="/api")
 app.include_router(workspace_preview_projects.router, prefix="/api")

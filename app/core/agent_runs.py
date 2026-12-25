@@ -77,6 +77,7 @@ class AgentRunMixin:
         model: Optional[str] = None,
         temperature: float = 0.7,
         max_tokens: int = 4096,
+        user_content: Optional[Any] = None,
     ) -> AsyncIterator[AgentEvent]:
         """Run the agent loop while yielding live AgentEvents as they occur."""
         queue: asyncio.Queue = asyncio.Queue()
@@ -97,6 +98,7 @@ class AgentRunMixin:
                     model=model,
                     temperature=temperature,
                     max_tokens=max_tokens,
+                    user_content=user_content,
                 )
             except Exception as exc:
                 await queue.put(
@@ -124,6 +126,7 @@ class AgentRunMixin:
         model: Optional[str] = None,
         temperature: float = 0.7,
         max_tokens: int = 4096,
+        user_content: Optional[Any] = None,
     ) -> AgentResult:
         """Execute the agent loop until final answer, approval pause, or max_steps."""
         prepared_history = await self.context_manager.summarize_history(
@@ -153,7 +156,9 @@ class AgentRunMixin:
         ]
         if prepared_history:
             messages.extend(prepared_history)
-        messages.append({"role": "user", "content": user_input})
+        messages.append(
+            {"role": "user", "content": user_content if user_content is not None else user_input}
+        )
 
         return await self._run_steps(
             start_step=1,

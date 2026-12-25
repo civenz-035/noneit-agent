@@ -144,6 +144,26 @@ def test_agent_loop_injects_prompt_files(tmp_path):
     assert "ห้ามลบไฟล์โดยไม่ถาม" in system_prompt
 
 
+def test_ensure_alias_and_default_core_rules_include_soul_and_agents(tmp_path):
+    files = PromptFiles(directory=tmp_path / "prompts")
+    created = files.ensure()
+    assert sorted(created) == sorted(MANAGED_FILES)
+    assert (tmp_path / "prompts" / SOUL_FILE).exists()
+    assert (tmp_path / "prompts" / RULES_FILE).exists()
+
+    loop = AgentLoop(provider=CapturingProvider(), max_steps=1, prompt_files=files)
+    rules = loop._core_rules()
+    assert "SOUL.md" in rules
+    assert "AGENTS.md" in rules
+
+    # Without files on disk, the built-in templates still provide both layers.
+    bare = PromptFiles(directory=tmp_path / "absent")
+    bare_loop = AgentLoop(provider=CapturingProvider(), max_steps=1, prompt_files=bare)
+    bare_rules = bare_loop._core_rules()
+    assert "SOUL.md" in bare_rules
+    assert "AGENTS.md" in bare_rules
+
+
 def test_prompt_api_roundtrip(tmp_path, monkeypatch):
     monkeypatch.delenv("PAR_API_TOKEN", raising=False)
     monkeypatch.delenv("PAR_READONLY_TOKEN", raising=False)
