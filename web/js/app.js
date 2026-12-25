@@ -126,6 +126,8 @@ async function submitPrompt(text) {
     voice_mode: voice.takeVoiceTurn(),
     workspace_context: window.PARComposer.getWorkspaceContext(),
     model: selectedModel || undefined,
+    mode: window.PARComposerMode ? window.PARComposerMode.getMode() : undefined,
+    worker: window.PARComposerMode ? window.PARComposerMode.getWorker() : undefined,
     max_steps: Math.min(20, Math.max(1, Number($("#max-steps").value) || 10)),
     temperature: 0.7,
     max_tokens: 4096,

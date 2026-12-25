@@ -1,0 +1,49 @@
+/* Composer mode + worker pickers. */
+.picker-prefix {
+  color: var(--muted);
+  font-size: 0.78em;
+  margin-right: 4px;
+}
+
+.mode-menu,
+.worker-menu {
+  width: min(320px, calc(100vw - 24px));
+  max-height: min(60vh, 420px);
+  overflow-y: auto;
+  padding: var(--space-1, 4px);
+}
+
+.mode-option,
+.worker-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  white-space: normal;
+}
+
+.mode-option .option-desc,
+.worker-option .option-desc {
+  color: var(--muted);
+  font-size: 0.78em;
+  line-height: 1.3;
+}
+
+.mode-option.is-active,
+.worker-option.is-active {
+  background: var(--surface-3);
+  color: var(--text-strong);
+}
+
+@media (max-width: 560px) {
+  .picker-prefix {
+    display: none;
+  }
+
+  .mode-picker,
+  .worker-picker {
+    padding-left: var(--space-2, 8px);
+    padding-right: var(--space-2, 8px);
+  }
+}

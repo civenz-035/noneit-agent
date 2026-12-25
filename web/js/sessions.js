@@ -20,6 +20,7 @@ import {
   getSharedSnapshot,
   renameSharedSession,
   sharedFetch,
+  updateSharedSession,
 } from "./sync.js";
 import { resetSharedView } from "./stream.js";
 
@@ -32,6 +33,13 @@ const GROUP_DEFS = [
 
 let cachedSessions = [];
 let searchBound = false;
+
+document.addEventListener("par:mode-worker-change", (event) => {
+  if (!state.sessionId) return;
+  updateSharedSession(state.sessionId, event.detail).catch((error) => {
+    setStatus(t("บันทึกโหมด/worker ไม่สำเร็จ: {message}", { message: error.message }), "error");
+  });
+});
 
 function startOfDay(date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -186,6 +194,9 @@ export async function openSession(sessionId, silent = false) {
       actions.onSharedActiveTurn(data);
     }
     attachSessionSnapshot(sessionId, data);
+    if (window.PARComposerMode) {
+      window.PARComposerMode.setSession(data.mode, data.worker);
+    }
     if (window.PARWorkspacePicker) {
       window.PARWorkspacePicker.syncSession(sessionId, data.workspace);
     }
@@ -227,6 +238,7 @@ export function newSession() {
   state.sessionId = null;
   state.pendingBubble = null;
   rememberSession(null);
+  if (window.PARComposerMode) window.PARComposerMode.reset();
   if (window.PARWorkspacePicker) {
     window.PARWorkspacePicker.syncSession(null, null);
   }

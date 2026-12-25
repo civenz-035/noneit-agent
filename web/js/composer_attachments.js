@@ -30,7 +30,7 @@
     for (const menu of document.querySelectorAll(".composer .dropdown")) {
       menu.hidden = true;
     }
-    for (const id of ["#attach-btn", "#model-picker"]) {
+    for (const id of ["#attach-btn", "#model-picker", "#mode-picker", "#worker-picker"]) {
       const button = $(id);
       if (button) button.setAttribute("aria-expanded", "false");
     }

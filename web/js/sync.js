@@ -273,6 +273,18 @@ export async function renameSharedSession(sessionId, title) {
   return response.json();
 }
 
+export async function updateSharedSession(sessionId, patch) {
+  const response = await sharedFetch(
+    `/api/shared/sessions/${encodeURIComponent(sessionId)}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    }
+  );
+  return response.json();
+}
+
 export async function deleteSharedSession(sessionId) {
   const response = await sharedFetch(
     `/api/shared/sessions/${encodeURIComponent(sessionId)}`,

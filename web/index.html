@@ -30,6 +30,7 @@
     <link rel="stylesheet" href="/ui/css/nodes_admin.css" />
     <link rel="stylesheet" href="/ui/css/providers_ui.css" />
     <link rel="stylesheet" href="/ui/css/workspace_picker.css" />
+    <link rel="stylesheet" href="/ui/css/composer_mode.css" />
     <link rel="stylesheet" href="/ui/css/workspace_picker_browser.css" />
     <link rel="stylesheet" href="/ui/css/mobile_fixes.css" />
     <link rel="stylesheet" href="/ui/css/noneit_theme.css?v=8" />
@@ -231,6 +232,38 @@
                   <span class="model-chevron">⌄</span>
                 </button>
                 <div id="model-menu" class="dropdown up model-menu" role="listbox" hidden></div>
+              </div>
+              <div class="menu-wrap">
+                <button
+                  id="mode-picker"
+                  class="model-picker mode-picker"
+                  type="button"
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                  data-i18n-title="โหมดการทำงาน"
+                  title="โหมดการทำงาน"
+                >
+                  <span class="picker-prefix" data-i18n="โหมด">โหมด</span>
+                  <span id="mode-label">Guided</span>
+                  <span class="model-chevron">⌄</span>
+                </button>
+                <div id="mode-menu" class="dropdown up mode-menu" role="listbox" hidden></div>
+              </div>
+              <div class="menu-wrap">
+                <button
+                  id="worker-picker"
+                  class="model-picker worker-picker"
+                  type="button"
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                  data-i18n-title="เลือก worker (Auto = เลือกให้อัตโนมัติตามงาน)"
+                  title="เลือก worker (Auto = เลือกให้อัตโนมัติตามงาน)"
+                >
+                  <span class="picker-prefix" data-i18n="worker">worker</span>
+                  <span id="worker-label">Auto</span>
+                  <span class="model-chevron">⌄</span>
+                </button>
+                <div id="worker-menu" class="dropdown up worker-menu" role="listbox" hidden></div>
               </div>
             </div>
             <div class="composer-right">
@@ -772,6 +805,7 @@
     </div>
 
     <script src="/ui/js/composer_attachments.js"></script>
+    <script src="/ui/js/composer_mode.js"></script>
     <script src="/ui/js/composer.js"></script>
     <script src="/ui/js/editor.js"></script>
     <script src="/ui/js/files_ops.js"></script>

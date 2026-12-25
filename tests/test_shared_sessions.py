@@ -448,3 +448,18 @@ def test_shared_turn_runner_returns_error_outcome_on_bad_approval():
     assert events[-1].data["run_id"] == turn.run_id
     get_session_coordinator().reset()
     get_event_broker().reset()
+
+
+def test_shared_options_lists_modes_and_workers_with_auto(client):
+    response = client.get("/api/shared/options")
+    assert response.status_code == 200
+    data = response.json()
+    mode_ids = [row["id"] for row in data["modes"]]
+    assert mode_ids == ["plan", "brief", "guided", "auto"]
+    assert all(row["label"] and row["description"] for row in data["modes"])
+    assert data["default_mode"] in mode_ids
+    worker_ids = [row["id"] for row in data["workers"]]
+    assert worker_ids[0] == "auto"
+    assert "general" in worker_ids
+    assert len(worker_ids) == len(set(worker_ids))
+    assert all(row["label"] for row in data["workers"])

@@ -160,6 +160,52 @@ async def shared_status() -> Dict[str, Any]:
     }
 
 
+@router.get("/options", dependencies=[Depends(require_auth(Role.READER))])
+async def shared_options() -> Dict[str, Any]:
+    from app.config import get_settings
+    from app.core.work_modes import (
+        MODE_LABELS,
+        WORK_MODES,
+        mode_from_approval_policy,
+    )
+    from app.core.workers import AUTO_WORKER, WORKERS
+
+    mode_details = {
+        "plan": "Read and plan only; no edits or commands.",
+        "brief": "Propose a short plan and wait for Start before changing files.",
+        "guided": "Ask once before the first write, then continue in scope.",
+        "auto": "Work without routine approvals; pause only for risky actions.",
+    }
+    workers = [
+        {
+            "id": AUTO_WORKER,
+            "label": "Auto",
+            "description": "Pick the best worker for each task automatically.",
+            "read_only": False,
+        }
+    ] + [
+        {
+            "id": worker.name,
+            "label": worker.label,
+            "description": worker.description,
+            "read_only": worker.read_only,
+        }
+        for worker in WORKERS.values()
+    ]
+    return {
+        "modes": [
+            {
+                "id": mode,
+                "label": MODE_LABELS.get(mode, mode.title()),
+                "description": mode_details.get(mode, ""),
+            }
+            for mode in WORK_MODES
+        ],
+        "default_mode": mode_from_approval_policy(get_settings().approval_mode),
+        "workers": workers,
+    }
+
+
 @router.get("/sessions", dependencies=[Depends(require_auth(Role.READER))])
 async def list_shared_sessions() -> Dict[str, Any]:
     state = _state()
