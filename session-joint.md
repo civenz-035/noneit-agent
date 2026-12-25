@@ -1,13 +1,14 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-25 18:43 · commit `b596900` (master)
-> **Dirty files:** 0 · **Last commit:** Merge branch 'master' of https://github.com/civenz-035/noneit-agent
-> **Tests:** 475 passed
+> **Updated:** 2026-12-26 02:19 · commit `e7428b7` (master)
+> **Dirty files:** 3 · **Last commit:** fix(ui): clamp composer mode/worker menus and mobile pill spacing
+> **Tests:** (run `python scripts/handoff.py --write --tests` to update)
 <!-- HANDOFF:FACTS:END -->
 
 ## Current Status
 
+- **Composer Mode + Worker pickers responsive fix COMMITTED** (`e7428b7`): updated `web/css/composer_mode.css` so `#mode-menu` and `#worker-menu` left-align on desktop, clamp to composer width (`left: 8px; right: 8px; width: auto;`) on `<= 820px`, and on `<= 560px` keep `#attach-btn` unshrunk (`34px`) with compact `M`/`W` prefix markers so pills never clip or overlap. Verified: pytest **475 passed in 26.74s**; real Chrome `/ui/` at `8137` across **Desktop (`1280×800`)**, **Tablet (`768×1024`)**, and **Mobile (`390×844`)** — **0 console errors**, **0 failed requests (4xx/5xx)**, **0 menu clipping**, **0 horizontal overflow**, and **0 `#attach-btn`/`#model-picker` overlap**.
 - **Composer Mode + Worker pickers COMMITTED** (`b27ad2c`): `GET /api/shared/options` in `app/api/routes/shared_sessions.py` returns modes, default mode and worker roster (Auto first); `web/js/composer_mode.js` + `web/css/composer_mode.css` render two pills beside the model picker, PATCH the open session via `updateSharedSession` in `web/js/sync.js`, and `web/js/app.js` also sends `mode`/`worker` with each message so a new session picks them up on first send; `web/js/sessions.js` loads saved values on open and resets on New chat; menu closing extended in `web/js/composer_attachments.js`; labels in `web/index.html` and `web/js/locales/en.js`; test in `tests/test_shared_sessions.py`. Verified: pytest **475 passed**, build passed, browser 390px (Plan + Researcher) and 1280px (Brief + General) 0 errors / no overflow, API PATCH round-trip checked; benchmark noise only (six runs 0.6478–0.8689 s).
 - **Work modes, worker selection, device attachments, session manager COMMITTED** (`986b08e`): `app/core/work_modes.py` (ask/plan/guided/auto tool filtering + approval policy), `app/core/workers.py` (worker roster + auto-select from task), `app/core/attachments.py` + `app/api/routes/attachments.py` (validated uploads, EXIF strip, thumbnails; Pillow imported lazily), wired in `app/core/shared_turn.py`, `app/core/agent*.py`, `app/api/routes/agent_run.py`, `agent_shared.py`, `shared_sessions.py`, `app/config.py`, `app/main.py`, `app/security/approvals.py`; `app/core/prompt_files.py` adds `ensure_defaults()` + `ensure()` alias with default SOUL/AGENTS templates (`tests/test_prompt_files.py`). Session manager: `app/memory/store.py` stores title in `session_settings` (key `title`), `PATCH /api/shared/sessions/{id}` accepts `title`/`mode`/`worker`, list/state return `title`/`custom_title`/`mode`/`worker`, `/api/shared/status` returns `sessions_db` path; UI rename/resume/delete in `web/js/sessions.js`, `web/js/sync.js`, `web/index.html`, `web/css/app.css`, `web/js/locales/en.js` (`tests/test_shared_sessions.py`).
 - **Verification (2026-12-26 on `986b08e`)**: upstream pytest **474 passed in 33.93s**; real Chrome `/ui/` at `8137` verified across **Desktop (`1440×900`)*, Tablet (`768×1024`)*, and Mobile (`390×844`)** — **0 console errors**, **0 HTTP 4xx/5xx**, all scroll/overflow invariants pass (`100dvh`, only `#chat` scrolls), `#manage-sessions` opens `#sessions-modal` showing `data\sessions.db` + 13 sessions, rename & resume verified on Desktop and open/close verified on Tablet/Mobile, Files/Preview/Chat tabs switch cleanly on all 3 viewports.
@@ -46,6 +47,7 @@
 
 ## Changelog
 
+- 2026-12-26 fix(ui): clamp composer Mode/Worker dropdown menus inside viewport on tablet/mobile and fix mobile pill/attach spacing (`e7428b7`, Chrome 1280×800 / 768×1024 / 390×844 verified 0 errors)
 - 2026-12-25 feat(ui): composer Mode + Worker pickers with Auto worker selection, `/api/shared/options`, per-session PATCH persistence (`b27ad2c`, pytest 475 passed)
 
 - 2026-12-26 docs: session summary — verified `986b08e` (474 passed + Chrome `/ui/` Desktop/Tablet/Mobile + Session Manager)
