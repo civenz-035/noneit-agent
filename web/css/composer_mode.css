@@ -79,10 +79,12 @@
 
   .composer-left .menu-wrap:has(#mode-menu) {
     flex: 0 0 66px;
+    overflow: hidden;
   }
 
   .composer-left .menu-wrap:has(#worker-menu) {
     flex: 0 0 62px;
+    overflow: hidden;
   }
 
   .composer-right {
@@ -124,10 +126,12 @@
   }
 
   .mode-picker {
+    width: 100%;
     max-width: 66px;
   }
 
   .worker-picker {
+    width: 100%;
     max-width: 62px;
   }
 
