@@ -1,9 +1,9 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-26 02:19 · commit `e7428b7` (master)
-> **Dirty files:** 3 · **Last commit:** fix(ui): clamp composer mode/worker menus and mobile pill spacing
-> **Tests:** (run `python scripts/handoff.py --write --tests` to update)
+> **Updated:** 2026-12-26 02:48 · commit `cb27fb5` (master)
+> **Dirty files:** 3 · **Last commit:** docs: session summary 2026-12-26
+> **Tests:** 475 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## Current Status
