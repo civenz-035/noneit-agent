@@ -38,6 +38,25 @@
   color: var(--text-strong);
 }
 
+.mode-picker,
+.worker-picker {
+  position: relative;
+  isolation: isolate;
+}
+
+.mode-picker {
+  z-index: 4;
+}
+
+.worker-picker {
+  z-index: 3;
+}
+
+.mode-picker > *,
+.worker-picker > * {
+  pointer-events: none;
+}
+
 @media (max-width: 820px) {
   .composer-left .menu-wrap:has(.mode-menu, .worker-menu) {
     position: static;
