@@ -1,9 +1,9 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-26 02:49 · commit `c064aa9` (master)
-> **Dirty files:** 3 · **Last commit:** docs: session summary 2026-12-26
-> **Tests:** 475 passed
+> **Updated:** 2026-12-26 03:46 · commit `50931c4` (master)
+> **Dirty files:** 3 · **Last commit:** fix(ui): stack mobile mode worker pickers
+> **Tests:** 476 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## Current Status
