@@ -54,6 +54,9 @@ def test_mobile_composer_pickers_keep_compact_button_layout():
     html = client.get("/ui/").text
     assert "@media (max-width: 560px)" in css
     assert "flex-wrap: nowrap" in css
+    assert "flex: 1 1 100%" in css
+    assert "menu-wrap:has(#mode-menu)" in css
+    assert "menu-wrap:has(#worker-menu)" in css
     assert 'id="mode-picker"' in html
     assert 'id="mode-label"' in html
     assert 'id="worker-picker"' in html

@@ -57,7 +57,13 @@
     display: none;
   }
 
+  .composer-bar {
+    flex-wrap: wrap;
+  }
+
   .composer-left {
+    flex: 1 1 100%;
+    width: 100%;
     gap: 3px;
     flex-wrap: nowrap;
   }
@@ -67,7 +73,22 @@
   }
 
   .composer-left .menu-wrap:has(#model-menu) {
+    flex: 0 0 76px;
     max-width: 76px;
+  }
+
+  .composer-left .menu-wrap:has(#mode-menu) {
+    flex: 0 0 66px;
+  }
+
+  .composer-left .menu-wrap:has(#worker-menu) {
+    flex: 0 0 62px;
+  }
+
+  .composer-right {
+    flex: 1 1 100%;
+    width: 100%;
+    justify-content: flex-end;
   }
 
   #model-picker {
