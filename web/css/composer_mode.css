@@ -58,8 +58,26 @@
   }
 
   .composer-left {
-    gap: 4px;
-    flex-wrap: wrap;
+    gap: 3px;
+    flex-wrap: nowrap;
+  }
+
+  .composer-left .menu-wrap {
+    max-width: none;
+  }
+
+  .composer-left .menu-wrap:has(#model-menu) {
+    max-width: 76px;
+  }
+
+  #model-picker {
+    max-width: 76px;
+  }
+
+  #model-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .composer-left .menu-wrap:has(.composer-icon) {
@@ -84,9 +102,27 @@
     white-space: nowrap;
   }
 
+  .mode-picker {
+    max-width: 66px;
+  }
+
+  .worker-picker {
+    max-width: 62px;
+  }
+
   .mode-picker .model-chevron,
   .worker-picker .model-chevron {
     display: none;
+  }
+
+  #mode-label,
+  #worker-label,
+  .mode-picker .picker-prefix,
+  .worker-picker .picker-prefix {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
   }
 
   .mode-picker::before,

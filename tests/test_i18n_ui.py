@@ -49,6 +49,20 @@ def test_language_selector_offers_thai_and_english():
     assert "Thai" in client.get("/ui/js/locales/en.js").text
 
 
+def test_mobile_composer_pickers_keep_compact_button_layout():
+    css = (WEB / "css" / "composer_mode.css").read_text(encoding="utf-8")
+    html = client.get("/ui/").text
+    assert "@media (max-width: 560px)" in css
+    assert "flex-wrap: nowrap" in css
+    assert 'id="mode-picker"' in html
+    assert 'id="mode-label"' in html
+    assert 'id="worker-picker"' in html
+    assert 'id="worker-label"' in html
+    assert "#mode-label" in css
+    assert "#worker-label" in css
+    assert "pointer-events: none" in css
+
+
 def test_tools_and_ssh_servers_are_available_in_settings():
     html = client.get("/ui/").text
     assert 'id="ssh-settings-btn"' not in html
