@@ -10,11 +10,16 @@ Each milestone added one runtime capability and has focused tests under `tests/`
 
 - **Backend:** `app/` — FastAPI app (`app/main.py`), settings snapshot (`app/config.py`),
   agent loop (`app/core/agent.py`), tools, channels, SQLite stores.
-- **UI:** `web/` — plain HTML/CSS/JS, no build step, no CDN, served at `/ui/`.
+- **Web UI:** `web/` — plain HTML/CSS/JS, no build step, no CDN, served at `/ui/`.
+- **Desktop app:** `desktop/` — Electron shell (Local loopback or Remote Server URL mode),
+  see `desktop/README.md`.
+- **Mobile app:** `mobile/` — Expo / React Native client; web export served at `/mobile/` when
+  `mobile/dist/` exists, see `mobile/README.md`.
+- **CLI:** `par/` — terminal client (`python -m par` / `par`), talks to the same
+  `/api/shared/sessions` API as web, desktop and mobile.
 - **WhatsApp gateway:** `whatsapp-gateway/` — separate Node/TypeScript service (Baileys).
 - **Runtime data (not source):** `data/` — `memory.db`, `sessions.db`, `traces.db`,
   `approvals.db`, `prompts/`, `commands/`.
-- **CLI:** Use `curl` or any HTTP client to interact with `/api/*` endpoints.
 
 Stack: Python 3.10+, FastAPI, uvicorn, httpx, PyYAML; pytest for tests; Node ≥18 for the
 gateway. `.venv` on Linux hosts; Windows development uses the system Python.
@@ -42,7 +47,7 @@ Settings, all read once at startup by `app.config.AppSettings` (names only):
 |---|---|
 | App | `APP_NAME`, `APP_ENV`, `APP_HOST`, `APP_PORT` |
 | Model proxy | `MODEL_BASE_URL`, `BEDROCK_PROXY_URL` (legacy alias, wins), `MODEL_API_KEY`, `MODEL_NAME`, `MODEL_TIMEOUT_SEC` |
-| Auth | `PAR_API_TOKEN` (ADMIN), `PAR_READONLY_TOKEN` (READER) |
+| Auth | `PAR_API_TOKEN` (ADMIN), `PAR_READONLY_TOKEN` (READER), `CORS_ALLOW_ORIGINS` (optional comma-separated origins for cross-origin Expo web dev) |
 | Voice | `VOICE_ENABLED`, `VOICE_GENDER` (`female`\|`male`), `VOICE_STT_PROVIDER` (`transcribe`\|`whisper`), `VOICE_STT_LANGUAGE`, `VOICE_STT_URL`/`VOICE_STT_API_KEY`/`VOICE_STT_MODEL` (whisper), `VOICE_TRANSCRIBE_BUCKET`/`VOICE_AWS_REGION` (transcribe), `VOICE_TTS_PROVIDER`, `VOICE_TTS_VOICE`, `VOICE_TTS_RATE`, `VOICE_WEB_ENGINE` (`browser`\|`server`), `VOICE_WHATSAPP_REPLY` (`text`\|`voice`) |
 | State | `WORKSPACE_ROOT`, `SESSIONS_DB_PATH`, `APPROVALS_DB_PATH`, `MEMORY_DB_PATH`, `TRACES_DB_PATH`, `PROMPTS_DIR`, `MCP_SERVERS_PATH` |
 | WhatsApp channel | `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_API_VERSION`, `WHATSAPP_ALLOWED_SENDERS` |
@@ -61,8 +66,12 @@ Gateway: `cd whatsapp-gateway && npm ci` (Node ≥18).
 | All tests | `python -m pytest -q` | `pytest.ini` sets `testpaths = tests` and ignores `test_provider.py` (live proxy smoke) |
 | One test | `python -m pytest tests/test_m2_tools.py -q` | |
 | Live smoke | `python scripts/smoke_e2e.py http://127.0.0.1:8000` | Needs a running server; checks UI, health, tools, memory, channels |
+| Desktop check / test | `npm --prefix desktop run check && npm --prefix desktop test` | Syntax/contract check + Node unit tests |
+| Mobile check / test | `npm --prefix mobile run typecheck && npm --prefix mobile test -- --ci` | `tsc --noEmit` + Jest unit tests |
+| Mobile web export | `cd mobile && npx expo export --platform web` | Writes `mobile/dist/` served at `/mobile/` |
+| CLI | `python -m par --help` | Terminal client for `/api/shared/sessions` (`ruff check par` clean) |
 | Gateway build | `cd whatsapp-gateway && npm run build` | `tsc` → `dist/`; `npm start`, `npm run dev` (tsx) |
-| Deploy (Linux) | `./deploy/deploy_lightsail.sh` | Pulls `master`, refreshes `.venv`, warns on `.env` typos, runs tests, reinstalls the unit if changed, restarts, health-checks |
+| Deploy (Linux) | `./deploy/deploy_lightsail.sh` | Pulls `master`, refreshes `.venv`, warns on `.env` typos, runs tests, reinstalls the `noneit-agent` unit if changed, restarts, health-checks |
 
 There is **no lint, format or build command for the Python app**: no `pyproject.toml`,
 `setup.cfg`, ruff/black/flake8/mypy config and no pre-commit. `ruff` happens to be installed
@@ -86,12 +95,15 @@ Ensure `PAR_API_TOKEN` is set in `.env` for production.
 | Providers | `app/providers/` | model proxy clients |
 | Tools | `app/tools/` | registry + `builtin/` sandboxed tools |
 | State | `app/memory/`, `app/security/`, `app/observability/` | SQLite stores, policy, traces |
-| UI | `web/` | static HTML/CSS/JS served at `/ui/` |
-| Deploy | `deploy/` | systemd unit + deploy script |
+| Web UI | `web/` | static HTML/CSS/JS served at `/ui/` |
+| Desktop | `desktop/` | Electron shell (local backend + remote server URL mode) |
+| Mobile | `mobile/` | Expo / React Native client (optional static export at `/mobile/`) |
+| CLI | `par/` | terminal client for shared sessions & SSE |
+| Deploy | `deploy/` | systemd units (`noneit-agent.service`) + `deploy_lightsail.sh` |
 
 Files worth knowing first:
 
-- `app/main.py` — routers (`/api/*`, `/ui/` static mount), startup.
+- `app/main.py` — routers (`/api/*`, `/ui/` static mount, optional `/mobile/` SPA when `mobile/dist/` exists), startup.
 - `app/config.py` — `AppSettings`, validation (fails fast when `APP_ENV=production` without `PAR_API_TOKEN`).
 - `app/core/agent.py` — loop, `DEFAULT_SYSTEM_PROMPT`; `app/core/prompt_files.py` — `SOUL.md`/`AGENTS.md` layers.
 - `app/api/routes/agent.py` — all agent HTTP + SSE (large, next to split); `chat.py`, `commands.py`, `workspace.py`, `channels*.py`, `health.py` are the thinner ones.

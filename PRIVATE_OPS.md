@@ -1,4 +1,6 @@
-# Private ops runbook — downstream `personal-agent` on dice-lab
+# Private ops runbook — `dice-lab` (historical `personal-agent` notes)
+
+> **Updated 2026-12-27:** The repo has been consolidated into `noneit-agent` (see `deploy/deploy_lightsail.sh`, targeting `SERVICE_NAME=noneit-agent`, default port `8100`). The steps below record the earlier `personal-agent` checkout before cutover.
 
 This file covers the private downstream checkout on `dice-lab`
 (`/home/ubuntu/projects/personal-agent`, systemd unit `personal-agent.service`).

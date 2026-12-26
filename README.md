@@ -92,7 +92,7 @@ Open **Settings → เซิร์ฟเวอร์ SSH (SSH Servers)** to man
 - A session bound to `ssh://<node>` whose node is not in the node mesh fails with a clear error instead of silently trying the hostname. Add `<node>.node.env` to `NONEIT_NODES_DIR` / `SSOT_NODES_DIR` (or the repo root / `data/nodes/`; template `termux.node.env` in the repo root) or a `Host` entry in `~/.ssh/config`.
 - `WORKSPACE_ROOT="$HOME"` now expands even when the service environment has no `HOME` (systemd); an unresolved `$VAR` fails startup with a clear error.
 - Preview lists projects and serves static files for SSH workspaces by reading through the SSH backend (HTML/CSS root URLs are rewritten to token preview URLs). Starting a dev server stays local-only.
-- Downstream deployment notes for the private `personal-agent` checkout live in `PRIVATE_OPS.md`.
+- Historical `personal-agent` cutover/ops notes live in `PRIVATE_OPS.md` (repo is now consolidated into `noneit-agent`).
 
 ## Update Notifications & One-Click Update
 
@@ -114,7 +114,7 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 
 On Windows, `./run.ps1` exports `.env` and starts the same server. The live smoke test is `python scripts/smoke_e2e.py http://127.0.0.1:8000` against a running server.
 
-Key docs: `AGENTS.md` (contributor rules and code layout), `docs/` (CLI, voice, workspace), `desktop/README.md` (Electron desktop app, local and remote server mode), `whatsapp-gateway/README.md` (Baileys bridge).
+Key docs: `AGENTS.md` (contributor rules and code layout), `docs/` (specs, voice, workspace, CLI), `desktop/README.md` (Electron desktop app, local and remote server mode), `mobile/README.md` (Expo mobile app, web export and EAS builds), `whatsapp-gateway/README.md` (Baileys bridge).
 
 ### Desktop app
 
@@ -128,6 +128,19 @@ npm --prefix desktop run check
 ```
 
 See `desktop/README.md` for remote mode, token storage, URL rules and troubleshooting.
+
+### Mobile app (`mobile/`)
+
+The Expo / React Native client lives in `mobile/` and connects to the same shared-session API as the web, desktop and CLI clients.
+
+```bash
+npm --prefix mobile ci
+npm --prefix mobile run typecheck
+npm --prefix mobile test -- --ci
+cd mobile && npx expo export --platform web   # optional: writes mobile/dist/ served at /mobile/
+```
+
+See `mobile/README.md` for Expo dev commands, `/mobile/` hosting, `CORS_ALLOW_ORIGINS`, and EAS Build (APK/AAB/IPA).
 
 ### CLI (`par`)
 
@@ -169,25 +182,27 @@ Exit codes: `0` complete, `1` error, busy, or approval pending, `130` cancelled/
 
 ### Maintainer: Building and Releasing
 
-**This repo is the source of truth.** Sync is one-way:
+**`noneit-agent` is the single consolidated repo** for backend, web UI, desktop app, mobile app, CLI (`par/`), and deployment (`deploy/deploy_lightsail.sh` targeting `noneit-agent.service`, default port `8100`).
 
-| Repo | Role | Remotes |
-|---|---|---|
-| `civenz-035/noneit-agent` (this repo, public) | Upstream. Every shared change lands here first. | `origin` → `noneit-agent.git` |
-| `civenz-035/personal-agent` (private) | Overlay on top of this repo. Adds private paths (`par/`, `PRIVATE_OPS.md`, `.agents/`) and pulls shared code **from** here. | `origin` → `personal-agent.git`, `upstream` → `noneit-agent.git` |
+The previous two-repo `personal-agent` overlay has been retired in favor of keeping all clients and shared runtime code in `noneit-agent` (private env/data files remain git-ignored and backed up outside git).
 
 Rules:
 
-- Shared work is committed here, then `git push origin master`.
-- Personal-only work never flows back into this repo. `personal-agent` pulls from `noneit-agent`, never the reverse.
-- Do **not** add a remote here pointing at `personal-agent`. There is no reverse-sync tool: the old `scripts/sync_upstream.py` (written for the reversed direction) was removed.
-- `personal-agent` stays private. Never commit `.env`, `data/`, or private paths into this repo.
+- Never commit `.env`, `data/`, tokens, or private operational secrets into this repo.
+- Keep `desktop/`, `mobile/`, `par/`, and `app/` pointing at the same `/api/shared/sessions` contract so all clients share sessions cleanly.
+- On the Lightsail server (`dice-lab`), deploy with:
+
+```bash
+cd ~/noneit-agent && bash deploy/deploy_lightsail.sh
+```
 
 ```bash
 # Run the full test suite before every release
 python -m pytest -q
+npm --prefix desktop run check && npm --prefix desktop test
+npm --prefix mobile run typecheck && npm --prefix mobile test -- --ci
 
-# Publish to users
+# Publish changes
 git push origin master
 ```
 

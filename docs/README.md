@@ -1,6 +1,6 @@
 # 📁 docs/ - Prompts & Documentation
 
-โครงสร้างไฟล์สำหรับเก็บ prompts และ documentation ของ `personal-agent`
+โครงสร้างไฟล์สำหรับเก็บ prompts และ documentation ของ `noneit-agent`
 
 ---
 
@@ -8,11 +8,16 @@
 
 ```
 docs/
-├── ui-design/        # Prompts สำหรับ UI Proposals feature
+├── agent-loop/       # Audits และ stabilization notes ของ agent loop
+├── clean-up/         # Clean-up phase notes และ handoff reports
+├── cli/              # Prompts สำหรับ CLI tools (par/)
+├── stitch_responsive_ui_redesign_planner/  # Design system notes
 ├── voice/            # Prompts สำหรับ Web Voice feature
-├── cli/              # Prompts สำหรับ CLI tools
-└── _docs/            # General documentation (PLAN, API specs, etc.)
+├── workspace/        # Workspace, browser, terminal, editor, SSH server docs
+└── _docs/            # General documentation (PLAN, API specs, WhatsApp setup)
 ```
+
+> เอกสารหลักของแต่ละ client อยู่ที่ root ของโปรเจกต์นั้นๆ: `../README.md`, `../desktop/README.md`, `../mobile/README.md`, และ `../whatsapp-gateway/README.md`
 
 ---
 
