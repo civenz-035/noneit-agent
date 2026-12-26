@@ -1,12 +1,14 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-26 03:46 · commit `50931c4` (master)
-> **Dirty files:** 3 · **Last commit:** fix(ui): stack mobile mode worker pickers
-> **Tests:** 476 passed
+> **Updated:** 2026-12-26 01:01 · commit `871c469` (master)
+> **Dirty files:** 0 · **Last commit:** fix(workspace): env HOME fallback, node-mesh error, SSH preview, workspace endpoint 2026-12-26
+> **Tests:** 481 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## Current Status
+
+- **Session-bound SSH workspace fixes (2026-12-26)**: `app/config.py` expands `$HOME` from the OS account when `HOME` is unset and fails startup on any unresolved `$VAR`; `app/api/routes/workspace_shared.py` raises a clear error when a session bound to `ssh://<node>` has no matching node mesh entry; `app/api/routes/workspace.py` adds `GET /api/agent/workspace?session_id=` returning the resolved backend (`kind`, `node`, `display_uri`, `source`); `app/workspace/node_discovery.py` uses safe path expansion, honours `SSOT_NODES_DIR` and scans the repo root (`termux.node.env` template added); SSH Preview reads projects/static files through the SSH backend (`app/workspace/preview_projects.py`, `app/api/routes/workspace_preview_projects.py`, `app/api/routes/workspace_preview.py`), dev-server start stays local-only; `PRIVATE_OPS.md` documents dice-lab steps; `README.md` updated. Checks: pytest **481 passed**, `npm run build` passed. Not verified: real SSH preview against termux (fake backend test only); dice-lab steps not run (no network reach).
 
 - **Composer Mode + Worker pickers responsive fix COMMITTED** (`e7428b7`): updated `web/css/composer_mode.css` so `#mode-menu` and `#worker-menu` left-align on desktop, clamp to composer width (`left: 8px; right: 8px; width: auto;`) on `<= 820px`, and on `<= 560px` keep `#attach-btn` unshrunk (`34px`) with compact `M`/`W` prefix markers so pills never clip or overlap. Verified: pytest **475 passed in 26.74s**; real Chrome `/ui/` at `8137` across **Desktop (`1280×800`)**, **Tablet (`768×1024`)**, and **Mobile (`390×844`)** — **0 console errors**, **0 failed requests (4xx/5xx)**, **0 menu clipping**, **0 horizontal overflow**, and **0 `#attach-btn`/`#model-picker` overlap**.
 - **Composer Mode + Worker pickers COMMITTED** (`b27ad2c`): `GET /api/shared/options` in `app/api/routes/shared_sessions.py` returns modes, default mode and worker roster (Auto first); `web/js/composer_mode.js` + `web/css/composer_mode.css` render two pills beside the model picker, PATCH the open session via `updateSharedSession` in `web/js/sync.js`, and `web/js/app.js` also sends `mode`/`worker` with each message so a new session picks them up on first send; `web/js/sessions.js` loads saved values on open and resets on New chat; menu closing extended in `web/js/composer_attachments.js`; labels in `web/index.html` and `web/js/locales/en.js`; test in `tests/test_shared_sessions.py`. Verified: pytest **475 passed**, build passed, browser 390px (Plan + Researcher) and 1280px (Brief + General) 0 errors / no overflow, API PATCH round-trip checked; benchmark noise only (six runs 0.6478–0.8689 s).
@@ -26,9 +28,9 @@
 
 ## Do First
 
-1. **Non-blocking UI polish from 2026-12-26 browser check**: Mobile (`390×844`) `.topbar` wraps to 3 rows (`144px` tall), leaving less `#chat` height; Desktop sidebar (`232px`) metadata wraps tightly; Session Manager draft row shows trailing middot (`0 messages ·`).
-2. **Check Preview iframe empty state**: When no project preview URL is active, opening the Preview tab loads `/ui/?_=...` inside the iframe (recursion) — render a clean placeholder instead.
-3. **Check `npm run bench` startup time** — QA flagged a run at 0.7964 → 1.0878 s (+36.6%, limit 5%); repeat runs varied widely, lazy Pillow import saves ~14 ms, so measure on a quiet machine before blaming the change.
+1. **Run dice-lab steps** in `PRIVATE_OPS.md`: pull/merge `personal-agent`, set `WORKSPACE_ROOT=/home/ubuntu` and `NONEIT_NODES_DIR` (with `termux.node.env`), restart `personal-agent`, verify `pwd` over `ssh://termux` and `GET /api/agent/workspace?session_id=`. Not done from this workspace (dice-lab unreachable).
+2. **Non-blocking UI polish from 2026-12-26 browser check**: Mobile (`390×844`) `.topbar` wraps to 3 rows (`144px` tall), leaving less `#chat` height; Desktop sidebar (`232px`) metadata wraps tightly; Session Manager draft row shows trailing middot (`0 messages ·`).
+3. **Check Preview iframe empty state**: When no project preview URL is active, opening the Preview tab loads `/ui/?_=...` inside the iframe (recursion) — render a clean placeholder instead.
 
 ## Issues / Limits
 
@@ -36,7 +38,7 @@
 - `npm run bench`: import time is noisy on this machine (HEAD 0.6948–0.9293 s vs current 0.7123–0.8540 s across six runs each); one QA reading was 0.7964 before, 1.0878 after.
 - A docstring/contract comment in `app/memory/store.py` was adjusted around a hidden acceptance check — confirm it still matches the real title-setting behaviour before committing.
 - `budget_guard` is recreated fresh on resume (intentional design).
-- Preview supports local workspaces only (SSH-bound sessions return HTTP 400). Static preview URLs use an in-process HMAC key, so restarting the app invalidates previously opened token URLs until rediscover runs.
+- Preview of SSH workspaces reads project listing and static files through the SSH backend (verified with a fake backend test); starting a dev server over SSH still returns HTTP 400. Real SSH preview against termux is **Not verified**. Static preview URLs use an in-process HMAC key, so restarting the app invalidates previously opened token URLs until rediscover runs.
 - `deepseek.v3.1` may still omit JSON delimiters in some streaming payloads; recovery is deliberately limited to a trailing 1-3 delimiter truncation.
 
 ## Backlog
@@ -46,6 +48,8 @@
 - Deploy to target host via `./deploy/deploy_lightsail.sh`.
 
 ## Changelog
+
+- 2026-12-26 fix(workspace): `$HOME` expansion fallback, clear missing-node-mesh error, `GET /api/agent/workspace` backend report, SSH static Preview via backend, `termux.node.env` template, `PRIVATE_OPS.md` (pytest 481 passed, `npm run build` passed; real SSH preview/dice-lab not verified)
 
 - 2026-12-26 fix(ui): clamp composer Mode/Worker dropdown menus inside viewport on tablet/mobile and fix mobile pill/attach spacing (`e7428b7`, Chrome 1280×800 / 768×1024 / 390×844 verified 0 errors)
 - 2026-12-25 feat(ui): composer Mode + Worker pickers with Auto worker selection, `/api/shared/options`, per-session PATCH persistence (`b27ad2c`, pytest 475 passed)
