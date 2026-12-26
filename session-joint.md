@@ -1,13 +1,14 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-26 08:58 · commit `c91d21d` (master)
-> **Dirty files:** 2 · **Last commit:** test: skip POSIX pwd fallback test on Windows
-> **Tests:** 480 passed, 1 skipped
+> **Updated:** 2026-12-26 02:41 · commit `cabb256` (master)
+> **Dirty files:** 3 · **Last commit:** docs: session summary 2026-12-26
+> **Tests:** 481 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## Current Status
 
+- **Desktop app (Electron) built, uncommitted (2026-12-26)**: new `desktop/` Electron shell (`src/`, `scripts/`, `tests/`, `assets/`, `electron-builder.yml`), `package.json` test/build scripts, `web/js/sessions.js` opens a session from `?session=`. Checks on final code: pytest **481 passed**, desktop tests **55 pass / 0 fail**, `npm run build` passed. Not verified: live Electron smoke (no display/GTK here); `desktop/.gitignore` excludes `node_modules/`, `release/`, `dist/`. Not committed yet.
 - **Session-bound SSH workspace fixes (2026-12-26)**: `app/config.py` expands `$HOME` from the OS account when `HOME` is unset and fails startup on any unresolved `$VAR`; `app/api/routes/workspace_shared.py` raises a clear error when a session bound to `ssh://<node>` has no matching node mesh entry; `app/api/routes/workspace.py` adds `GET /api/agent/workspace?session_id=` returning the resolved backend (`kind`, `node`, `display_uri`, `source`); `app/workspace/node_discovery.py` uses safe path expansion, honours `SSOT_NODES_DIR` and scans the repo root (`termux.node.env` template added); SSH Preview reads projects/static files through the SSH backend (`app/workspace/preview_projects.py`, `app/api/routes/workspace_preview_projects.py`, `app/api/routes/workspace_preview.py`), dev-server start stays local-only; `PRIVATE_OPS.md` documents dice-lab steps; `README.md` updated. Checks: pytest **481 passed**, `npm run build` passed. Not verified: real SSH preview against termux (fake backend test only); dice-lab steps not run (no network reach).
 
 - **Composer Mode + Worker pickers responsive fix COMMITTED** (`e7428b7`): updated `web/css/composer_mode.css` so `#mode-menu` and `#worker-menu` left-align on desktop, clamp to composer width (`left: 8px; right: 8px; width: auto;`) on `<= 820px`, and on `<= 560px` keep `#attach-btn` unshrunk (`34px`) with compact `M`/`W` prefix markers so pills never clip or overlap. Verified: pytest **475 passed in 26.74s**; real Chrome `/ui/` at `8137` across **Desktop (`1280×800`)**, **Tablet (`768×1024`)**, and **Mobile (`390×844`)** — **0 console errors**, **0 failed requests (4xx/5xx)**, **0 menu clipping**, **0 horizontal overflow**, and **0 `#attach-btn`/`#model-picker` overlap**.
@@ -29,7 +30,8 @@
 ## Do First
 
 1. **Run dice-lab steps** in `PRIVATE_OPS.md`: pull/merge `personal-agent`, set `WORKSPACE_ROOT=/home/ubuntu` and `NONEIT_NODES_DIR` (with `termux.node.env`), restart `personal-agent`, verify `pwd` over `ssh://termux` and `GET /api/agent/workspace?session_id=`. Not done from this workspace (dice-lab unreachable).
-2. **Non-blocking UI polish from 2026-12-26 browser check**: Mobile (`390×844`) `.topbar` wraps to 3 rows (`144px` tall), leaving less `#chat` height; Desktop sidebar (`232px`) metadata wraps tightly; Session Manager draft row shows trailing middot (`0 messages ·`).
+2. **Commit and verify the desktop app**: decide whether to commit `desktop/` + `package.json` + `web/js/sessions.js`; then run the live Electron smoke (`desktop/scripts/smoke.mjs`) on a machine with a display/GTK and check UI at 390/1280 px.
+3. **Non-blocking UI polish from 2026-12-26 browser check**: Mobile (`390×844`) `.topbar` wraps to 3 rows (`144px` tall), leaving less `#chat` height; Desktop sidebar (`232px`) metadata wraps tightly; Session Manager draft row shows trailing middot (`0 messages ·`).
 3. **Check Preview iframe empty state**: When no project preview URL is active, opening the Preview tab loads `/ui/?_=...` inside the iframe (recursion) — render a clean placeholder instead.
 
 ## Issues / Limits
@@ -49,6 +51,7 @@
 
 ## Changelog
 
+- 2026-12-26 build(desktop): Electron desktop app under `desktop/` (shell, supervisor, tests, assets) + `?session=` deep link in `web/js/sessions.js` — uncommitted (pytest 481 passed, desktop 55 pass, build passed; live Electron smoke not verified)
 - 2026-12-26 test: skip POSIX `pwd` fallback test on Windows via `pytest.importorskip("pwd")` (`c91d21d`; pytest **480 passed, 1 skipped**; Chrome `/ui/` at `8137` verified 0 console errors, 0 failed network requests, workspace picker / SSH servers / Preview panel OK)
 - 2026-12-26 fix(workspace): `$HOME` expansion fallback, clear missing-node-mesh error, `GET /api/agent/workspace` backend report, SSH static Preview via backend, `termux.node.env` template, `PRIVATE_OPS.md` (pytest 481 passed, `npm run build` passed; real SSH preview/dice-lab not verified)
 
