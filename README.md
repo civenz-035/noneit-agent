@@ -129,6 +129,44 @@ npm --prefix desktop run check
 
 See `desktop/README.md` for remote mode, token storage, URL rules and troubleshooting.
 
+### CLI (`par`)
+
+The terminal client lives in `par/` and talks to the same shared-session API as the web, desktop and mobile clients, so a session can be watched from several places at once.
+
+```bash
+pipx install .                 # or: python -m pip install -e .
+par --help
+python -m par --help           # same CLI when running from the repo
+python scripts/par.py --help   # launcher for a checkout without installing
+```
+
+Configuration is read from flags first, then the environment:
+
+- Server URL: `--url`, `PAR_URL` / `PA_URL`, or the SSOT `dice-lab.node.env` (`~/$SSOT/bootstrap/nodes/dice-lab.node.env`, falling back to `http://100.119.5.0:8000`).
+- Token: `--token`, `PAR_TOKEN` / `PAR_API_TOKEN` / `PA_TOKEN`, `~/.config/par/token`, or the local `.env`. The CLI never writes tokens to disk.
+- Model: `--model` or `PAR_MODEL`.
+
+Common commands:
+
+```bash
+par --session work                         # interactive REPL
+par --resume                               # pick an existing session, including one mid-turn
+par --new scratch                          # new session in the REPL
+par send --session work "hello"            # send one message and stream the answer
+par run --session work "hello"             # alias for send
+par attach work                            # live-follow a shared session (Ctrl-C detaches)
+par attach work --no-follow --after 0      # replay history/events and exit
+par sessions                               # list shared sessions
+par status                                 # runtime status and pending approvals
+par approve --session work RUN_ID           # approve a paused tool run (add --reject to deny)
+```
+
+Inside the REPL: `/sessions`, `/resume [id]`, `/new [id]`, `/history`, `/status`, `/cancel`, `/approvals`, `/approve [run_id] [reason]`, `/reject [run_id] [reason]`, `/model [name]`, `/help`, and `/exit`. Other slash commands such as `/clear` are sent to the server. Attach files with `@path/to/file`; missing files stay in the prompt and print a warning. Tool runs that need approval prompt with `y/n/a/q` in a terminal; when stdin is not a terminal the CLI prints the pending run id and exits so another client (or `par approve`) can resolve it.
+
+Use `--plain` or `NO_COLOR=1` for ANSI-free output (automatic when piped), `--verbose` for full tool output and extra status, and `--json` for JSON/NDJSON output suitable for scripts. SSE streams reconnect with `Last-Event-ID` and replay from the last event id.
+
+Exit codes: `0` complete, `1` error, busy, or approval pending, `130` cancelled/interrupted or attach detached, `2` usage/config error.
+
 ### Maintainer: Building and Releasing
 
 **This repo is the source of truth.** Sync is one-way:
