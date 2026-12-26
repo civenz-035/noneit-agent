@@ -137,6 +137,27 @@ class TestManualNodeStoreCRUD:
         assert result["user"] == "root"
         assert result["host"] == "198.51.100.10"  # Unchanged
 
+    def test_update_host_to_rfc5737_address(self, tmp_store: ManualNodeStore) -> None:
+        tmp_store.upsert({"node_id": "vps-demo", "host": "198.51.100.10", "port": 22})
+        result = tmp_store.update("vps-demo", {"host": "198.51.100.20"})
+        assert result is not None
+        assert result["host"] == "198.51.100.20"
+        assert tmp_store.get("vps-demo")["host"] == "198.51.100.20"
+
+    def test_update_rejects_loopback_host(self, tmp_store: ManualNodeStore) -> None:
+        tmp_store.upsert({"node_id": "vps-demo", "host": "198.51.100.10", "port": 22})
+        for bad_host in ["localhost", "LOCALHOST", "127.0.0.1", "::1", "0.0.0.0", " localhost "]:
+            with pytest.raises(ManualNodeError, match="loopback addresses are not allowed"):
+                tmp_store.update("vps-demo", {"host": bad_host})
+        # Rejected update must not modify the stored node
+        assert tmp_store.get("vps-demo")["host"] == "198.51.100.10"
+
+    def test_update_empty_host_rejected(self, tmp_store: ManualNodeStore) -> None:
+        tmp_store.upsert({"node_id": "vps-demo", "host": "198.51.100.10"})
+        with pytest.raises(ManualNodeError, match="host is required"):
+            tmp_store.update("vps-demo", {"host": ""})
+        assert tmp_store.get("vps-demo")["host"] == "198.51.100.10"
+
     def test_update_nonexistent_node_returns_none(self, tmp_store: ManualNodeStore) -> None:
         result = tmp_store.update("nonexistent", {"port": 2222})
         assert result is None

@@ -25,10 +25,22 @@ _RESERVED_IDS = frozenset({"local", "localhost", "self"})
 # Valid node_id pattern: lowercase alphanumeric, hyphen, underscore
 _NODE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,47}$")
 
+_LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "0.0.0.0"})
+
 
 class ManualNodeError(Exception):
     """Error for manual node operations."""
     pass
+
+
+def _validate_host(host: Any) -> str:
+    """Validate and normalize a node host; shared by upsert and update."""
+    host = str(host).strip() if host is not None else ""
+    if not host:
+        raise ManualNodeError("host is required")
+    if host.lower() in _LOOPBACK_HOSTS:
+        raise ManualNodeError("host must be a remote address; loopback addresses are not allowed")
+    return host
 
 
 class ManualNodeStore:
@@ -115,11 +127,7 @@ class ManualNodeStore:
             )
         
         # Validate host
-        host = node.get("host", "").strip()
-        if not host:
-            raise ManualNodeError("host is required")
-        if host.lower() in ("localhost", "127.0.0.1", "::1", "0.0.0.0"):
-            raise ManualNodeError("host must be a remote address; loopback addresses are not allowed")
+        host = _validate_host(node.get("host", ""))
         
         # Validate port
         port_raw = node.get("port", 22)
@@ -204,14 +212,7 @@ class ManualNodeStore:
             
             # Apply updates
             if "host" in updates:
-                host = updates["host"].strip() if updates["host"] else ""
-                if not host:
-                    raise ManualNodeError("host cannot be empty")
-                if host.lower() in ("localhost", "127.0.0.1", "::1", "0.0.0.0"):
-                    raise ManualNodeError(
-                        "host must be a remote address; loopback addresses are not allowed"
-                    )
-                existing["host"] = host
+                existing["host"] = _validate_host(updates["host"])
             
             if "port" in updates:
                 try:

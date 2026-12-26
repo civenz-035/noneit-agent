@@ -23,6 +23,7 @@ docs/*
 !docs/clean-up/report-session-b.md
 
 # Temp/scratch files
+checker_tests/
 app/temp/
 web/test/
 desktop/NoneIT-*/
