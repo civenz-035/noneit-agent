@@ -79,11 +79,14 @@ async def run_agent(request: AgentRunRequest):
     memory_store = SQLiteMemoryStore()
     skill_registry = SkillRegistry()
     session_store = facade().SQLiteSessionStore() if request.session_id else None
-    workspace_backend, _ws_target, _ws_default = resolve_session_backend(
-        session_id=request.session_id,
-        session_store=session_store,
-        pool=get_shared_ssh_pool(),
-    )
+    try:
+        workspace_backend, _ws_target, _ws_default = resolve_session_backend(
+            session_id=request.session_id,
+            session_store=session_store,
+            pool=get_shared_ssh_pool(),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     effective_workspace_context = build_workspace_context_note(
         workspace_backend, request.workspace_context
     )
@@ -275,11 +278,14 @@ async def run_agent_stream(request: AgentRunRequest):
     memory_store = SQLiteMemoryStore()
     skill_registry = SkillRegistry()
     session_store = facade().SQLiteSessionStore() if request.session_id else None
-    workspace_backend, _ws_target, _ws_default = resolve_session_backend(
-        session_id=request.session_id,
-        session_store=session_store,
-        pool=get_shared_ssh_pool(),
-    )
+    try:
+        workspace_backend, _ws_target, _ws_default = resolve_session_backend(
+            session_id=request.session_id,
+            session_store=session_store,
+            pool=get_shared_ssh_pool(),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     effective_workspace_context = build_workspace_context_note(
         workspace_backend, request.workspace_context
     )

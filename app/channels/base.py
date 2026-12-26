@@ -229,12 +229,30 @@ class ChannelGateway:
         outcome: Dict[str, Any] = {}
 
         async def _channel_turn(turn: TurnState) -> Optional[TurnOutcome]:
+            from app.api.routes.workspace_shared import (
+                resolve_session_workspace_context,
+            )
+            from app.workspace import get_shared_ssh_pool
+
             memory_store = SQLiteMemoryStore()
             skill_registry = SkillRegistry()
+            try:
+                workspace_backend, effective_workspace_context = (
+                    resolve_session_workspace_context(
+                        session_id,
+                        session_store=session_store,
+                        pool=get_shared_ssh_pool(),
+                    )
+                )
+            except ValueError as exc:
+                return TurnOutcome(
+                    "turn_error", {"detail": str(exc), "status": 400}
+                )
             registry = create_default_registry(
                 memory_store=memory_store,
                 session_id=session_id,
                 skill_registry=skill_registry,
+                workspace_backend=workspace_backend,
             )
             PluginLoader().load_into(registry)
             mcp_manager = MCPClientManager()
@@ -290,6 +308,7 @@ class ChannelGateway:
                         provider=provider,
                         system_prompt=effective_system_prompt,
                         prompt_files=prompt_files,
+                        workspace_context=effective_workspace_context,
                         memory_context=memory_context,
                         skills_context=skills_context,
                         max_steps=self.max_steps,

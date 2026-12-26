@@ -33,6 +33,8 @@ async def _default_agent_factory(job: ScheduleJob) -> Tuple[AgentLoop, Any]:
     from app.observability.tracer import SQLiteTraceStore
     from app.observability import RetryPolicy
     from app.api.routes.agent_shared import _build_risk_lookup, _prepare_runtime_registry
+    from app.api.routes.workspace_shared import resolve_session_workspace_context
+    from app.workspace import get_shared_ssh_pool
 
     settings = get_settings()
     provider = BedrockMantleProvider()
@@ -41,10 +43,18 @@ async def _default_agent_factory(job: ScheduleJob) -> Tuple[AgentLoop, Any]:
     # Initialize runtime context components
     memory_store = SQLiteMemoryStore()
     skill_registry = SkillRegistry()
+    session_id = job.session_id or f"scheduler-{job.id}"
+    workspace_backend, effective_workspace_context = (
+        resolve_session_workspace_context(
+            session_id,
+            pool=get_shared_ssh_pool(),
+        )
+    )
     registry, mcp_manager = await _prepare_runtime_registry(
         memory_store=memory_store,
-        session_id=job.session_id or f"scheduler-{job.id}",
+        session_id=session_id,
         skill_registry=skill_registry,
+        workspace_backend=workspace_backend,
     )
     context_mgr = ContextManager()
     trace_store = SQLiteTraceStore()
@@ -65,7 +75,7 @@ async def _default_agent_factory(job: ScheduleJob) -> Tuple[AgentLoop, Any]:
     agent = AgentLoop(
         provider=provider,
         system_prompt=SCHEDULED_JOB_PROMPT,
-        workspace_context=f"Workspace root: {settings.workspace_root}",
+        workspace_context=effective_workspace_context,
         memory_context=effective_memory_context,
         skills_context=skills_context,
         max_steps=job.max_steps,
@@ -76,7 +86,7 @@ async def _default_agent_factory(job: ScheduleJob) -> Tuple[AgentLoop, Any]:
         tool_risk_lookup=risk_lookup,
         retry_policy=RetryPolicy(),
         trace_store=trace_store,
-        session_id=job.session_id or f"scheduler-{job.id}",
+        session_id=session_id,
         budget_guard=build_run_budget(settings),
     )
     # Store mcp_manager for cleanup by attaching to agent or returning with provider
