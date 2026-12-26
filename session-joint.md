@@ -1,13 +1,15 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-26 02:41 · commit `cabb256` (master)
-> **Dirty files:** 3 · **Last commit:** docs: session summary 2026-12-26
+> **Updated:** 2026-12-26 08:48 · commit `59f06ac` (master)
+> **Dirty files:** 28 · **Last commit:** fix desktp app
 > **Tests:** 481 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## Current Status
 
+- **Composer button-block layout fix (2026-12-26, uncommitted)**: the floating `#scroll-bottom` arrow moved inside `.composer-wrap` (`web/index.html`) and anchors above the box (`web/css/composer.css`), so it never covers the pills; on `<= 560px` (`web/css/composer_mode.css`) the model/mode/worker pills size to their labels (no more fixed 62–76 px clipping) with Live/mic/send right-aligned on a second row; `.composer-right` gets `margin-left: auto` on wide screens. Checks on final code: pytest **481 passed**, desktop **55 pass / 0 fail**, `npm run build` passed; browser `/ui/` at **390 / 470 / 560 / 706 / 1280 px** — 0 page/console errors, 0 failed requests, 0 overlaps/clipped text, no horizontal overflow. Not committed yet.
+- **Mobile app (`mobile/`, Expo) built (2026-12-26)**: connect screen, session list, streaming chat, approvals, settings; served at `/mobile/`; optional `CORS_ALLOW_ORIGINS` in `app/config.py`/`app/main.py`. Checks: `tsc --noEmit` exit 0, jest **51 passed**, pytest **481 passed**, expo web export OK, browser 390/1280 connect→chat 0 errors. Not verified: native device / Expo Go run, EAS builds, real model reply (no provider configured in preview). Leftover Expo template screens (`explore.tsx`, unused `app-tabs*`/`themed-text`/`hint-row` components) still present.
 - **Desktop app (Electron) built, uncommitted (2026-12-26)**: new `desktop/` Electron shell (`src/`, `scripts/`, `tests/`, `assets/`, `electron-builder.yml`), `package.json` test/build scripts, `web/js/sessions.js` opens a session from `?session=`. Checks on final code: pytest **481 passed**, desktop tests **55 pass / 0 fail**, `npm run build` passed. Not verified: live Electron smoke (no display/GTK here); `desktop/.gitignore` excludes `node_modules/`, `release/`, `dist/`. Not committed yet.
 - **Session-bound SSH workspace fixes (2026-12-26)**: `app/config.py` expands `$HOME` from the OS account when `HOME` is unset and fails startup on any unresolved `$VAR`; `app/api/routes/workspace_shared.py` raises a clear error when a session bound to `ssh://<node>` has no matching node mesh entry; `app/api/routes/workspace.py` adds `GET /api/agent/workspace?session_id=` returning the resolved backend (`kind`, `node`, `display_uri`, `source`); `app/workspace/node_discovery.py` uses safe path expansion, honours `SSOT_NODES_DIR` and scans the repo root (`termux.node.env` template added); SSH Preview reads projects/static files through the SSH backend (`app/workspace/preview_projects.py`, `app/api/routes/workspace_preview_projects.py`, `app/api/routes/workspace_preview.py`), dev-server start stays local-only; `PRIVATE_OPS.md` documents dice-lab steps; `README.md` updated. Checks: pytest **481 passed**, `npm run build` passed. Not verified: real SSH preview against termux (fake backend test only); dice-lab steps not run (no network reach).
 
@@ -30,9 +32,8 @@
 ## Do First
 
 1. **Run dice-lab steps** in `PRIVATE_OPS.md`: pull/merge `personal-agent`, set `WORKSPACE_ROOT=/home/ubuntu` and `NONEIT_NODES_DIR` (with `termux.node.env`), restart `personal-agent`, verify `pwd` over `ssh://termux` and `GET /api/agent/workspace?session_id=`. Not done from this workspace (dice-lab unreachable).
-2. **Commit and verify the desktop app**: decide whether to commit `desktop/` + `package.json` + `web/js/sessions.js`; then run the live Electron smoke (`desktop/scripts/smoke.mjs`) on a machine with a display/GTK and check UI at 390/1280 px.
-3. **Non-blocking UI polish from 2026-12-26 browser check**: Mobile (`390×844`) `.topbar` wraps to 3 rows (`144px` tall), leaving less `#chat` height; Desktop sidebar (`232px`) metadata wraps tightly; Session Manager draft row shows trailing middot (`0 messages ·`).
-3. **Check Preview iframe empty state**: When no project preview URL is active, opening the Preview tab loads `/ui/?_=...` inside the iframe (recursion) — render a clean placeholder instead.
+2. **Commit the desktop, mobile and composer-layout work**: `desktop/` + `package.json` + `web/js/sessions.js`, `mobile/` + `app/config.py` + `app/main.py` + `.env.example`, and the composer fixes (`web/index.html`, `web/css/composer.css`, `web/css/composer_mode.css`); then run the live Electron smoke (`desktop/scripts/smoke.mjs`) on a machine with a display/GTK.
+3. **Remove leftover Expo template files in `mobile/`** (`explore.tsx`, unused `app-tabs*`, `themed-text`, `hint-row` components) and run `npx tsc --noEmit` + `npx jest --ci` after.
 
 ## Issues / Limits
 
@@ -51,6 +52,9 @@
 
 ## Changelog
 
+- 2026-12-26 fix(ui): composer button block — scroll-to-bottom arrow above composer, ≤560px pills size to labels, right actions right-aligned (pytest 481 passed, desktop 55 pass, browser 390–1280px 0 errors) — uncommitted
+- 2026-12-26 feat(mobile): Expo app in `mobile/` (connect, sessions, streaming chat, approvals, settings) served at `/mobile/`; `CORS_ALLOW_ORIGINS` setting (tsc 0 errors, jest 51 passed, pytest 481 passed) — uncommitted
+- 2026-12-26 feat(desktop): add Electron desktop app shell (`2c25e88`) and `fix desktp app` (`59f06ac`)
 - 2026-12-26 build(desktop): Electron desktop app under `desktop/` (shell, supervisor, tests, assets) + `?session=` deep link in `web/js/sessions.js` — uncommitted (pytest 481 passed, desktop 55 pass, build passed; live Electron smoke not verified)
 - 2026-12-26 test: skip POSIX `pwd` fallback test on Windows via `pytest.importorskip("pwd")` (`c91d21d`; pytest **480 passed, 1 skipped**; Chrome `/ui/` at `8137` verified 0 console errors, 0 failed network requests, workspace picker / SSH servers / Preview panel OK)
 - 2026-12-26 fix(workspace): `$HOME` expansion fallback, clear missing-node-mesh error, `GET /api/agent/workspace` backend report, SSH static Preview via backend, `termux.node.env` template, `PRIVATE_OPS.md` (pytest 481 passed, `npm run build` passed; real SSH preview/dice-lab not verified)
