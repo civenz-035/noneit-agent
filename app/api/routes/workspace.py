@@ -18,7 +18,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
-from app.api.routes.workspace_shared import resolve_session_backend
+from app.api.routes.workspace_shared import resolve_session_backend, workspace_payload
 from app.config import get_settings
 from app.security import Role, require_auth
 from app.settings_store import clear_override, load_overrides, set_override
@@ -374,6 +374,33 @@ async def list_workspace_tree(
         "path": candidate.relative_to(root).as_posix() or ".",
         "entries": _sorted_entries(candidate),
     }
+
+
+@router.get("/agent/workspace", dependencies=[Depends(require_auth(Role.READER))])
+async def get_active_workspace(
+    session_id: Optional[str] = Query(None),
+    target: Optional[str] = Query(None),
+) -> Dict[str, Any]:
+    """Report the workspace backend a session/target actually resolves to."""
+    backend, target_obj, is_default = _resolve_backend_or_400(
+        session_id=session_id, target=target
+    )
+    source = "default"
+    if target:
+        source = "target"
+    elif session_id:
+        try:
+            from app.memory import SQLiteSessionStore
+
+            if SQLiteSessionStore().get_session_workspace(session_id) is not None:
+                source = "session-bound"
+        except Exception:
+            pass
+    if source == "default":
+        source = "override" if "WORKSPACE_ROOT" in load_overrides() else "env"
+    payload = workspace_payload(target_obj, is_default=is_default, backend=backend)
+    payload.update({"source": source, "session_id": session_id})
+    return payload
 
 
 @router.get("/agent/workspace/root", dependencies=[Depends(require_auth(Role.READER))])

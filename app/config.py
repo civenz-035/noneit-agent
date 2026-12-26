@@ -3,13 +3,62 @@ from dataclasses import dataclass
 from functools import lru_cache
 import os
 from pathlib import Path
+import re
 from typing import Optional
+
+_ENV_VAR_RE = re.compile(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
+
+
+def _effective_home() -> str:
+    """Home directory even when the service environment did not export HOME."""
+    home = (os.getenv("HOME") or os.getenv("USERPROFILE") or "").strip()
+    if home:
+        return home
+    try:
+        import pwd
+
+        return pwd.getpwuid(os.getuid()).pw_dir
+    except (ImportError, KeyError, OSError):
+        try:
+            return str(Path.home())
+        except RuntimeError:
+            return ""
+
+
+def expand_path_vars(value: str, *, strict: bool = False, name: str = "path") -> str:
+    """Expand ``$NAME``/``${NAME}`` and ``~`` without requiring HOME to be exported."""
+    home = _effective_home()
+
+    def _replace(match: "re.Match[str]") -> str:
+        key = match.group(1) or match.group(2)
+        if key == "HOME":
+            return home or match.group(0)
+        if key == "USERPROFILE":
+            return os.getenv("USERPROFILE") or home or match.group(0)
+        return os.getenv(key, match.group(0))
+
+    expanded = _ENV_VAR_RE.sub(_replace, value or "")
+    if expanded == "~" or expanded.startswith("~/") or expanded.startswith("~\\"):
+        if home:
+            expanded = home + expanded[1:]
+        else:
+            expanded = os.path.expanduser(expanded)
+    if strict and "$" in expanded:
+        raise ValueError(
+            f"{name} contains an unresolved environment variable: {expanded!r}"
+        )
+    return expanded
 
 
 def _env_path(name: str, default: str) -> Path:
     """Resolve a path from env, expanding `$HOME`/`~` (systemd does not)."""
-    raw = os.path.expandvars(os.path.expanduser(os.getenv(name, default)))
+    raw = expand_path_vars(os.getenv(name, default), strict=True, name=name)
     return Path(raw).resolve()
+
+
+def _optional_env_path(name: str, default: str) -> Path:
+    raw = expand_path_vars(os.getenv(name, default), strict=False, name=name)
+    return Path(os.path.expanduser(raw))
 
 
 def _as_bool(raw: Optional[str], default: bool) -> bool:
@@ -224,12 +273,8 @@ class AppSettings:
                 or ""
             ).strip(),
             nodes_dir=os.getenv("NONEIT_NODES_DIR", "").strip(),
-            ssh_config_path=Path(
-                os.path.expandvars(
-                    os.path.expanduser(
-                        os.getenv("NONEIT_SSH_CONFIG_PATH", "~/.ssh/config")
-                    )
-                )
+            ssh_config_path=_optional_env_path(
+                "NONEIT_SSH_CONFIG_PATH", "~/.ssh/config"
             ),
             ssh_connect_timeout_sec=float(
                 os.getenv("NONEIT_SSH_CONNECT_TIMEOUT", "5.0")

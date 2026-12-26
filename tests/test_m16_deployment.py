@@ -1,5 +1,6 @@
 """Tests for M16: Production Deployment (Config validation, graceful shutdown, lifespan)."""
 import asyncio
+import os
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -89,3 +90,22 @@ def test_workspace_root_expands_home_variables(tmp_path: Path, monkeypatch: pyte
     monkeypatch.setenv("WORKSPACE_ROOT", "~/work2")
     cfg_tilde = AppSettings.from_env()
     assert cfg_tilde.workspace_root == (tmp_path / "work2").resolve()
+
+
+def test_workspace_root_home_fallback_when_home_unset(monkeypatch: pytest.MonkeyPatch):
+    # systemd units may run without HOME exported; `$HOME` must still expand.
+    import pwd
+
+    expected_home = pwd.getpwuid(os.getuid()).pw_dir
+    monkeypatch.delenv("HOME", raising=False)
+    monkeypatch.delenv("USERPROFILE", raising=False)
+    monkeypatch.setenv("WORKSPACE_ROOT", "$HOME/projects")
+
+    cfg = AppSettings.from_env()
+    assert cfg.workspace_root == (Path(expected_home) / "projects").resolve()
+
+
+def test_workspace_root_rejects_unresolved_variable(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("WORKSPACE_ROOT", "$NOT_A_REAL_VAR_NONEIT/projects")
+    with pytest.raises(ValueError, match="unresolved environment variable"):
+        AppSettings.from_env()

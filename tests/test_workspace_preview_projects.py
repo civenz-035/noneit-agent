@@ -224,3 +224,111 @@ def test_session_bound_autofix_does_not_mutate_global_workspace(client, tmp_path
     assert client.get("/api/agent/workspace/preview/discover").json()["workspace_root"] == str(
         ws_global.resolve()
     )
+
+
+class _FakeSSHPreviewBackend:
+    """Minimal SSH backend double for preview-over-backend tests."""
+
+    kind = "ssh"
+    node_id = "termux"
+    root_path = "/data/data/com.termux/files/home"
+    display_uri = "ssh://termux:/data/data/com.termux/files/home"
+
+    def __init__(self):
+        self.dirs = {".", "site", "site/assets"}
+        self.files = {
+            "site/index.html": b'<html><head><link href="/style.css"></head><body><script src="/app.js"></script></body></html>',
+            "site/style.css": b"body{color:red}",
+            "site/app.js": b"console.log('hi')",
+        }
+
+    async def is_dir(self, rel):
+        norm = "." if rel in ("", ".") else rel.strip("/")
+        return norm in self.dirs
+
+    async def list_dir(self, rel, max_entries=None):
+        from app.workspace.protocol import DirEntry
+
+        norm = "." if rel in ("", ".") else rel.strip("/")
+        prefix = "" if norm == "." else norm + "/"
+        seen = {}
+        for d in self.dirs:
+            if d == "." or not d.startswith(prefix):
+                continue
+            rest = d[len(prefix):]
+            if "/" not in rest:
+                seen[rest] = DirEntry(name=rest, is_dir=True)
+        for f in self.files:
+            if f.startswith(prefix):
+                rest = f[len(prefix):]
+                if "/" not in rest:
+                    seen[rest] = DirEntry(name=rest, is_dir=False)
+        return list(seen.values())
+
+    async def stat(self, rel):
+        from app.workspace.protocol import FileStat
+
+        norm = rel.strip("/")
+        if norm in self.dirs:
+            return FileStat(exists=True, is_dir=True)
+        if norm in self.files:
+            return FileStat(exists=True, is_file=True, size=len(self.files[norm]))
+        return FileStat(exists=False)
+
+    async def read_bytes(self, rel):
+        return self.files[rel.strip("/")]
+
+
+def test_ssh_workspace_preview_reads_through_backend(client, monkeypatch, tmp_path):
+    from app.api.routes import workspace_shared
+
+    sessions = SQLiteSessionStore(tmp_path / "sessions.db")
+    sessions.set_session_workspace(
+        "sess-ssh", {"kind": "ssh", "node": "termux", "root": "/data/data/com.termux/files/home"}
+    )
+    fake = _FakeSSHPreviewBackend()
+    monkeypatch.setattr(
+        workspace_preview_projects,
+        "resolve_session_backend",
+        lambda **kwargs: (fake, None, False),
+    )
+
+    listed = client.get("/api/agent/workspace/preview/projects?session_id=sess-ssh")
+    assert listed.status_code == 200
+    body = listed.json()
+    assert body["workspace_root"] == fake.display_uri
+    assert any(p["path"] == "site" and p["status"] == "static" for p in body["projects"])
+
+    selected = client.post(
+        "/api/agent/workspace/preview/projects/select?session_id=sess-ssh",
+        json={"project": "site"},
+    )
+    assert selected.status_code == 200
+    assert selected.json()["selected"] == "site"
+    assert selected.json()["app_root"] == fake.display_uri + "/site"
+
+    bad = client.post(
+        "/api/agent/workspace/preview/projects/select?session_id=sess-ssh",
+        json={"project": "../etc"},
+    )
+    assert bad.status_code == 400
+
+    found = client.get("/api/agent/workspace/preview/discover?session_id=sess-ssh")
+    assert found.status_code == 200
+    data = found.json()
+    assert data["tier"] == 2
+    assert data["status"] == "static"
+    url = data["app"]["url"]
+    assert "/preview-static/r/" in url
+
+    page = client.get(url)
+    assert page.status_code == 200
+    assert "/preview-static/r/" in page.text
+    assert 'href="/style.css"' not in page.text
+    assert 'src="/app.js"' not in page.text
+    assert "/site/app.js" in page.text
+
+    css = client.get(url.rsplit("/", 1)[0] + "/style.css")
+    assert css.status_code == 200
+    assert "text/css" in css.headers["content-type"]
+    assert b"color:red" in css.content

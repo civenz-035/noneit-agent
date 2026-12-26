@@ -18,6 +18,7 @@ import hashlib
 import hmac
 import json
 import os
+import posixpath
 import secrets
 import socket
 import subprocess
@@ -214,14 +215,18 @@ def _token_key() -> bytes:
 _PREVIEW_TOKEN_KEY = secrets.token_bytes(32)
 
 
-def _root_token(root: Path) -> str:
-    raw = str(root.resolve()).encode("utf-8")
+def _key_token(key: str) -> str:
+    raw = key.encode("utf-8")
     encoded = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
     sig = hmac.new(_token_key(), raw, hashlib.sha256).digest()[:16]
     return f"{encoded}.{base64.urlsafe_b64encode(sig).decode('ascii').rstrip('=')}"
 
 
-def _root_from_token(token: str) -> Path:
+def _root_token(root: Path) -> str:
+    return _key_token(str(root.resolve()))
+
+
+def _key_from_token(token: str) -> str:
     encoded, _, signature = token.partition(".")
     if not encoded or not signature:
         raise HTTPException(status_code=400, detail="invalid preview root token")
@@ -237,16 +242,21 @@ def _root_from_token(token: str) -> Path:
     if not hmac.compare_digest(expected, provided):
         raise HTTPException(status_code=400, detail="invalid preview root token")
     try:
-        return Path(raw.decode("utf-8")).resolve()
+        return raw.decode("utf-8")
     except UnicodeDecodeError:
         raise HTTPException(status_code=400, detail="invalid preview root token")
 
 
-def _static_url(root: Path, rel_path: str, *, token_mode: bool) -> str:
+def _root_from_token(token: str) -> Path:
+    return Path(_key_from_token(token)).resolve()
+
+
+def _static_url(root: Any, rel_path: str, *, token_mode: bool) -> str:
     rel = rel_path.replace("\\", "/").lstrip("/")
     quoted = quote(rel, safe="/")
     if token_mode:
-        return f"{_STATIC_PREFIX}r/{_root_token(root)}/{quoted}"
+        key = root if isinstance(root, str) else str(root.resolve())
+        return f"{_STATIC_PREFIX}r/{_key_token(key)}/{quoted}"
     return f"{_STATIC_PREFIX}{quoted}"
 
 
@@ -254,12 +264,24 @@ def _static_url(root: Path, rel_path: str, *, token_mode: bool) -> str:
     "/agent/workspace/preview/discover",
     dependencies=[Depends(require_auth(Role.READER))],
 )
-def discover_preview(
+async def discover_preview(
     session_id: Optional[str] = Query(None),
     target: Optional[str] = Query(None),
 ) -> Dict[str, Any]:
     """Three-tier discovery for the Preview tab (cheap, no side effects)."""
-    root, project, explicit, app_root, token_mode = _preview_context(session_id, target)
+    backend = await preview_projects.resolve_preview_backend(session_id, target)
+    if backend.kind != "local":
+        payload = await preview_projects.project_payload_backend(backend)
+        return await preview_projects.discover_over_backend(
+            backend,
+            payload,
+            override=_preview_override,
+            url_for=lambda key, rel: _static_url(key, rel, token_mode=True),
+        )
+    root = Path(backend.root_path).resolve()
+    project, explicit = await preview_projects.resolve_selected_project_backend(backend)
+    app_root = preview_projects.project_directory(root, project)
+    token_mode = bool(session_id or target)
     root_str = str(root)
     app_root_str = str(app_root)
     base = {
@@ -358,10 +380,31 @@ async def _serve_static_file(root: Path, file_path: str, prefix_base: str):
 )
 async def serve_preview_static_token(root_token: str, file_path: str):
     """Serve static preview files for a session workspace (self-contained URLs)."""
-    root = _root_from_token(root_token)
+    key = _key_from_token(root_token)
+    prefix_base = f"{_STATIC_PREFIX}r/{root_token}/"
+    if key.startswith("ssh://"):
+        backend = await preview_projects.backend_from_key(key)
+        try:
+            if not await backend.is_dir("."):
+                raise HTTPException(status_code=404, detail="preview root not found")
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Unable to reach workspace: {exc}")
+        try:
+            content, media_type = await preview_projects.load_static_file_backend(
+                backend, file_path, prefix_base
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+        except FileNotFoundError:
+            raise HTTPException(status_code=404, detail="not a file: %s" % file_path)
+        headers = {"Cache-Control": "no-store"} if isinstance(content, str) else None
+        return Response(content=content, media_type=media_type, headers=headers)
+    root = Path(key).resolve()
     if not root.is_dir():
         raise HTTPException(status_code=404, detail="preview root not found")
-    return await _serve_static_file(root, file_path, f"{_STATIC_PREFIX}r/{root_token}/")
+    return await _serve_static_file(root, file_path, prefix_base)
 
 
 @router.get(

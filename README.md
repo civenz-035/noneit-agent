@@ -85,6 +85,14 @@ Open **Settings → เซิร์ฟเวอร์ SSH (SSH Servers)** to man
 - Auto-discovered nodes from `.env` / `~/.ssh/config` are listed read-only (`discovered` / `env`)
 - The workspace picker's left panel has a **+ Add server** shortcut that opens this form directly
 
+### Workspace resolution and remote preview
+
+- `GET /api/agent/workspace?session_id=<id>` (or `?target=ssh://node`) reports the workspace backend actually in use: `root`, `kind` (`local`/`ssh`), `node`, `display_uri`, and `source` (`session-bound`, `target`, `override`, `env`, `default`).
+- A session bound to `ssh://<node>` whose node is not in the node mesh fails with a clear error instead of silently trying the hostname. Add `<node>.node.env` to `NONEIT_NODES_DIR` / `SSOT_NODES_DIR` (or the repo root / `data/nodes/`; template `termux.node.env` in the repo root) or a `Host` entry in `~/.ssh/config`.
+- `WORKSPACE_ROOT="$HOME"` now expands even when the service environment has no `HOME` (systemd); an unresolved `$VAR` fails startup with a clear error.
+- Preview lists projects and serves static files for SSH workspaces by reading through the SSH backend (HTML/CSS root URLs are rewritten to token preview URLs). Starting a dev server stays local-only.
+- Downstream deployment notes for the private `personal-agent` checkout live in `PRIVATE_OPS.md`.
+
 ## Update Notifications & One-Click Update
 
 The UI checks the configured git remote (`origin`, or `upstream` if `origin` is unset):

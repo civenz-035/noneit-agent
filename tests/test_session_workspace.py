@@ -284,8 +284,21 @@ def test_session_workspace_api_local_and_ssh(isolated_env, monkeypatch: pytest.M
         assert res_del.json()["effective"]["is_default"] is True
 
 
+def _register_linux_worker(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pretend linux-worker.node.env exists so session-bound SSH resolves."""
+    from app.workspace.node_mesh import NodeDescriptor
+
+    def _resolve(self, node_name: str):
+        if node_name == "linux-worker":
+            return NodeDescriptor(node_id="linux-worker", host="198.51.100.10", user="dev")
+        return None
+
+    monkeypatch.setattr(workspace_shared.NodeMeshResolver, "resolve", _resolve)
+
+
 def test_nodes_bookmarks_browse_tree_and_file_apis(isolated_env, monkeypatch: pytest.MonkeyPatch):
     _tmp_path, ws_root, sessions_db = isolated_env
+    _register_linux_worker(monkeypatch)
     store = SQLiteSessionStore(sessions_db)
     store.set_session_workspace(
         "sess-remote",
@@ -387,6 +400,7 @@ def test_agent_run_session_isolation(isolated_env, monkeypatch: pytest.MonkeyPat
     local_a.mkdir()
     (local_a / "a.txt").write_text("from A", encoding="utf-8")
 
+    _register_linux_worker(monkeypatch)
     store = SQLiteSessionStore(sessions_db)
     store.set_session_workspace("session_a", {"kind": "local", "node": None, "root": str(local_a)})
     store.set_session_workspace("session_b", {"kind": "ssh", "node": "linux-worker", "root": "/srv/b"})
@@ -482,3 +496,53 @@ async def test_shared_pool_singleton_and_close():
     p3 = get_shared_ssh_pool()
     assert p3 is not p1
     await close_shared_ssh_pool()
+
+
+def test_bound_ssh_node_missing_from_mesh_gives_clear_error(isolated_env):
+    _tmp_path, _ws_root, sessions_db = isolated_env
+    store = SQLiteSessionStore(sessions_db)
+    store.set_session_workspace(
+        "sess-ghost", {"kind": "ssh", "node": "ghost-node", "root": "/srv/app"}
+    )
+    with pytest.raises(ValueError, match="ghost-node.*not in the node mesh"):
+        workspace_shared.resolve_session_backend("sess-ghost", session_store=store)
+
+
+def test_active_workspace_endpoint_reports_session_backend(
+    isolated_env, monkeypatch: pytest.MonkeyPatch
+):
+    tmp_path, _ws_root, sessions_db = isolated_env
+    local_dir = tmp_path / "local_proj"
+    local_dir.mkdir()
+    store = SQLiteSessionStore(sessions_db)
+    store.set_session_workspace(
+        "sess-local", {"kind": "local", "node": None, "root": str(local_dir)}
+    )
+    _register_linux_worker(monkeypatch)
+    store.set_session_workspace(
+        "sess-ssh", {"kind": "ssh", "node": "linux-worker", "root": "/srv/app"}
+    )
+    fake_ssh = FakeSSHBackend("linux-worker", "/srv/app")
+    monkeypatch.setattr(
+        workspace_shared,
+        "create_workspace_backend",
+        lambda target, **_kwargs: fake_ssh
+        if target.kind == "ssh"
+        else LocalWorkspaceBackend(Path(target.root)),
+    )
+
+    with TestClient(app) as client:
+        res_local = client.get("/api/agent/workspace?session_id=sess-local")
+        assert res_local.status_code == 200
+        body = res_local.json()
+        assert body["kind"] == "local"
+        assert body["root"] == str(local_dir.resolve())
+        assert body["source"] == "session-bound"
+
+        res_ssh = client.get("/api/agent/workspace?session_id=sess-ssh")
+        assert res_ssh.status_code == 200
+        body = res_ssh.json()
+        assert body["kind"] == "ssh"
+        assert body["node"] == "linux-worker"
+        assert body["display_uri"] == "ssh://linux-worker:/srv/app"
+        assert body["source"] == "session-bound"

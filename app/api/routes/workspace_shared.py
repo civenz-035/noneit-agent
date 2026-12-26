@@ -120,6 +120,19 @@ def resolve_session_backend(
         bound = store.get_session_workspace(session_id)
         if bound is not None:
             target = target_from_dict(bound)
+            if target.kind == "ssh" and mesh.resolve(target.node or "") is None:
+                from app.workspace.node_discovery import (
+                    default_nodes_dirs,
+                    default_ssh_config_path,
+                )
+
+                checked = ", ".join(str(d) for d in default_nodes_dirs())
+                raise ValueError(
+                    f"SSH node '{target.node}' bound to session '{session_id}' is not in "
+                    f"the node mesh. Add {target.node}.node.env to a directory in "
+                    f"NONEIT_NODES_DIR (checked: {checked}) or define a Host entry in "
+                    f"{default_ssh_config_path()}, then reload."
+                )
             backend = create_workspace_backend(target, resolver=mesh, pool=shared_pool)
             return backend, target, False
 

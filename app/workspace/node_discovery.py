@@ -9,6 +9,8 @@ import re
 import socket
 from typing import Dict, List, Optional, Set, Tuple
 
+from app.config import expand_path_vars
+
 _EXPORT_RE = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=(.+?)\s*$")
 _VAR_DEFAULT_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*):-([^}]*)\}")
 _VAR_SIMPLE_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
@@ -314,21 +316,23 @@ def _split_dir_list(raw: str) -> List[Path]:
             val = sub.strip()
             if val:
                 parts.append(val)
-    return [Path(os.path.expandvars(os.path.expanduser(p))) for p in parts]
+    return [Path(expand_path_vars(p)) for p in parts]
 
 
 def default_nodes_dirs() -> List[Path]:
     """Return ordered candidate directories scanned for ``*.node.env`` files."""
     dirs: List[Path] = []
-    env_dirs = os.getenv("NONEIT_NODES_DIR", "").strip()
-    if env_dirs:
-        dirs.extend(_split_dir_list(env_dirs))
+    for env_name in ("NONEIT_NODES_DIR", "SSOT_NODES_DIR"):
+        env_dirs = os.getenv(env_name, "").strip()
+        if env_dirs:
+            dirs.extend(_split_dir_list(env_dirs))
     dirs.append(_REPO_ROOT / "data" / "nodes")
     dirs.append(_REPO_ROOT / "nodes")
+    dirs.append(_REPO_ROOT)
     for env_name in ("SSOT_ROOT", "SSOT"):
         val = os.getenv(env_name, "").strip()
         if val:
-            dirs.append(Path(os.path.expandvars(os.path.expanduser(val))) / "bootstrap" / "nodes")
+            dirs.append(Path(expand_path_vars(val)) / "bootstrap" / "nodes")
 
     seen: set = set()
     unique: List[Path] = []
@@ -345,7 +349,7 @@ def default_nodes_dirs() -> List[Path]:
 
 def default_ssh_config_path() -> Path:
     raw = os.getenv("NONEIT_SSH_CONFIG_PATH", "~/.ssh/config").strip() or "~/.ssh/config"
-    return Path(os.path.expandvars(os.path.expanduser(raw)))
+    return Path(expand_path_vars(raw))
 
 
 def local_node_id() -> str:
