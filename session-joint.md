@@ -1,9 +1,9 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-26 23:18 · commit `a6e1458` (clean/backend-and-web)
-> **Dirty files:** 0 · **Last commit:** fix(i18n): add English entry for preview guard message
-> **Tests:** 509 passed
+> **Updated:** 2026-12-26 23:19 · commit `8a62577` (clean/backend-and-web)
+> **Dirty files:** 0 · **Last commit:** test(ui): cover preview frame guard and session manager input
+> **Tests:** 512 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## Current Status
