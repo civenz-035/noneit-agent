@@ -24,9 +24,11 @@ docs/*
 
 # Temp/scratch files
 app/temp/
+web/test/
+desktop/NoneIT-*/
+mobile/.tmp-*
 **/qr-*.png
 **/qr-*.png.b64
-web/test/
 
 # Private downstream files (never commit to public repo)
 /PROJECT_CONTEXT.md
