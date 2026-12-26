@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:" />
+    <title>NoneIT Agent — เวอร์ชันเดสก์ท็อป</title>
+    <style>
+      :root {
+        --bg: #f5f6f4;
+        --surface: #ffffff;
+        --text: #16191c;
+        --muted: #4f5a66;
+        --accent: #1b5ad6;
+        --on-accent: #ffffff;
+        --border: #d5dae0;
+        --border-strong: #b9c1ca;
+        --ok: #1d7a46;
+        --warn: #9a5b00;
+        --err: #b42318;
+        --hover: #e9edf2;
+        --radius: 6px;
+        --radius-sm: 4px;
+        --shadow-1: 0 1px 2px rgba(22, 25, 28, 0.08), 0 1px 3px rgba(22, 25, 28, 0.06);
+        --shadow-2: 0 18px 48px rgba(22, 25, 28, 0.16), 0 2px 8px rgba(22, 25, 28, 0.08);
+        --font: "Segoe UI", "Noto Sans Thai", system-ui, -apple-system, sans-serif;
+        --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+        --space-1: 4px;
+        --space-2: 8px;
+        --space-3: 12px;
+        --space-4: 16px;
+        --space-5: 24px;
+        --space-6: 32px;
+        --space-7: 48px;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--font);
+        font-size: 15px;
+        line-height: 1.6;
+        letter-spacing: -0.005em;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      body {
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        background-image:
+          linear-gradient(to right, rgba(22, 25, 28, 0.045) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(22, 25, 28, 0.045) 1px, transparent 1px);
+        background-size: 48px 48px;
+        background-position: -1px -1px;
+      }
+
+      button {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+        border: 0;
+        background: none;
+        min-height: 44px;
+        border-radius: var(--radius-sm);
+        padding: 0 var(--space-4);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--space-2);
+        transition: background-color 160ms ease-out, color 160ms ease-out, border-color 160ms ease-out, transform 160ms ease-out;
+      }
+
+      button:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      button:disabled {
+        cursor: not-allowed;
+        opacity: 0.55;
+      }
+
+      .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-4);
+        padding: var(--space-5) clamp(var(--space-4), 4vw, var(--space-7));
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-3);
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+
+      .brand-mark {
+        width: 28px;
+        height: 28px;
+        border-radius: var(--radius);
+        background: var(--accent);
+        color: var(--on-accent);
+        display: grid;
+        place-items: center;
+        font-family: var(--mono);
+        font-size: 14px;
+        font-weight: 700;
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-2);
+        padding: 4px 10px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--surface);
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+      }
+
+      .eyebrow::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--accent);
+      }
+
+      main {
+        flex: 1;
+        width: min(1160px, 100%);
+        margin: 0 auto;
+        padding: 0 clamp(var(--space-4), 4vw, var(--space-7)) var(--space-6);
+        display: grid;
+        grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+        gap: clamp(var(--space-5), 5vw, var(--space-7));
+        align-items: center;
+      }
+
+      .hero h1 {
+        margin: var(--space-4) 0 var(--space-3);
+        font-size: clamp(30px, 4.6vw, 52px);
+        line-height: 1.12;
+        letter-spacing: -0.03em;
+        font-weight: 750;
+        text-wrap: balance;
+        max-width: 15ch;
+      }
+
+      .hero p.lead {
+        margin: 0 0 var(--space-5);
+        max-width: 52ch;
+        color: var(--muted);
+        font-size: clamp(15px, 1.4vw, 17px);
+        line-height: 1.65;
+      }
+
+      /* ---------- boot / error panel: the one focal card ---------- */
+      .panel {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow-2);
+        padding: var(--space-5);
+        max-width: 520px;
+      }
+
+      .panel[hidden] {
+        display: none;
+      }
+
+      .panel-head {
+        display: flex;
+        align-items: center;
+        gap: var(--space-3);
+        margin-bottom: var(--space-4);
+      }
+
+      .pulse {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--warn);
+        box-shadow: 0 0 0 4px rgba(154, 91, 0, 0.16);
+        animation: pulse 1.2s ease-in-out infinite;
+        flex: none;
+      }
+
+      .pulse.err {
+        background: var(--err);
+        box-shadow: 0 0 0 4px rgba(180, 35, 24, 0.14);
+        animation: none;
+      }
+
+      .pulse.ok {
+        background: var(--ok);
+        box-shadow: 0 0 0 4px rgba(29, 122, 70, 0.16);
+        animation: none;
+      }
+
+      .panel-title {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: -0.015em;
+      }
+
+      .panel-sub {
+        margin: 2px 0 0;
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      .progress {
+        height: 3px;
+        border-radius: 999px;
+        background: var(--hover);
+        overflow: hidden;
+        margin-bottom: var(--space-4);
+      }
+
+      .progress-bar {
+        height: 100%;
+        width: 38%;
+        border-radius: inherit;
+        background: var(--accent);
+        animation: slide 1.4s ease-in-out infinite;
+      }
+
+      .steps {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: var(--space-2);
+      }
+
+      .steps li {
+        display: flex;
+        align-items: center;
+        gap: var(--space-3);
+        font-size: 14px;
+        color: var(--muted);
+        min-height: 28px;
+      }
+
+      .steps .tick {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        border: 1px solid var(--border-strong);
+        display: grid;
+        place-items: center;
+        font-size: 11px;
+        flex: none;
+        font-family: var(--mono);
+      }
+
+      .steps li[data-state="done"] {
+        color: var(--text);
+      }
+
+      .steps li[data-state="done"] .tick {
+        background: var(--ok);
+        border-color: var(--ok);
+        color: #ffffff;
+      }
+
+      .steps li[data-state="active"] {
+        color: var(--text);
+        font-weight: 600;
+      }
+
+      .steps li[data-state="active"] .tick {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      .steps li[data-state="failed"] {
+        color: var(--err);
+        font-weight: 600;
+      }
+
+      .steps li[data-state="failed"] .tick {
+        border-color: var(--err);
+        color: var(--err);
+      }
+
+      .error-message {
+        margin: 0 0 var(--space-3);
+        font-size: 14.5px;
+        font-weight: 600;
+        line-height: 1.55;
+      }
+
+      .error-detail {
+        margin: 0 0 var(--space-4);
+        padding: var(--space-3);
+        max-height: 130px;
+        overflow: auto;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        background: var(--bg);
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 11.5px;
+        line-height: 1.5;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+
+      .error-detail[hidden] {
+        display: none;
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-2);
+        margin-bottom: var(--space-3);
+      }
+
+      .btn-primary {
+        background: var(--accent);
+        color: var(--on-accent);
+        font-weight: 650;
+      }
+
+      .btn-primary:hover {
+        filter: brightness(1.07);
+      }
+
+      .btn-primary:active {
+        transform: translateY(1px);
+      }
+
+      .btn-secondary {
+        border: 1px solid var(--border-strong);
+        background: var(--surface);
+        color: var(--text);
+        font-weight: 600;
+      }
+
+      .btn-secondary:hover {
+        background: var(--hover);
+      }
+
+      .hint {
+        margin: 0;
+        font-size: 12.5px;
+        color: var(--muted);
+      }
+
+      .hint code {
+        font-family: var(--mono);
+        font-size: 12px;
+        padding: 1px 5px;
+        border-radius: var(--radius-sm);
+        background: var(--hover);
+        color: var(--text);
+      }
+
+      /* ---------- feature list ---------- */
+      .features {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: var(--space-3);
+      }
+
+      .feature {
+        display: grid;
+        grid-template-columns: 40px minmax(0, 1fr);
+        gap: var(--space-4);
+        padding: var(--space-4);
+        background: rgba(255, 255, 255, 0.72);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow-1);
+      }
+
+      .feature-num {
+        font-family: var(--mono);
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--accent);
+        padding-top: 3px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .feature h2 {
+        margin: 0 0 2px;
+        font-size: 15.5px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2);
+      }
+
+      .feature p {
+        margin: 0;
+        font-size: 13.5px;
+        color: var(--muted);
+        line-height: 1.55;
+      }
+
+      kbd {
+        font-family: var(--mono);
+        font-size: 11.5px;
+        line-height: 1;
+        padding: 4px 6px;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--border);
+        background: var(--hover);
+        color: var(--text);
+        font-weight: 600;
+        box-shadow: 0 1px 0 var(--border);
+      }
+
+      footer {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: var(--space-2) var(--space-5);
+        padding: var(--space-4) clamp(var(--space-4), 4vw, var(--space-7));
+        border-top: 1px solid var(--border);
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      footer span {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .mono {
+        font-family: var(--mono);
+        font-variant-numeric: tabular-nums;
+      }
+
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.3;
+        }
+      }
+
+      @keyframes slide {
+        0% {
+          transform: translateX(-100%);
+        }
+        100% {
+          transform: translateX(265%);
+        }
+      }
+
+      @media (max-width: 860px) {
+        main {
+          grid-template-columns: minmax(0, 1fr);
+          align-items: start;
+          gap: var(--space-5);
+          padding-top: var(--space-2);
+        }
+        .hero h1 {
+          max-width: 100%;
+          font-size: clamp(28px, 8vw, 40px);
+        }
+        .features {
+          gap: var(--space-2);
+        }
+        .feature {
+          grid-template-columns: 32px minmax(0, 1fr);
+          gap: var(--space-3);
+          padding: var(--space-3) var(--space-4);
+        }
+      }
+
+      @media (max-width: 420px) {
+        .top {
+          padding: var(--space-4) var(--space-4) var(--space-2);
+        }
+        .panel {
+          padding: var(--space-4);
+        }
+        .actions {
+          flex-direction: column;
+          align-items: stretch;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
+        }
+        .progress-bar {
+          width: 100%;
+          opacity: 0.5;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">N</span>NoneIT Agent</div>
+      <span class="eyebrow">เวอร์ชันเดสก์ท็อป</span>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="st-headline">
+        <h1 id="st-headline">ทำงานเร็วขึ้นเมื่อคีย์บอร์ดคือจุดเริ่มต้น</h1>
+        <p class="lead">
+          ทุกคำสั่งเรียกได้ในสองจังหวะ หน้าต่างงานกลับมาอยู่ที่เดิมทุกครั้งที่เปิด และแถบสถานะบรรทัดเดียวบอกทุกอย่างที่ต้องรู้
+        </p>
+
+        <div class="panel" id="st-loading" role="status" aria-live="polite">
+          <div class="panel-head">
+            <span class="pulse" id="st-pulse" aria-hidden="true"></span>
+            <div>
+              <p class="panel-title" id="st-state-text">กำลังเริ่มเซิร์ฟเวอร์ในเครื่อง</p>
+              <p class="panel-sub">ทุกอย่างทำงานบนเครื่องนี้ผ่าน 127.0.0.1 เท่านั้น</p>
+            </div>
+          </div>
+          <div class="progress" aria-hidden="true"><div class="progress-bar"></div></div>
+          <ol class="steps" id="st-steps">
+            <li data-phase="python"><span class="tick" aria-hidden="true">1</span>ตรวจหา Python และ dependencies</li>
+            <li data-phase="port"><span class="tick" aria-hidden="true">2</span>เปิดพอร์ตว่างในเครื่อง</li>
+            <li data-phase="boot"><span class="tick" aria-hidden="true">3</span>เริ่มเซิร์ฟเวอร์และรอระบบตอบสนอง</li>
+          </ol>
+        </div>
+
+        <div class="panel" id="st-error" role="alert" hidden>
+          <div class="panel-head">
+            <span class="pulse err" aria-hidden="true"></span>
+            <div>
+              <p class="panel-title">ยังเปิดเซิร์ฟเวอร์ไม่สำเร็จ</p>
+              <p class="panel-sub">หน้าจอทำงานจะเปิดให้อัตโนมัติทันทีที่เซิร์ฟเวอร์พร้อม</p>
+            </div>
+          </div>
+          <p class="error-message" id="st-error-message"></p>
+          <pre class="error-detail" id="st-error-detail" hidden></pre>
+          <div class="actions">
+            <button class="btn-primary" id="st-retry" type="button">ลองอีกครั้ง</button>
+            <button class="btn-secondary" id="st-pick-project" type="button">เลือกโฟลเดอร์โปรเจกต์…</button>
+            <button class="btn-secondary" id="st-open-logs" type="button">เปิดบันทึกเซิร์ฟเวอร์</button>
+          </div>
+          <p class="hint">
+            ครั้งแรกในเครื่องนี้ รัน <code>install.bat</code> (Windows) หรือ <code>./install.sh</code> (macOS/Linux)
+            ในโฟลเดอร์โปรเจกต์ก่อนหนึ่งครั้ง แล้วกด “ลองอีกครั้ง”
+          </p>
+        </div>
+      </section>
+
+      <section aria-label="ความสามารถของเวอร์ชันเดสก์ท็อป">
+        <ol class="features">
+          <li class="feature">
+            <span class="feature-num">01</span>
+            <div>
+              <h2>ค้นหาทุกอย่างด้วย <kbd id="st-shortcut">⌘K</kbd></h2>
+              <p>เรียกคำสั่ง เซสชัน และโฟลเดอร์ทำงานได้จากช่องเดียว ไม่ต้องละมือจากคีย์บอร์ด</p>
+            </div>
+          </li>
+          <li class="feature">
+            <span class="feature-num">02</span>
+            <div>
+              <h2>จัดกลุ่มหน้าต่างงานอัตโนมัติ</h2>
+              <p>แต่ละเซสชันแยกเป็นหน้าต่างงานของตัวเอง และกลับมาอยู่ในตำแหน่งเดิมทุกครั้งที่เปิดแอป</p>
+            </div>
+          </li>
+          <li class="feature">
+            <span class="feature-num">03</span>
+            <div>
+              <h2>แถบสถานะแบบเรียลไทม์</h2>
+              <p>สถานะเซิร์ฟเวอร์ พอร์ต และโฟลเดอร์ทำงาน อยู่ในบรรทัดเดียวใต้หน้าจองานเสมอ</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+    </main>
+
+    <footer>
+      <span>ทำงานบนเครื่องนี้ · เซิร์ฟเวอร์ผูกกับ 127.0.0.1</span>
+      <span>เวอร์ชันเดสก์ท็อป <span class="mono" id="st-version">0.1.0</span></span>
+    </footer>
+  </body>
+</html>

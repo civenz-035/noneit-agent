@@ -3,8 +3,13 @@
   "private": true,
   "description": "Root check scripts for the Python agent runtime; the web UI has no build step.",
   "scripts": {
-    "test": ".venv/bin/python -m pytest -q",
-    "build": ".venv/bin/python -m compileall -q app",
-    "bench": ".venv/bin/python -c \"import time; t=time.perf_counter(); import app.main; print(f'import_seconds={time.perf_counter()-t:.4f}')\""
+    "test": ".venv/bin/python -m pytest -q && npm --prefix desktop test",
+    "build": ".venv/bin/python -m compileall -q app && npm --prefix desktop run check",
+    "bench": ".venv/bin/python -c \"import time; t=time.perf_counter(); import app.main; print(f'import_seconds={time.perf_counter()-t:.4f}')\"",
+    "desktop": "npm --prefix desktop start",
+    "desktop:dist": "npm --prefix desktop run dist",
+    "desktop:dist:win": "npm --prefix desktop run dist:win",
+    "desktop:dist:mac": "npm --prefix desktop run dist:mac",
+    "desktop:dist:linux": "npm --prefix desktop run dist:linux"
   }
 }

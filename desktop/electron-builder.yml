@@ -1,0 +1,98 @@
+appId: th.noneit.agent
+productName: NoneIT Agent
+copyright: Copyright © 2026 NoneIT
+artifactName: NoneIT-Agent-${version}-${os}-${arch}.${ext}
+publish: null
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - package.json
+  - src/**/*
+  - assets/**/*
+  - "!src/**/*.d.ts"
+  - "!scripts/**"
+  - "!tests/**"
+  - "!release/**"
+
+# Packaged builds carry a copy of the agent runtime in resources/agent; on first
+# launch it is seeded to userData/agent so SQLite and prompts stay writable.
+extraResources:
+  - from: ../app
+    to: agent/app
+    filter:
+      - "**/*"
+      - "!**/__pycache__/**"
+      - "!**/*.pyc"
+      - "!temp/**"
+  - from: ../web
+    to: agent/web
+    filter:
+      - "**/*"
+      - "!test/**"
+  - from: ../skills
+    to: agent/skills
+    filter:
+      - "**/*"
+      - "!session-summary/**"
+      - "!ship-upstream/**"
+      - "!verify-and-deploy/**"
+  - from: ../requirements.txt
+    to: agent/requirements.txt
+  - from: ../requirements-dev.txt
+    to: agent/requirements-dev.txt
+
+asar: true
+
+protocols:
+  - name: NoneIT Agent
+    schemes:
+      - noneit-agent
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.ico
+  artifactName: NoneIT-Agent-Setup-${version}.${ext}
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: NoneIT Agent
+  deleteAppDataOnUninstall: false
+
+mac:
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+    - target: zip
+      arch:
+        - arm64
+        - x64
+  category: public.app-category.productivity
+  icon: build/icon.png
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  extendInfo:
+    NSMicrophoneUsageDescription: ใช้ไมโครโฟนสำหรับสั่งงานด้วยเสียงในตัวแทน
+
+linux:
+  target:
+    - AppImage
+    - deb
+  category: Utility
+  icon: build/icons
+  maintainer: NoneIT
+  synopsis: Desktop shell for the NoneIT personal agent runtime
+  description: Keyboard-first desktop app for the NoneIT personal agent runtime running on this computer.

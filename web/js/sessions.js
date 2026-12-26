@@ -100,6 +100,7 @@ function sessionWorkspaceBadge(workspace) {
 
 function buildSessionItem(session) {
   const item = el("li", "session-item");
+  item.dataset.sessionId = session.session_id;
   if (session.session_id === state.sessionId) item.classList.add("active");
 
   const open = el("button", "session-open");
@@ -211,10 +212,16 @@ export async function openSession(sessionId, silent = false) {
 }
 
 export async function restoreLastSession() {
-  const last = localStorage.getItem(LAST_SESSION_KEY);
+  const requested = new URLSearchParams(window.location.search).get("session");
+  const last = requested || localStorage.getItem(LAST_SESSION_KEY);
   if (!last) return;
-  const opened = await openSession(last, true);
-  if (!opened) {
+  const opened = await openSession(last, !requested);
+  if (requested && window.history && window.history.replaceState) {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("session");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  }
+  if (!opened && !requested) {
     rememberSession(null);
     setStatus(t("พร้อม"), "idle");
   }
