@@ -17,6 +17,10 @@ data/*
 qa_cli_tmp*.txt
 
 docs/
+!docs/
+docs/*
+!docs/clean-up/
+!docs/clean-up/report-session-b.md
 
 # Temp/scratch files
 app/temp/
