@@ -7,24 +7,13 @@ const { BackendSupervisor } = require("./lib/backend");
 const { readEnvFile } = require("./lib/env-file");
 const { isAgentRoot, resolveProjectRoot } = require("./lib/backend-paths");
 const { DesktopConfigStore, sanitizeBounds, MIN_WIDTH, MIN_HEIGHT, DEFAULT_SIZE } = require("./lib/window-state");
-const { buildMenuTemplate } = require("./lib/menu");
 const { findDeepLink, PROTOCOL } = require("./lib/deep-link");
 const { createSenderGuard, sanitizeDialogOptions, isSafeExternalUrl, clampBadge } = require("./lib/ipc-guard");
-const { configureSessionSecurity, hardenWebContents, originOf } = require("./security");
+const { configureSessionSecurity, hardenWebContents } = require("./security");
 const { createTray } = require("./tray");
-const {
-  validateRemoteUrl,
-  normalizeMode,
-  buildAuthHeaders,
-  checkRemoteHealth,
-  createTokenStore,
-  tokenFilePathFor,
-  loadConnectionConfig,
-  saveConnectionConfig,
-  publicConnectionConfig,
-  activeOriginFor,
-  redactToken,
-} = require("./lib/connection");
+const { createConnectionController } = require("./main-connection");
+const { createWindowManager } = require("./main-windows");
+const { createMenuController } = require("./main-menu");
 
 const DEV_ROOT = path.resolve(__dirname, "..", "..");
 const ASSETS_DIR = path.join(__dirname, "..", "assets");
@@ -34,195 +23,14 @@ const SESSION_ID_RE = /^[A-Za-z0-9_.:-]{1,128}$/;
 
 let configStore = null;
 let backend = null;
-let mainWindow = null;
-let mainLoadedApp = false;
-let mainWorkspace = "";
 let trayController = null;
 let isTrustedSender = () => false;
-let pendingDeepLinks = [];
-let restoringSessions = [];
 let allowQuit = false;
 let quitStarted = false;
 
-/** Remote connection state: "local"|"remote", normalized URL and token (main process only). */
-let tokenStore = null;
-let connection = { mode: "local", remoteUrl: "", token: "", hasToken: false, insecure: false };
-let remoteStatus = null;
-let remoteCheckSeq = 0;
-
-/** Work windows opened for individual sessions, keyed by BrowserWindow id. */
-const workWindows = new Map();
-let nextWorkId = 1;
-
-function isRemoteMode() {
-  return connection.mode === "remote";
-}
-
-/** Base URL of the backend the UI currently talks to (local server or configured remote). */
-function activeBaseUrl() {
-  if (isRemoteMode()) return connection.remoteUrl || "";
-  return backend && backend.url ? backend.url : "";
-}
-
-function backendOrigin() {
-  return activeOriginFor({
-    mode: connection.mode,
-    remoteUrl: connection.remoteUrl,
-    localUrl: backend && backend.url ? backend.url : "",
-  });
-}
-
-function remoteAuth() {
-  if (!isRemoteMode() || !connection.token || !connection.remoteUrl) return null;
-  const origin = activeOriginFor({ mode: "remote", remoteUrl: connection.remoteUrl });
-  return origin ? { origin, token: connection.token } : null;
-}
-
-function authHeadersFor(url) {
-  if (!isRemoteMode() || !connection.token) return {};
-  try {
-    const origin = activeOriginFor({ mode: "remote", remoteUrl: connection.remoteUrl });
-    return origin && new URL(url).origin === origin ? buildAuthHeaders(connection.token) : {};
-  } catch {
-    return {};
-  }
-}
-
-function activeStatus() {
-  if (isRemoteMode()) {
-    return (
-      remoteStatus || {
-        state: "starting",
-        phase: "remote",
-        port: null,
-        url: connection.remoteUrl || null,
-        error: null,
-        mode: "remote",
-      }
-    );
-  }
-  const status = backend ? backend.getStatus() : { state: "stopped", phase: null, port: null, url: null, error: null };
-  return { ...status, mode: "local" };
-}
-
-function connectionPublicConfig() {
-  return publicConnectionConfig(connection, {
-    encryptionAvailable: Boolean(tokenStore && tokenStore.isEncryptionAvailable()),
-  });
-}
-
-function setRemoteStatus(patch) {
-  remoteStatus = {
-    state: "starting",
-    phase: "remote",
-    port: null,
-    url: connection.remoteUrl || null,
-    error: null,
-    mode: "remote",
-    ...patch,
-  };
-  broadcastStatus(remoteStatus);
-  return remoteStatus;
-}
-
-async function connectRemote() {
-  const seq = ++remoteCheckSeq;
-  if (!validateRemoteUrl(connection.remoteUrl).ok) {
-    return setRemoteStatus({
-      state: "error",
-      phase: null,
-      error: {
-        code: "invalid",
-        message: "ยังไม่ได้ตั้งค่า URL ของเซิร์ฟเวอร์ระยะไกล",
-        detail: "กรอก URL เช่น https://example.com หรือ http://127.0.0.1:8137",
-      },
-    });
-  }
-  // Show the start page (with progress) while the health check runs.
-  if (mainWindow && !mainWindow.isDestroyed() && mainLoadedApp) {
-    mainLoadedApp = false;
-    await mainWindow.loadFile(START_PAGE).catch(() => {});
-  }
-  setRemoteStatus({ state: "starting", phase: "remote", error: null });
-  const result = await checkRemoteHealth({ remoteUrl: connection.remoteUrl, token: connection.token });
-  if (seq !== remoteCheckSeq) return activeStatus();
-  if (!result.ok) {
-    return setRemoteStatus({
-      state: "error",
-      phase: null,
-      error: {
-        code: result.error.code,
-        message: result.error.message,
-        detail: redactToken(result.error.detail || "", connection.token),
-      },
-    });
-  }
-  setRemoteStatus({ state: "ready", phase: "ready", error: null });
-  if (mainWindow && !mainWindow.isDestroyed() && !mainLoadedApp) loadAppInMainWindow();
-  restoreSessionWindows();
-  const queued = pendingDeepLinks;
-  pendingDeepLinks = [];
-  for (const link of queued) handleDeepLink(link);
-  return activeStatus();
-}
-
-async function retryActiveConnection() {
-  if (isRemoteMode()) {
-    if (mainWindow && !mainWindow.isDestroyed() && !mainLoadedApp) {
-      await mainWindow.loadFile(START_PAGE).catch(() => {});
-    }
-    return connectRemote();
-  }
-  return backend.restart();
-}
-
-/** Start whichever backend the saved connection mode points at (used on boot and after settings save). */
-async function applyConnectionMode() {
-  remoteCheckSeq += 1;
-  if (isRemoteMode()) {
-    if (backend && backend.state !== "stopped") await backend.stop().catch(() => {});
-    return connectRemote();
-  }
-  remoteStatus = null;
-  broadcastStatus(activeStatus());
-  if (backend) {
-    if (backend.state === "ready" || backend.state === "starting") {
-      await backend.restart().catch(() => {});
-    } else {
-      await backend.start().catch(() => {});
-    }
-  }
-  return activeStatus();
-}
-
-function saveWindowState(win, store) {
-  if (!win || win.isDestroyed()) return;
-  const state = { ...win.getNormalBounds(), maximized: win.isMaximized() };
-  if (store) store(state);
-  else if (configStore) configStore.saveWindowState(state);
-}
-
-function attachWindowPersistence(win, { isMain, sessionId }) {
-  let timer = null;
-  const save = () => {
-    const store = isMain
-      ? (state) => configStore.saveWindowState(state)
-      : (state) => configStore.saveSessionWindow(sessionId, state);
-    saveWindowState(win, store);
-  };
-  const debounced = () => {
-    clearTimeout(timer);
-    timer = setTimeout(save, 400);
-  };
-  win.on("resize", debounced);
-  win.on("move", debounced);
-  win.on("maximize", debounced);
-  win.on("unmaximize", debounced);
-  win.on("close", () => {
-    clearTimeout(timer);
-    save();
-  });
-}
+let windows = null;
+let connection = null;
+let menu = null;
 
 function webPreferences() {
   return {
@@ -235,292 +43,53 @@ function webPreferences() {
   };
 }
 
-function getAllWindowsForMenu() {
-  const list = [];
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    list.push({
-      id: mainWindow.webContents.id,
-      title: "หน้าต่างหลัก",
-      workspace: mainWorkspace,
-      isMain: true,
-      active: mainWindow.isFocused(),
-      sessionId: null,
-    });
-  }
-  for (const entry of workWindows.values()) {
-    if (entry.win.isDestroyed()) continue;
-    list.push({
-      id: entry.win.webContents.id,
-      title: entry.title,
-      workspace: mainWorkspace,
-      isMain: false,
-      active: entry.win.isFocused(),
-      sessionId: entry.sessionId,
-    });
-  }
-  return list;
-}
+connection = createConnectionController({
+  getBackend: () => backend,
+  getConfigStore: () => configStore,
+  getMainWindow: () => (windows ? windows.getMainWindow() : null),
+  getStartPage: () => START_PAGE,
+  isAppLoaded: () => (windows ? windows.isAppLoaded() : false),
+  setAppLoaded: (value) => windows && windows.setAppLoaded(value),
+  loadApp: () => windows && windows.loadAppInMainWindow(),
+  restoreSessions: () => windows && windows.restoreSessionWindows(),
+  takeDeepLinks: () => (windows ? windows.takeDeepLinks() : []),
+  handleDeepLink: (link) => windows && windows.handleDeepLink(link),
+  broadcast: (status) => broadcastStatus(status),
+});
 
-function refreshMenus() {
-  const { template } = buildMenuTemplate({ platform: process.platform, windows: getAllWindowsForMenu(), actions: menuActions });
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
-  if (trayController) trayController.refresh();
-}
+windows = createWindowManager({
+  app,
+  BrowserWindow,
+  screen,
+  dialog,
+  shell,
+  devRoot: DEV_ROOT,
+  startPage: START_PAGE,
+  SESSION_ID_RE,
+  DEFAULT_SIZE,
+  MIN_WIDTH,
+  MIN_HEIGHT,
+  sanitizeBounds,
+  webPreferences,
+  hardenWebContents,
+  isAgentRoot,
+  isQuitting: () => quitStarted,
+  getBackend: () => backend,
+  getConfigStore: () => configStore,
+  getConnection: () => connection,
+  backendOrigin: () => connection.backendOrigin(),
+  refreshMenus: () => menu && menu.refreshMenus(),
+});
 
-function focusWindow(id) {
-  const win =
-    mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents.id === id
-      ? mainWindow
-      : [...workWindows.values()].map((e) => e.win).find((w) => !w.isDestroyed() && w.webContents.id === id);
-  if (!win) return;
-  if (win.isMinimized()) win.restore();
-  win.show();
-  win.focus();
-}
-
-function showMain() {
-  if (!mainWindow || mainWindow.isDestroyed()) {
-    createMainWindow();
-    return;
-  }
-  if (mainWindow.isMinimized()) mainWindow.restore();
-  mainWindow.show();
-  mainWindow.focus();
-}
-
-function sendToMain(command) {
-  if (!mainWindow || mainWindow.isDestroyed()) return;
-  showMain();
-  mainWindow.webContents.send("desktop:command", command);
-}
-
-function openPathSafe(target) {
-  if (typeof target !== "string" || !target || !fs.existsSync(target)) return false;
-  shell.openPath(target).catch(() => {});
-  return true;
-}
-
-async function chooseProjectFolder() {
-  const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
-  const result = await dialog.showOpenDialog(parent, {
-    title: "เลือกโฟลเดอร์โปรเจกต์ NoneIT Agent",
-    buttonLabel: "ใช้โฟลเดอร์นี้",
-    properties: ["openDirectory"],
-  });
-  if (result.canceled || !result.filePaths.length) return null;
-  return result.filePaths[0];
-}
-
-async function restartBackendWithRoot(nextRoot) {
-  if (typeof nextRoot === "string" && isAgentRoot(nextRoot)) {
-    configStore.set("projectRoot", nextRoot);
-    backend.root = nextRoot;
-  }
-  return backend.restart();
-}
-
-const menuActions = {
-  command: sendToMain,
-  reload: () => {
-    if (mainLoadedApp && mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.reload();
-  },
-  forceReload: () => {
-    if (mainLoadedApp && mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.reloadIgnoringCache();
-  },
-  openWorkspace: () => sendToMain("open-workspace"),
-  openDataFolder: () => openPathSafe(path.join(backend.root, "data")),
-  openLogsFolder: () => {
-    const dir = path.dirname(backend.logFile);
-    fs.mkdirSync(dir, { recursive: true });
-    openPathSafe(dir);
-  },
-  restartBackend: async () => {
-    const status = await retryActiveConnection();
-    if (status.state === "ready" && mainWindow && !mainWindow.isDestroyed()) {
-      if (mainLoadedApp) mainWindow.webContents.reload();
-      else loadAppInMainWindow();
-    }
-  },
-  connectionSettings: () => sendToMain("connection-settings"),
-  about: showAbout,
-  quit: () => app.quit(),
-  focusWindow,
-  showMain,
-  toggleMain: () => {
-    if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && mainWindow.isFocused()) mainWindow.hide();
-    else showMain();
-  },
-  hideToTray: () => {
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.hide();
-  },
-};
-
-function showAbout() {
-  const status = activeStatus();
-  const serverLine = isRemoteMode()
-    ? status.state === "ready"
-      ? `เชื่อมต่อเซิร์ฟเวอร์ระยะไกล ${connection.remoteUrl}`
-      : status.state === "error"
-        ? `ปัญหา: ${status.error && status.error.message}`
-        : "กำลังเชื่อมต่อเซิร์ฟเวอร์ระยะไกล"
-    : status.state === "ready"
-      ? `ทำงานที่ 127.0.0.1:${status.port}`
-      : status.state === "error"
-        ? `มีปัญหา: ${status.error && status.error.message}`
-        : status.state;
-  dialog.showMessageBox(mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined, {
-    type: "info",
-    title: "เกี่ยวกับ NoneIT Agent",
-    message: `NoneIT Agent เวอร์ชันเดสก์ท็อป ${app.getVersion()}`,
-    detail: [
-      `Electron ${process.versions.electron} · Chromium ${process.versions.chrome}`,
-      `เซิร์ฟเวอร์: ${serverLine}`,
-      `โฟลเดอร์โปรเจกต์: ${backend.root}`,
-    ].join("\n"),
-    buttons: ["ปิด"],
-    noLink: true,
-  });
-}
-
-function createMainWindow() {
-  const displays = screen.getAllDisplays();
-  const { bounds, maximized } = sanitizeBounds(configStore.getWindowState(), displays, DEFAULT_SIZE);
-  mainWindow = new BrowserWindow({
-    ...bounds,
-    minWidth: MIN_WIDTH,
-    minHeight: MIN_HEIGHT,
-    show: false,
-    title: "NoneIT Agent",
-    backgroundColor: "#f5f6f4",
-    icon: path.join(DEV_ROOT, "desktop", "assets", "icon.png"),
-    webPreferences: webPreferences(),
-  });
-  if (maximized) mainWindow.maximize();
-  hardenWebContents(mainWindow.webContents, { getBackendOrigin: backendOrigin });
-  attachWindowPersistence(mainWindow, { isMain: true });
-  mainWindow.once("ready-to-show", () => mainWindow.show());
-  mainWindow.on("focus", refreshMenus);
-  mainWindow.on("blur", refreshMenus);
-  mainWindow.on("closed", () => {
-    mainWindow = null;
-    mainLoadedApp = false;
-    if (process.platform !== "darwin" && !quitStarted) app.quit();
-  });
-  mainWindow.webContents.on("did-finish-load", () => refreshMenus());
-  mainLoadedApp = false;
-  mainWindow.loadFile(START_PAGE);
-  refreshMenus();
-  return mainWindow;
-}
-
-function loadAppInMainWindow() {
-  const base = activeBaseUrl();
-  if (!mainWindow || mainWindow.isDestroyed() || !base) return;
-  mainLoadedApp = true;
-  mainWindow.loadURL(`${base}/ui/`);
-  refreshMainWorkspace();
-}
-
-async function refreshMainWorkspace() {
-  const base = activeBaseUrl();
-  if (!base) return;
-  try {
-    const target = `${base}/api/agent/workspace/root`;
-    const res = await fetch(target, { headers: authHeadersFor(target), signal: AbortSignal.timeout(2500) });
-    if (res.ok) {
-      const data = await res.json();
-      if (data && data.root) {
-        mainWorkspace = data.root;
-        refreshMenus();
-      }
-    }
-  } catch {
-    /* token-protected or not ready; grouping falls back to the project root */
-  }
-}
-
-function openSessionWindow(sessionId, { bounds: explicitBounds } = {}) {
-  if (!SESSION_ID_RE.test(String(sessionId || ""))) return false;
-  for (const entry of workWindows.values()) {
-    if (entry.sessionId === sessionId && !entry.win.isDestroyed()) {
-      if (entry.win.isMinimized()) entry.win.restore();
-      entry.win.show();
-      entry.win.focus();
-      return true;
-    }
-  }
-  const saved = explicitBounds || configStore.getSessionWindowBounds(sessionId);
-  const size = { width: 1000, height: 720 };
-  const { bounds, maximized } = sanitizeBounds(saved, screen.getAllDisplays(), size);
-  if (!saved) {
-    const offset = 24 * workWindows.size;
-    bounds.x += offset;
-    bounds.y += offset;
-  }
-  const win = new BrowserWindow({
-    ...bounds,
-    minWidth: MIN_WIDTH,
-    minHeight: MIN_HEIGHT,
-    show: false,
-    title: `งาน ${sessionId.slice(0, 10)}`,
-    backgroundColor: "#f5f6f4",
-    icon: path.join(DEV_ROOT, "desktop", "assets", "icon.png"),
-    webPreferences: webPreferences(),
-  });
-  if (maximized) win.maximize();
-  hardenWebContents(win.webContents, { getBackendOrigin: backendOrigin });
-  attachWindowPersistence(win, { isMain: false, sessionId });
-  win.once("ready-to-show", () => win.show());
-  win.on("closed", () => {
-    workWindows.delete(win.id);
-    refreshMenus();
-  });
-  workWindows.set(win.id, {
-    id: nextWorkId++,
-    win,
-    sessionId,
-    title: `งาน ${sessionId.slice(0, 10)}`,
-  });
-  const base = activeBaseUrl();
-  if (base) {
-    win.loadURL(`${base}/ui/?session=${encodeURIComponent(sessionId)}`);
-  }
-  refreshMenus();
-  return true;
-}
-
-function restoreSessionWindows() {
-  const sessions = restoringSessions;
-  restoringSessions = [];
-  for (const item of sessions) {
-    if (!item || !SESSION_ID_RE.test(item.sessionId || "")) continue;
-    openSessionWindow(item.sessionId, { bounds: item.bounds });
-  }
-}
-
-function persistOpenSessions() {
-  const open = [];
-  for (const entry of workWindows.values()) {
-    if (entry.win.isDestroyed()) continue;
-    open.push({
-      sessionId: entry.sessionId,
-      bounds: { ...entry.win.getNormalBounds(), maximized: entry.win.isMaximized() },
-    });
-  }
-  configStore.saveOpenSessions(open);
-}
-
-function handleDeepLink(link) {
-  if (!link) return;
-  if (link.action === "session") {
-    if (activeStatus().state === "ready") openSessionWindow(link.sessionId);
-    else restoringSessions.push({ sessionId: link.sessionId, bounds: null });
-  } else if (link.action === "new") {
-    sendToMain("new-chat");
-  } else if (link.action === "open") {
-    showMain();
-  }
-}
+menu = createMenuController({
+  app,
+  Menu,
+  dialog,
+  windows,
+  connection,
+  getBackend: () => backend,
+  getTray: () => trayController,
+});
 
 function registerIpc() {
   const handle = (channel, fn) => {
@@ -537,59 +106,32 @@ function registerIpc() {
   };
 
   const parentWindow = (event) => BrowserWindow.fromWebContents(event.sender) || undefined;
+  const mainWindowOrUndefined = () => {
+    const win = windows.getMainWindow();
+    return win && !win.isDestroyed() ? win : undefined;
+  };
 
   handle("desktop:info", () => ({
     version: app.getVersion(),
     platform: process.platform,
     arch: process.arch,
     versions: { electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node },
-    backend: activeStatus(),
+    backend: connection.activeStatus(),
     userData: app.getPath("userData"),
   }));
 
-  handle("desktop:backend-status", () => activeStatus());
-  handle("desktop:backend-restart", () => retryActiveConnection());
-  handle("desktop:connection:get-config", () => connectionPublicConfig());
-  handle("desktop:connection:save-config", async (_event, payload = {}) => {
-    const mode = normalizeMode(payload && payload.mode);
-    const saved = saveConnectionConfig({
-      store: configStore,
-      tokenStore,
-      mode,
-      remoteUrl: payload && payload.remoteUrl,
-      token: payload && payload.token,
-      clearToken: Boolean(payload && payload.clearToken),
-      encryptionAvailable: Boolean(tokenStore && tokenStore.isEncryptionAvailable()),
-    });
-    if (!saved.ok) return saved;
-    connection = loadConnectionConfig({ store: configStore, tokenStore });
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainLoadedApp = false;
-      await mainWindow.loadFile(START_PAGE).catch(() => {});
-    }
-    remoteCheckSeq += 1;
-    const status = await applyConnectionMode();
-    return { ok: true, error: "", config: connectionPublicConfig(), status };
-  });
-  handle("desktop:connection:test", async (_event, payload = {}) => {
-    const url = payload && typeof payload.remoteUrl === "string" ? payload.remoteUrl : "";
-    const rawToken = payload && typeof payload.token === "string" ? payload.token.trim() : "";
-    const token = rawToken || connection.token;
-    const result = await checkRemoteHealth({ remoteUrl: url, token });
-    return {
-      ok: result.ok,
-      code: result.code,
-      status: result.status,
-      error: result.error ? { ...result.error, detail: redactToken(result.error.detail || "", token) } : null,
-    };
-  });
-  handle("desktop:connection:retry", () => retryActiveConnection());
+  handle("desktop:backend-status", () => connection.activeStatus());
+  handle("desktop:backend-restart", () => connection.retryActiveConnection());
+  handle("desktop:connection:get-config", () => connection.connectionPublicConfig());
+  handle("desktop:connection:save-config", async (_event, payload = {}) => connection.saveConfig(payload));
+  handle("desktop:connection:test", async (_event, payload = {}) => connection.testRemote(payload));
+  handle("desktop:connection:retry", () => connection.retryActiveConnection());
   handle("desktop:backend-pick-project", async () => {
-    if (isRemoteMode()) return activeStatus();
-    const dir = await chooseProjectFolder();
+    if (connection.isRemoteMode()) return connection.activeStatus();
+    const dir = await windows.chooseProjectFolder();
     if (!dir) return null;
     if (!isAgentRoot(dir)) {
-      await dialog.showMessageBox(mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined, {
+      await dialog.showMessageBox(mainWindowOrUndefined(), {
         type: "warning",
         title: "โฟลเดอร์ไม่ถูกต้อง",
         message: "โฟลเดอร์ที่เลือกไม่มี app/main.py และ web/index.html",
@@ -598,7 +140,7 @@ function registerIpc() {
       });
       return backend.getStatus();
     }
-    return restartBackendWithRoot(dir);
+    return windows.restartBackendWithRoot(dir);
   });
 
   handle("desktop:dialog:open-folder", async (event, options) => {
@@ -624,8 +166,8 @@ function registerIpc() {
 
   handle("desktop:window:open-session", (event, sessionId) => {
     if (!SESSION_ID_RE.test(String(sessionId || ""))) return false;
-    if (activeStatus().state !== "ready") return false;
-    return openSessionWindow(String(sessionId));
+    if (connection.activeStatus().state !== "ready") return false;
+    return windows.openSessionWindow(String(sessionId));
   });
 
   on("desktop:window:toggle-fullscreen", (event) => {
@@ -660,17 +202,17 @@ function registerIpc() {
   });
 
   handle("desktop:app:about", () => {
-    showAbout();
+    menu.showAbout();
     return true;
   });
 
   handle("desktop:app:open-logs", () => {
     const dir = path.dirname(backend.logFile);
     fs.mkdirSync(dir, { recursive: true });
-    return openPathSafe(dir);
+    return windows.openPathSafe(dir);
   });
 
-  handle("desktop:app:open-data", () => openPathSafe(path.join(backend.root, "data")));
+  handle("desktop:app:open-data", () => windows.openPathSafe(path.join(backend.root, "data")));
 
   on("desktop:app:set-badge", (_event, count) => {
     const n = clampBadge(count);
@@ -713,60 +255,57 @@ async function boot() {
         });
 
   backend = new BackendSupervisor({ root, userDataDir });
-  tokenStore = createTokenStore({ safeStorage, filePath: tokenFilePathFor(userDataDir) });
-  connection = loadConnectionConfig({ store: configStore, tokenStore });
-  if (process.env.PAR_REMOTE_URL) {
-    const envUrl = validateRemoteUrl(process.env.PAR_REMOTE_URL);
-    if (envUrl.ok) {
-      connection = { ...connection, mode: "remote", remoteUrl: envUrl.url, insecure: envUrl.insecure };
-    }
-  }
-  isTrustedSender = createSenderGuard({ getBackendOrigin: backendOrigin, shellFile: START_PAGE });
+  connection.initialize({ store: configStore, safeStorage, userDataDir });
+  isTrustedSender = createSenderGuard({
+    getBackendOrigin: () => connection.backendOrigin(),
+    shellFile: START_PAGE,
+  });
 
-  configureSessionSecurity(session.defaultSession, { getBackendOrigin: backendOrigin, getRemoteAuth: remoteAuth });
+  configureSessionSecurity(session.defaultSession, {
+    getBackendOrigin: () => connection.backendOrigin(),
+    getRemoteAuth: () => connection.remoteAuth(),
+  });
   registerIpc();
 
   backend.on("status", (status) => {
-    if (isRemoteMode()) return;
+    if (connection.isRemoteMode()) return;
     broadcastStatus({ ...status, mode: "local" });
-    if (status.state === "ready" && mainWindow && !mainWindow.isDestroyed() && !mainLoadedApp) {
-      loadAppInMainWindow();
+    if (status.state === "ready" && windows.getMainWindow() && !windows.getMainWindow().isDestroyed() && !windows.isAppLoaded()) {
+      windows.loadAppInMainWindow();
     }
   });
 
-  restoringSessions = configStore.getOpenSessions();
-  createMainWindow();
+  windows.setRestoringSessions(configStore.getOpenSessions());
+  windows.createMainWindow();
   trayController = createTray({
     assetsDir: ASSETS_DIR,
     actions: {
-      showMain,
-      toggleMain: menuActions.toggleMain,
-      command: sendToMain,
-      restartBackend: menuActions.restartBackend,
-      openDataFolder: menuActions.openDataFolder,
-      focusWindow,
-      quit: () => app.quit(),
+      showMain: menu.actions.showMain,
+      toggleMain: menu.actions.toggleMain,
+      command: menu.actions.command,
+      restartBackend: menu.actions.restartBackend,
+      openDataFolder: menu.actions.openDataFolder,
+      focusWindow: menu.actions.focusWindow,
+      quit: menu.actions.quit,
     },
-    getStatus: () => (backend || isRemoteMode() ? activeStatus() : null),
-    getWindows: getAllWindowsForMenu,
+    getStatus: () => (backend || connection.isRemoteMode() ? connection.activeStatus() : null),
+    getWindows: windows.getAllWindowsForMenu,
   });
-  refreshMenus();
+  menu.refreshMenus();
 
   backend.on("status", (status) => {
-    if (isRemoteMode()) return;
+    if (connection.isRemoteMode()) return;
     if (status.state === "ready") {
-      restoreSessionWindows();
-      const queued = pendingDeepLinks;
-      pendingDeepLinks = [];
-      for (const link of queued) handleDeepLink(link);
+      windows.restoreSessionWindows();
+      for (const link of windows.takeDeepLinks()) windows.handleDeepLink(link);
     }
   });
 
-  if (isRemoteMode()) {
+  if (connection.isRemoteMode()) {
     // Remote mode: skip spawning the local Python backend entirely.
-    connectRemote();
+    connection.connectRemote();
   } else {
-    refreshMainWorkspace();
+    windows.refreshMainWorkspace();
     backend.start().catch(() => {});
   }
 }
@@ -775,8 +314,8 @@ function startQuit() {
   if (quitStarted) return;
   quitStarted = true;
   try {
-    if (mainWindow && !mainWindow.isDestroyed()) saveWindowState(mainWindow);
-    persistOpenSessions();
+    windows.saveMainWindowState();
+    windows.persistOpenSessions();
   } catch {
     /* state persistence is best effort */
   }
@@ -795,25 +334,24 @@ const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
 } else {
-  const launchLink = findDeepLink(process.argv);
-  if (launchLink) pendingDeepLinks.push(launchLink);
+  windows.queueDeepLink(findDeepLink(process.argv));
 
   app.on("second-instance", (_event, argv) => {
     const link = findDeepLink(argv);
-    if (link) handleDeepLink(link);
-    else showMain();
+    if (link) windows.handleDeepLink(link);
+    else windows.showMain();
   });
 
   app.on("open-url", (event, url) => {
     event.preventDefault();
-    handleDeepLink(findDeepLink([url]));
+    windows.handleDeepLink(findDeepLink([url]));
   });
 
   app.on("window-all-closed", () => {
     if (process.platform !== "darwin") app.quit();
   });
 
-  app.on("activate", () => showMain());
+  app.on("activate", () => windows.showMain());
 
   app.on("before-quit", (event) => {
     if (allowQuit) return;
