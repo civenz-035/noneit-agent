@@ -94,7 +94,7 @@ def test_workspace_root_expands_home_variables(tmp_path: Path, monkeypatch: pyte
 
 def test_workspace_root_home_fallback_when_home_unset(monkeypatch: pytest.MonkeyPatch):
     # systemd units may run without HOME exported; `$HOME` must still expand.
-    import pwd
+    pwd = pytest.importorskip("pwd")
 
     expected_home = pwd.getpwuid(os.getuid()).pw_dir
     monkeypatch.delenv("HOME", raising=False)
