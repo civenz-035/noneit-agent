@@ -422,5 +422,6 @@ def static_app_root(root: Path, candidate: Path) -> Path:
 
 def rewrite_root_urls(text: str, prefix: str) -> str:
     """Point root-relative asset URLs (``/assets/...``) at the preview prefix."""
-    text = _ROOT_ATTR_RE.sub(lambda m: f"{m.group(1)}{m.group(2)}{prefix}", text)
-    return _ROOT_CSS_URL_RE.sub(lambda m: f"{m.group(1)}{prefix}", text)
+    base = prefix if prefix.endswith("/") else prefix + "/"
+    text = _ROOT_ATTR_RE.sub(lambda m: f"{m.group(1)}{m.group(2)}{base}", text)
+    return _ROOT_CSS_URL_RE.sub(lambda m: f"{m.group(1)}{base}", text)

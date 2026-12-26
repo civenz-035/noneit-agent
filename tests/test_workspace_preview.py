@@ -373,3 +373,16 @@ def test_detect_unstarted_when_workspace_is_package_dir(tmp_path: Path):
     assert detected["module"] == "app.main:app"
     assert detected["cwd"] == str(tmp_path)
     assert "app.main:app" in detected["command"]
+
+
+def test_rewrite_root_urls_adds_separator_when_prefix_lacks_slash():
+    from app.workspace.preview_detect import rewrite_root_urls
+
+    html = rewrite_root_urls(
+        '<a href="/assets/app.js">x</a><img src=\'/a.png\'>', "/preview/p1"
+    )
+    assert '/preview/p1/assets/app.js' in html
+    assert "/preview/p1/a.png" in html
+    css = rewrite_root_urls("body{background:url(/assets/bg.png)}", "/preview/p1")
+    assert "url(/preview/p1/assets/bg.png)" in css
+    assert rewrite_root_urls('<a href="/x">', "/preview/p1/") == '<a href="/preview/p1/x">'
