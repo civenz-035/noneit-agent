@@ -437,6 +437,8 @@ window.PAR_LOCALES.en = {
   "เริ่มอัตโนมัติเมื่อเปิด workspace": "Start automatically when the workspace opens",
   "ยังไม่มีพรีวิวให้แสดง": "Your build, brought to life.",
   "App preview": "App preview",
+  "URL พรีวิวว่างหรือชี้กลับมาที่หน้า /ui/ ของแอปเอง":
+    "The preview URL is empty or points back to the app's own /ui/ page",
   "พบแอป {framework} ที่ยังไม่ได้เริ่ม ({command})":
     "Found a {framework} app that is not running yet ({command})",
   "กำลังค้นหา UI ใน workspace…": "Looking for UI in the workspace…",
