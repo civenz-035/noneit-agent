@@ -207,6 +207,10 @@ class ManualNodeStore:
                 host = updates["host"].strip() if updates["host"] else ""
                 if not host:
                     raise ManualNodeError("host cannot be empty")
+                if host.lower() in ("localhost", "127.0.0.1", "::1", "0.0.0.0"):
+                    raise ManualNodeError(
+                        "host must be a remote address; loopback addresses are not allowed"
+                    )
                 existing["host"] = host
             
             if "port" in updates:
