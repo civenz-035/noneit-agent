@@ -326,6 +326,94 @@
         display: none;
       }
 
+      .conn-form {
+        display: grid;
+        gap: var(--space-3);
+        margin-top: var(--space-3);
+      }
+
+      .conn-modes {
+        border: 0;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 6px;
+      }
+
+      .conn-modes legend {
+        margin-bottom: 4px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      .conn-modes label,
+      .conn-check {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 14px;
+      }
+
+      .conn-field {
+        display: grid;
+        gap: 6px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      .conn-field input {
+        width: 100%;
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: inherit;
+        font: inherit;
+        font-size: 14px;
+      }
+
+      .conn-token-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .conn-token-row input {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .conn-token-toggle {
+        flex: 0 0 auto;
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid var(--border-strong);
+        background: var(--surface);
+        color: var(--text);
+        font: inherit;
+        font-size: 13px;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+
+      .conn-token-toggle:hover {
+        background: var(--hover);
+      }
+
+      .conn-hint {
+        margin: 0;
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      #st-conn-result[data-ok="true"] {
+        color: var(--accent);
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
       .actions {
         display: flex;
         flex-wrap: wrap;
@@ -540,7 +628,7 @@
             <span class="pulse" id="st-pulse" aria-hidden="true"></span>
             <div>
               <p class="panel-title" id="st-state-text">กำลังเริ่มเซิร์ฟเวอร์ในเครื่อง</p>
-              <p class="panel-sub">ทุกอย่างทำงานบนเครื่องนี้ผ่าน 127.0.0.1 เท่านั้น</p>
+              <p class="panel-sub" id="st-panel-sub">ทุกอย่างทำงานบนเครื่องนี้ผ่าน 127.0.0.1 เท่านั้น</p>
             </div>
           </div>
           <div class="progress" aria-hidden="true"><div class="progress-bar"></div></div>
@@ -549,13 +637,16 @@
             <li data-phase="port"><span class="tick" aria-hidden="true">2</span>เปิดพอร์ตว่างในเครื่อง</li>
             <li data-phase="boot"><span class="tick" aria-hidden="true">3</span>เริ่มเซิร์ฟเวอร์และรอระบบตอบสนอง</li>
           </ol>
+          <div class="actions">
+            <button class="btn-secondary" id="st-open-connection" type="button">เชื่อมต่อเซิร์ฟเวอร์ระยะไกล…</button>
+          </div>
         </div>
 
         <div class="panel" id="st-error" role="alert" hidden>
           <div class="panel-head">
             <span class="pulse err" aria-hidden="true"></span>
             <div>
-              <p class="panel-title">ยังเปิดเซิร์ฟเวอร์ไม่สำเร็จ</p>
+              <p class="panel-title" id="st-error-title">ยังเปิดเซิร์ฟเวอร์ไม่สำเร็จ</p>
               <p class="panel-sub">หน้าจอทำงานจะเปิดให้อัตโนมัติทันทีที่เซิร์ฟเวอร์พร้อม</p>
             </div>
           </div>
@@ -563,6 +654,8 @@
           <pre class="error-detail" id="st-error-detail" hidden></pre>
           <div class="actions">
             <button class="btn-primary" id="st-retry" type="button">ลองอีกครั้ง</button>
+            <button class="btn-secondary" id="st-edit-connection" type="button" hidden>แก้ไข URL / โทเค็น</button>
+            <button class="btn-secondary" id="st-switch-local" type="button" hidden>กลับไปใช้เซิร์ฟเวอร์ในเครื่อง</button>
             <button class="btn-secondary" id="st-pick-project" type="button">เลือกโฟลเดอร์โปรเจกต์…</button>
             <button class="btn-secondary" id="st-open-logs" type="button">เปิดบันทึกเซิร์ฟเวอร์</button>
           </div>
@@ -570,6 +663,42 @@
             ครั้งแรกในเครื่องนี้ รัน <code>install.bat</code> (Windows) หรือ <code>./install.sh</code> (macOS/Linux)
             ในโฟลเดอร์โปรเจกต์ก่อนหนึ่งครั้ง แล้วกด “ลองอีกครั้ง”
           </p>
+        </div>
+
+        <div class="panel" id="st-connection" role="dialog" aria-labelledby="st-connection-title" hidden>
+          <div class="panel-head">
+            <span class="pulse" aria-hidden="true"></span>
+            <div>
+              <p class="panel-title" id="st-connection-title">ตั้งค่าการเชื่อมต่อเซิร์ฟเวอร์</p>
+              <p class="panel-sub">เลือกใช้เซิร์ฟเวอร์ในเครื่องนี้ หรือเชื่อมต่อเซิร์ฟเวอร์ระยะไกลผ่าน URL และโทเค็น</p>
+            </div>
+          </div>
+          <form id="st-connection-form" class="conn-form">
+            <fieldset class="conn-modes">
+              <legend>โหมดการเชื่อมต่อ</legend>
+              <label><input type="radio" name="st-conn-mode" id="st-conn-mode-local" value="local" checked /> เซิร์ฟเวอร์ในเครื่อง (local)</label>
+              <label><input type="radio" name="st-conn-mode" id="st-conn-mode-remote" value="remote" /> เซิร์ฟเวอร์ระยะไกล (remote)</label>
+            </fieldset>
+            <label class="conn-field">
+              <span>URL ของเซิร์ฟเวอร์ระยะไกล</span>
+              <input type="url" id="st-conn-url" placeholder="https://example.com" autocomplete="off" spellcheck="false" />
+            </label>
+            <div class="conn-field">
+              <label for="st-conn-token">โทเค็นการเข้าถึง (ไม่บังคับ)</label>
+              <div class="conn-token-row">
+                <input type="password" id="st-conn-token" placeholder="เว้นว่างถ้าเซิร์ฟเวอร์ไม่ได้ตั้งโทเค็น" autocomplete="off" />
+                <button class="conn-token-toggle" id="st-conn-token-toggle" type="button" aria-controls="st-conn-token" aria-pressed="false">แสดง</button>
+              </div>
+            </div>
+            <p class="conn-hint" id="st-conn-token-state"></p>
+            <label class="conn-check"><input type="checkbox" id="st-conn-clear-token" /> ลบโทเค็นที่บันทึกไว้</label>
+            <p class="error-message" id="st-conn-result" hidden></p>
+            <div class="actions">
+              <button class="btn-primary" id="st-conn-save" type="submit">บันทึกแล้วเชื่อมต่อ</button>
+              <button class="btn-secondary" id="st-conn-test" type="button">ทดสอบการเชื่อมต่อ</button>
+              <button class="btn-secondary" id="st-conn-cancel" type="button">ปิด</button>
+            </div>
+          </form>
         </div>
       </section>
 

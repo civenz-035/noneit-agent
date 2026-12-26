@@ -124,6 +124,8 @@ function buildMenuTemplate({ platform = process.platform, windows = [], actions 
   template.push({
     label: "ช่วยเหลือ",
     submenu: [
+      { label: "ตั้งค่าการเชื่อมต่อเซิร์ฟเวอร์…", click: () => actions.connectionSettings() },
+      { type: "separator" },
       { label: "รีสตาร์ตเซิร์ฟเวอร์", click: () => actions.restartBackend() },
       { label: "เปิดโฟลเดอร์บันทึก", click: () => actions.openLogsFolder() },
       { type: "separator" },

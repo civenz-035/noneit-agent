@@ -31,4 +31,48 @@ function originOf(url) {
   }
 }
 
-module.exports = { APP_CSP, APP_ORIGIN_PERMISSIONS, originOf };
+function wsOriginOf(origin) {
+  try {
+    const parsed = new URL(origin);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    parsed.protocol = parsed.protocol === "https:" ? "wss:" : "ws:";
+    return parsed.origin;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * CSP scoped to the active backend origin (local 127.0.0.1:port or the
+ * configured remote server). No wildcard origins: only `'self'`, the active
+ * origin and its WebSocket counterpart are allowed for network and embeds.
+ */
+const WEB_PROTOCOLS = new Set(["http:", "https:"]);
+
+function buildAppCsp(origin) {
+  let parsed;
+  try {
+    parsed = new URL(origin);
+  } catch {
+    return APP_CSP;
+  }
+  if (!parsed.hostname || !WEB_PROTOCOLS.has(parsed.protocol)) return APP_CSP;
+  const httpOrigin = parsed.origin;
+  const wsOrigin = wsOriginOf(httpOrigin);
+  return [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com",
+    "style-src 'self' 'unsafe-inline'",
+    `img-src 'self' data: blob: ${httpOrigin}`,
+    `media-src 'self' data: blob: ${httpOrigin}`,
+    "font-src 'self' data:",
+    `connect-src 'self' ${httpOrigin}${wsOrigin ? ` ${wsOrigin}` : ""}`,
+    `frame-src 'self' blob: data: ${httpOrigin}`,
+    "worker-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    `form-action 'self' ${httpOrigin}`,
+  ].join("; ");
+}
+
+module.exports = { APP_CSP, APP_ORIGIN_PERMISSIONS, originOf, wsOriginOf, buildAppCsp };

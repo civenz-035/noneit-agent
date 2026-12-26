@@ -59,6 +59,7 @@ function buildCommands({ platform = process.platform } = {}) {
     { id: "toggle-fullscreen", group: "หน้าตา", title: "เต็มหน้าจอ", subtitle: "ขยายพื้นที่ทำงานทั้งหน้าจอ", shortcut: platform === "darwin" ? "⌃⌘F" : "F11", keywords: ["fullscreen", "เต็มจอ"] },
     { id: "reload", group: "ระบบ", title: "โหลดหน้าใหม่", subtitle: "รีเฟรชหน้าจอโดยไม่ปิดเซิร์ฟเวอร์", shortcut: `${mod} R`, keywords: ["reload", "refresh", "รีเฟรช"] },
     { id: "restart-backend", group: "ระบบ", title: "รีสตาร์ตเซิร์ฟเวอร์", subtitle: "ปิดและเปิดเซิร์ฟเวอร์ในเครื่องใหม่", keywords: ["restart", "server", "backend", "เซิร์ฟเวอร์"] },
+    { id: "connection-settings", group: "ระบบ", title: "ตั้งค่าการเชื่อมต่อเซิร์ฟเวอร์…", subtitle: "เปลี่ยนโหมด local/remote, URL และโทเค็น", keywords: ["connection", "remote", "server", "url", "token", "ระยะไกล", "เชื่อมต่อ"] },
     { id: "open-logs", group: "ระบบ", title: "เปิดโฟลเดอร์บันทึก", subtitle: "ดูไฟล์ log ของเซิร์ฟเวอร์", keywords: ["logs", "log", "บันทึก"] },
     { id: "new-session-window", group: "หน้าต่าง", title: "เปิดเซสชันนี้ในหน้าต่างใหม่", subtitle: "แยกงานปัจจุบันออกเป็นหน้าต่างงานต่างหาก", keywords: ["window", "new window", "หน้าต่าง"] },
     { id: "about", group: "ช่วยเหลือ", title: "เกี่ยวกับ NoneIT Agent", subtitle: "เวอร์ชันแอปและสถานะเซิร์ฟเวอร์", keywords: ["about", "version", "เกี่ยวกับ"] },

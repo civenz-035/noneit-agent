@@ -109,6 +109,24 @@ class DesktopConfigStore {
   saveOpenSessions(list) {
     this.set("openSessions", (list || []).slice(0, 5));
   }
+
+  getConnectionMode() {
+    return this.get("connectionMode", "local") === "remote" ? "remote" : "local";
+  }
+
+  setConnectionMode(mode) {
+    if (mode !== "local" && mode !== "remote") throw new Error("invalid connection mode");
+    return this.set("connectionMode", mode);
+  }
+
+  getRemoteServerUrl() {
+    const raw = this.get("remoteServerUrl", "");
+    return typeof raw === "string" ? raw : "";
+  }
+
+  setRemoteServerUrl(url) {
+    return this.set("remoteServerUrl", typeof url === "string" ? url : "");
+  }
 }
 
 module.exports = {

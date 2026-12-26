@@ -114,7 +114,20 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 
 On Windows, `./run.ps1` exports `.env` and starts the same server. The live smoke test is `python scripts/smoke_e2e.py http://127.0.0.1:8000` against a running server.
 
-Key docs: `AGENTS.md` (contributor rules and code layout), `docs/` (CLI, voice, workspace), `whatsapp-gateway/README.md` (Baileys bridge).
+Key docs: `AGENTS.md` (contributor rules and code layout), `docs/` (CLI, voice, workspace), `desktop/README.md` (Electron desktop app, local and remote server mode), `whatsapp-gateway/README.md` (Baileys bridge).
+
+### Desktop app
+
+The Electron shell lives in `desktop/`. It runs the same `web/` UI and, by default, starts the local Python backend itself. It can also connect to a remote NoneIT Agent server (**Help → ตั้งค่าการเชื่อมต่อเซิร์ฟเวอร์…**) without starting a local backend.
+
+```bash
+npm --prefix desktop ci      # install Electron dependencies
+npm --prefix desktop start   # run the desktop app
+npm --prefix desktop test    # desktop unit tests
+npm --prefix desktop run check
+```
+
+See `desktop/README.md` for remote mode, token storage, URL rules and troubleshooting.
 
 ### Maintainer: Building and Releasing
 

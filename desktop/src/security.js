@@ -2,14 +2,15 @@
 
 const { shell } = require("electron");
 const { isSafeExternalUrl } = require("./lib/ipc-guard");
-const { APP_CSP, APP_ORIGIN_PERMISSIONS, originOf } = require("./lib/security-policy");
+const { APP_CSP, APP_ORIGIN_PERMISSIONS, originOf, buildAppCsp } = require("./lib/security-policy");
+const { authHeaderFor } = require("./lib/connection");
 
 /**
  * Session-level policy: deny every permission request except the few the agent
  * UI needs (microphone for voice input, clipboard write, notifications) and
  * only for the local backend origin. Adds a CSP header to the backend pages.
  */
-function configureSessionSecurity(session, { getBackendOrigin }) {
+function configureSessionSecurity(session, { getBackendOrigin, getRemoteAuth }) {
   const allowed = (wc, permission, requestingOrigin) => {
     const backend = getBackendOrigin();
     if (!backend) return false;
@@ -34,10 +35,21 @@ function configureSessionSecurity(session, { getBackendOrigin }) {
     callback({
       responseHeaders: {
         ...details.responseHeaders,
-        "Content-Security-Policy": [APP_CSP],
+        "Content-Security-Policy": [buildAppCsp(backend)],
       },
     });
   });
+
+  if (typeof getRemoteAuth === "function") {
+    session.webRequest.onBeforeSendHeaders((details, callback) => {
+      const auth = getRemoteAuth();
+      const header = auth ? authHeaderFor(details.url, auth) : null;
+      if (header) {
+        details.requestHeaders.Authorization = header;
+      }
+      callback({ requestHeaders: details.requestHeaders });
+    });
+  }
 }
 
 /** Navigation policy per window: stay on the local backend, send the rest to the browser. */
@@ -66,4 +78,4 @@ function hardenWebContents(webContents, { getBackendOrigin }) {
   });
 }
 
-module.exports = { APP_CSP, APP_ORIGIN_PERMISSIONS, configureSessionSecurity, hardenWebContents, originOf };
+module.exports = { APP_CSP, APP_ORIGIN_PERMISSIONS, configureSessionSecurity, hardenWebContents, originOf, buildAppCsp };

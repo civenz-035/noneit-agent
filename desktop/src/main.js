@@ -2,7 +2,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
-const { app, BrowserWindow, Menu, dialog, ipcMain, shell, session, screen } = require("electron");
+const { app, BrowserWindow, Menu, dialog, ipcMain, shell, session, screen, safeStorage } = require("electron");
 const { BackendSupervisor } = require("./lib/backend");
 const { readEnvFile } = require("./lib/env-file");
 const { isAgentRoot, resolveProjectRoot } = require("./lib/backend-paths");
@@ -12,6 +12,19 @@ const { findDeepLink, PROTOCOL } = require("./lib/deep-link");
 const { createSenderGuard, sanitizeDialogOptions, isSafeExternalUrl, clampBadge } = require("./lib/ipc-guard");
 const { configureSessionSecurity, hardenWebContents, originOf } = require("./security");
 const { createTray } = require("./tray");
+const {
+  validateRemoteUrl,
+  normalizeMode,
+  buildAuthHeaders,
+  checkRemoteHealth,
+  createTokenStore,
+  tokenFilePathFor,
+  loadConnectionConfig,
+  saveConnectionConfig,
+  publicConnectionConfig,
+  activeOriginFor,
+  redactToken,
+} = require("./lib/connection");
 
 const DEV_ROOT = path.resolve(__dirname, "..", "..");
 const ASSETS_DIR = path.join(__dirname, "..", "assets");
@@ -31,12 +44,155 @@ let restoringSessions = [];
 let allowQuit = false;
 let quitStarted = false;
 
+/** Remote connection state: "local"|"remote", normalized URL and token (main process only). */
+let tokenStore = null;
+let connection = { mode: "local", remoteUrl: "", token: "", hasToken: false, insecure: false };
+let remoteStatus = null;
+let remoteCheckSeq = 0;
+
 /** Work windows opened for individual sessions, keyed by BrowserWindow id. */
 const workWindows = new Map();
 let nextWorkId = 1;
 
+function isRemoteMode() {
+  return connection.mode === "remote";
+}
+
+/** Base URL of the backend the UI currently talks to (local server or configured remote). */
+function activeBaseUrl() {
+  if (isRemoteMode()) return connection.remoteUrl || "";
+  return backend && backend.url ? backend.url : "";
+}
+
 function backendOrigin() {
-  return backend && backend.url ? originOf(backend.url) : null;
+  return activeOriginFor({
+    mode: connection.mode,
+    remoteUrl: connection.remoteUrl,
+    localUrl: backend && backend.url ? backend.url : "",
+  });
+}
+
+function remoteAuth() {
+  if (!isRemoteMode() || !connection.token || !connection.remoteUrl) return null;
+  const origin = activeOriginFor({ mode: "remote", remoteUrl: connection.remoteUrl });
+  return origin ? { origin, token: connection.token } : null;
+}
+
+function authHeadersFor(url) {
+  if (!isRemoteMode() || !connection.token) return {};
+  try {
+    const origin = activeOriginFor({ mode: "remote", remoteUrl: connection.remoteUrl });
+    return origin && new URL(url).origin === origin ? buildAuthHeaders(connection.token) : {};
+  } catch {
+    return {};
+  }
+}
+
+function activeStatus() {
+  if (isRemoteMode()) {
+    return (
+      remoteStatus || {
+        state: "starting",
+        phase: "remote",
+        port: null,
+        url: connection.remoteUrl || null,
+        error: null,
+        mode: "remote",
+      }
+    );
+  }
+  const status = backend ? backend.getStatus() : { state: "stopped", phase: null, port: null, url: null, error: null };
+  return { ...status, mode: "local" };
+}
+
+function connectionPublicConfig() {
+  return publicConnectionConfig(connection, {
+    encryptionAvailable: Boolean(tokenStore && tokenStore.isEncryptionAvailable()),
+  });
+}
+
+function setRemoteStatus(patch) {
+  remoteStatus = {
+    state: "starting",
+    phase: "remote",
+    port: null,
+    url: connection.remoteUrl || null,
+    error: null,
+    mode: "remote",
+    ...patch,
+  };
+  broadcastStatus(remoteStatus);
+  return remoteStatus;
+}
+
+async function connectRemote() {
+  const seq = ++remoteCheckSeq;
+  if (!validateRemoteUrl(connection.remoteUrl).ok) {
+    return setRemoteStatus({
+      state: "error",
+      phase: null,
+      error: {
+        code: "invalid",
+        message: "ยังไม่ได้ตั้งค่า URL ของเซิร์ฟเวอร์ระยะไกล",
+        detail: "กรอก URL เช่น https://example.com หรือ http://127.0.0.1:8137",
+      },
+    });
+  }
+  // Show the start page (with progress) while the health check runs.
+  if (mainWindow && !mainWindow.isDestroyed() && mainLoadedApp) {
+    mainLoadedApp = false;
+    await mainWindow.loadFile(START_PAGE).catch(() => {});
+  }
+  setRemoteStatus({ state: "starting", phase: "remote", error: null });
+  const result = await checkRemoteHealth({ remoteUrl: connection.remoteUrl, token: connection.token });
+  if (seq !== remoteCheckSeq) return activeStatus();
+  if (!result.ok) {
+    return setRemoteStatus({
+      state: "error",
+      phase: null,
+      error: {
+        code: result.error.code,
+        message: result.error.message,
+        detail: redactToken(result.error.detail || "", connection.token),
+      },
+    });
+  }
+  setRemoteStatus({ state: "ready", phase: "ready", error: null });
+  if (mainWindow && !mainWindow.isDestroyed() && !mainLoadedApp) loadAppInMainWindow();
+  restoreSessionWindows();
+  const queued = pendingDeepLinks;
+  pendingDeepLinks = [];
+  for (const link of queued) handleDeepLink(link);
+  return activeStatus();
+}
+
+async function retryActiveConnection() {
+  if (isRemoteMode()) {
+    if (mainWindow && !mainWindow.isDestroyed() && !mainLoadedApp) {
+      await mainWindow.loadFile(START_PAGE).catch(() => {});
+    }
+    return connectRemote();
+  }
+  return backend.restart();
+}
+
+/** Start whichever backend the saved connection mode points at (used on boot and after settings save). */
+async function applyConnectionMode() {
+  remoteCheckSeq += 1;
+  if (isRemoteMode()) {
+    if (backend && backend.state !== "stopped") await backend.stop().catch(() => {});
+    return connectRemote();
+  }
+  remoteStatus = null;
+  broadcastStatus(activeStatus());
+  if (backend) {
+    if (backend.state === "ready" || backend.state === "starting") {
+      await backend.restart().catch(() => {});
+    } else {
+      await backend.start().catch(() => {});
+    }
+  }
+  return activeStatus();
 }
 
 function saveWindowState(win, store) {
@@ -179,12 +335,13 @@ const menuActions = {
     openPathSafe(dir);
   },
   restartBackend: async () => {
-    const status = await backend.restart();
+    const status = await retryActiveConnection();
     if (status.state === "ready" && mainWindow && !mainWindow.isDestroyed()) {
       if (mainLoadedApp) mainWindow.webContents.reload();
       else loadAppInMainWindow();
     }
   },
+  connectionSettings: () => sendToMain("connection-settings"),
   about: showAbout,
   quit: () => app.quit(),
   focusWindow,
@@ -199,9 +356,14 @@ const menuActions = {
 };
 
 function showAbout() {
-  const status = backend.getStatus();
-  const serverLine =
-    status.state === "ready"
+  const status = activeStatus();
+  const serverLine = isRemoteMode()
+    ? status.state === "ready"
+      ? `เชื่อมต่อเซิร์ฟเวอร์ระยะไกล ${connection.remoteUrl}`
+      : status.state === "error"
+        ? `ปัญหา: ${status.error && status.error.message}`
+        : "กำลังเชื่อมต่อเซิร์ฟเวอร์ระยะไกล"
+    : status.state === "ready"
       ? `ทำงานที่ 127.0.0.1:${status.port}`
       : status.state === "error"
         ? `มีปัญหา: ${status.error && status.error.message}`
@@ -252,16 +414,19 @@ function createMainWindow() {
 }
 
 function loadAppInMainWindow() {
-  if (!mainWindow || mainWindow.isDestroyed() || !backend.url) return;
+  const base = activeBaseUrl();
+  if (!mainWindow || mainWindow.isDestroyed() || !base) return;
   mainLoadedApp = true;
-  mainWindow.loadURL(`${backend.url}/ui/`);
+  mainWindow.loadURL(`${base}/ui/`);
   refreshMainWorkspace();
 }
 
 async function refreshMainWorkspace() {
-  if (!backend.url) return;
+  const base = activeBaseUrl();
+  if (!base) return;
   try {
-    const res = await fetch(`${backend.url}/api/agent/workspace/root`, { signal: AbortSignal.timeout(2500) });
+    const target = `${base}/api/agent/workspace/root`;
+    const res = await fetch(target, { headers: authHeadersFor(target), signal: AbortSignal.timeout(2500) });
     if (res.ok) {
       const data = await res.json();
       if (data && data.root) {
@@ -316,8 +481,9 @@ function openSessionWindow(sessionId, { bounds: explicitBounds } = {}) {
     sessionId,
     title: `งาน ${sessionId.slice(0, 10)}`,
   });
-  if (backend.url) {
-    win.loadURL(`${backend.url}/ui/?session=${encodeURIComponent(sessionId)}`);
+  const base = activeBaseUrl();
+  if (base) {
+    win.loadURL(`${base}/ui/?session=${encodeURIComponent(sessionId)}`);
   }
   refreshMenus();
   return true;
@@ -347,7 +513,7 @@ function persistOpenSessions() {
 function handleDeepLink(link) {
   if (!link) return;
   if (link.action === "session") {
-    if (backend && backend.state === "ready") openSessionWindow(link.sessionId);
+    if (activeStatus().state === "ready") openSessionWindow(link.sessionId);
     else restoringSessions.push({ sessionId: link.sessionId, bounds: null });
   } else if (link.action === "new") {
     sendToMain("new-chat");
@@ -377,13 +543,49 @@ function registerIpc() {
     platform: process.platform,
     arch: process.arch,
     versions: { electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node },
-    backend: backend.getStatus(),
+    backend: activeStatus(),
     userData: app.getPath("userData"),
   }));
 
-  handle("desktop:backend-status", () => backend.getStatus());
-  handle("desktop:backend-restart", () => backend.restart());
+  handle("desktop:backend-status", () => activeStatus());
+  handle("desktop:backend-restart", () => retryActiveConnection());
+  handle("desktop:connection:get-config", () => connectionPublicConfig());
+  handle("desktop:connection:save-config", async (_event, payload = {}) => {
+    const mode = normalizeMode(payload && payload.mode);
+    const saved = saveConnectionConfig({
+      store: configStore,
+      tokenStore,
+      mode,
+      remoteUrl: payload && payload.remoteUrl,
+      token: payload && payload.token,
+      clearToken: Boolean(payload && payload.clearToken),
+      encryptionAvailable: Boolean(tokenStore && tokenStore.isEncryptionAvailable()),
+    });
+    if (!saved.ok) return saved;
+    connection = loadConnectionConfig({ store: configStore, tokenStore });
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainLoadedApp = false;
+      await mainWindow.loadFile(START_PAGE).catch(() => {});
+    }
+    remoteCheckSeq += 1;
+    const status = await applyConnectionMode();
+    return { ok: true, error: "", config: connectionPublicConfig(), status };
+  });
+  handle("desktop:connection:test", async (_event, payload = {}) => {
+    const url = payload && typeof payload.remoteUrl === "string" ? payload.remoteUrl : "";
+    const rawToken = payload && typeof payload.token === "string" ? payload.token.trim() : "";
+    const token = rawToken || connection.token;
+    const result = await checkRemoteHealth({ remoteUrl: url, token });
+    return {
+      ok: result.ok,
+      code: result.code,
+      status: result.status,
+      error: result.error ? { ...result.error, detail: redactToken(result.error.detail || "", token) } : null,
+    };
+  });
+  handle("desktop:connection:retry", () => retryActiveConnection());
   handle("desktop:backend-pick-project", async () => {
+    if (isRemoteMode()) return activeStatus();
     const dir = await chooseProjectFolder();
     if (!dir) return null;
     if (!isAgentRoot(dir)) {
@@ -422,7 +624,7 @@ function registerIpc() {
 
   handle("desktop:window:open-session", (event, sessionId) => {
     if (!SESSION_ID_RE.test(String(sessionId || ""))) return false;
-    if (backend.state !== "ready") return false;
+    if (activeStatus().state !== "ready") return false;
     return openSessionWindow(String(sessionId));
   });
 
@@ -511,13 +713,22 @@ async function boot() {
         });
 
   backend = new BackendSupervisor({ root, userDataDir });
+  tokenStore = createTokenStore({ safeStorage, filePath: tokenFilePathFor(userDataDir) });
+  connection = loadConnectionConfig({ store: configStore, tokenStore });
+  if (process.env.PAR_REMOTE_URL) {
+    const envUrl = validateRemoteUrl(process.env.PAR_REMOTE_URL);
+    if (envUrl.ok) {
+      connection = { ...connection, mode: "remote", remoteUrl: envUrl.url, insecure: envUrl.insecure };
+    }
+  }
   isTrustedSender = createSenderGuard({ getBackendOrigin: backendOrigin, shellFile: START_PAGE });
 
-  configureSessionSecurity(session.defaultSession, { getBackendOrigin: backendOrigin });
+  configureSessionSecurity(session.defaultSession, { getBackendOrigin: backendOrigin, getRemoteAuth: remoteAuth });
   registerIpc();
 
   backend.on("status", (status) => {
-    broadcastStatus(status);
+    if (isRemoteMode()) return;
+    broadcastStatus({ ...status, mode: "local" });
     if (status.state === "ready" && mainWindow && !mainWindow.isDestroyed() && !mainLoadedApp) {
       loadAppInMainWindow();
     }
@@ -536,12 +747,13 @@ async function boot() {
       focusWindow,
       quit: () => app.quit(),
     },
-    getStatus: () => (backend ? backend.getStatus() : null),
+    getStatus: () => (backend || isRemoteMode() ? activeStatus() : null),
     getWindows: getAllWindowsForMenu,
   });
   refreshMenus();
 
   backend.on("status", (status) => {
+    if (isRemoteMode()) return;
     if (status.state === "ready") {
       restoreSessionWindows();
       const queued = pendingDeepLinks;
@@ -550,8 +762,13 @@ async function boot() {
     }
   });
 
-  refreshMainWorkspace();
-  backend.start().catch(() => {});
+  if (isRemoteMode()) {
+    // Remote mode: skip spawning the local Python backend entirely.
+    connectRemote();
+  } else {
+    refreshMainWorkspace();
+    backend.start().catch(() => {});
+  }
 }
 
 function startQuit() {

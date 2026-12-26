@@ -4,7 +4,8 @@
  */
 
 export type BackendState = "stopped" | "starting" | "ready" | "error";
-export type BackendPhase = "python" | "port" | "boot" | "ready" | null;
+export type BackendPhase = "python" | "port" | "boot" | "remote" | "ready" | null;
+export type ConnectionMode = "local" | "remote";
 
 export interface BackendStatus {
   state: BackendState;
@@ -15,6 +16,8 @@ export interface BackendStatus {
   pid: number | null;
   logFile: string;
   projectRoot: string;
+  mode?: ConnectionMode;
+  insecure?: boolean;
 }
 
 export interface DesktopInfo {
@@ -39,7 +42,49 @@ export type DesktopCommand =
   | "focus-prompt"
   | "open-workspace"
   | "open-settings"
-  | "toggle-theme";
+  | "toggle-theme"
+  | "connection-settings"
+  | "restart-backend";
+
+export interface ConnectionConfig {
+  mode: ConnectionMode;
+  remoteUrl: string;
+  hasToken: boolean;
+  insecure: boolean;
+  encryptionAvailable: boolean;
+}
+
+export interface ConnectionSaveInput {
+  mode?: ConnectionMode;
+  remoteUrl?: string;
+  token?: string;
+  clearToken?: boolean;
+}
+
+export interface ConnectionSaveResult {
+  ok: boolean;
+  error: string;
+  config: ConnectionConfig;
+  status?: BackendStatus;
+}
+
+export interface ConnectionTestInput {
+  remoteUrl?: string;
+  token?: string;
+}
+
+export interface ConnectionTestResult {
+  ok: boolean;
+  code: string;
+  status: number;
+  error: { code: string; message: string; detail: string } | null;
+}
+
+export interface ConnectionError {
+  code: string;
+  message: string;
+  detail: string;
+}
 
 export interface ParDesktop {
   readonly isDesktop: true;
@@ -50,6 +95,12 @@ export interface ParDesktop {
     restart(): Promise<BackendStatus>;
     pickProject(): Promise<BackendStatus | null>;
     onStatus(callback: (status: BackendStatus) => void): () => void;
+  };
+  readonly connection: {
+    getConfig(): Promise<ConnectionConfig>;
+    saveConfig(config: ConnectionSaveInput): Promise<ConnectionSaveResult>;
+    test(config: ConnectionTestInput): Promise<ConnectionTestResult>;
+    retry(): Promise<BackendStatus>;
   };
   readonly dialogs: {
     openFolder(options?: DialogOptions): Promise<string | null>;
