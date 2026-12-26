@@ -1,9 +1,9 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-26 01:01 · commit `871c469` (master)
-> **Dirty files:** 0 · **Last commit:** fix(workspace): env HOME fallback, node-mesh error, SSH preview, workspace endpoint 2026-12-26
-> **Tests:** 481 passed
+> **Updated:** 2026-12-26 08:58 · commit `c91d21d` (master)
+> **Dirty files:** 2 · **Last commit:** test: skip POSIX pwd fallback test on Windows
+> **Tests:** 480 passed, 1 skipped
 <!-- HANDOFF:FACTS:END -->
 
 ## Current Status
@@ -49,6 +49,7 @@
 
 ## Changelog
 
+- 2026-12-26 test: skip POSIX `pwd` fallback test on Windows via `pytest.importorskip("pwd")` (`c91d21d`; pytest **480 passed, 1 skipped**; Chrome `/ui/` at `8137` verified 0 console errors, 0 failed network requests, workspace picker / SSH servers / Preview panel OK)
 - 2026-12-26 fix(workspace): `$HOME` expansion fallback, clear missing-node-mesh error, `GET /api/agent/workspace` backend report, SSH static Preview via backend, `termux.node.env` template, `PRIVATE_OPS.md` (pytest 481 passed, `npm run build` passed; real SSH preview/dice-lab not verified)
 
 - 2026-12-26 fix(ui): clamp composer Mode/Worker dropdown menus inside viewport on tablet/mobile and fix mobile pill/attach spacing (`e7428b7`, Chrome 1280×800 / 768×1024 / 390×844 verified 0 errors)
