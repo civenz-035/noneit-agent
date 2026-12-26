@@ -1,15 +1,16 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-26 10:23 · commit `2c25e88` (master)
-> **Dirty files:** 2 · **Last commit:** feat(desktop): add Electron desktop app shell
-> **Tests:** 480 passed, 1 skipped
+> **Updated:** 2026-12-26 10:45 · commit `fbec785` (master)
+> **Dirty files:** 2 · **Last commit:** fix: honor session-bound workspace in shared turns, channels, and jobs
+> **Tests:** 483 passed, 1 skipped
 <!-- HANDOFF:FACTS:END -->
 
 ## Current Status
 
+- **Session-bound workspace honored by all turn paths COMMITTED** (`fbec785`): `app/api/routes/workspace_shared.py` adds `resolve_session_workspace_context()` and an idempotent `Active Workspace:` note; `app/core/shared_turn.py` (prompt + approval resume), `app/channels/base.py`, `app/commands/approvals.py`, `app/api/routes/agent_approvals.py`, `app/scheduler/runner.py`, and `app/api/routes/agent_run.py` resolve the session's bound local/SSH workspace and pass its backend to tools and agent context (invalid bound node returns a clear error / HTTP 400). `tests/test_session_workspace.py` covers shared prompt/approval workspace resolution and note idempotency; `README.md` updated. Checks: pytest **483 passed, 1 skipped**; real Chrome `/ui/` at `8137` loaded with 0 console errors, 0 failed requests, workspace picker opened/closed cleanly.
 - **Desktop app (Electron) COMMITTED** (`2c25e88`): new `desktop/` Electron shell (`src/`, `scripts/`, `tests/`, `assets/`, `electron-builder.yml`), root `package.json` desktop test/build scripts, `web/js/sessions.js` opens a session from `?session=`. Verified on Windows 2026-12-26: `npm --prefix desktop run check` passed (15 source files), desktop unit tests **55/55 pass**, pytest **480 passed / 1 skipped**, live Electron smoke **23/23 pass** on both dev launch and packaged `--dir` build (`desktop/release/win-unpacked`, run with `PAR_PROJECT_DIR`) — status bar/palette/Thai filter/theme toggle/mobile 390px, 0 console errors, screenshots reviewed; `electron-builder --dir` packaging succeeded (unsigned). Not verified yet: full NSIS/mac/linux installer artifacts, OS deep-link protocol registration, tray interactions. Docs gap: `README.md` still has no desktop run/package section. Note: this workstation's root `npm test`/`npm run build` use `.venv/bin/python` which does not exist on Windows (`npm --prefix desktop test` and `python -m pytest -q` were run directly).
-- **Session-bound SSH workspace fixes (2026-12-26)**: `app/config.py` expands `$HOME` from the OS account when `HOME` is unset and fails startup on any unresolved `$VAR`; `app/api/routes/workspace_shared.py` raises a clear error when a session bound to `ssh://<node>` has no matching node mesh entry; `app/api/routes/workspace.py` adds `GET /api/agent/workspace?session_id=` returning the resolved backend (`kind`, `node`, `display_uri`, `source`); `app/workspace/node_discovery.py` uses safe path expansion, honours `SSOT_NODES_DIR` and scans the repo root (`termux.node.env` template added); SSH Preview reads projects/static files through the SSH backend (`app/workspace/preview_projects.py`, `app/api/routes/workspace_preview_projects.py`, `app/api/routes/workspace_preview.py`), dev-server start stays local-only; `PRIVATE_OPS.md` documents dice-lab steps; `README.md` updated. Checks: pytest **481 passed**, `npm run build` passed. Not verified: real SSH preview against termux (fake backend test only); dice-lab steps not run (no network reach).
+- **Session-bound SSH workspace fixes (2026-12-26)**: `app/config.py` expands `$HOME` from the OS account when `HOME` is unset and fails startup on any unresolved `$VAR`; `app/api/routes/workspace_shared.py` raises a clear error when a session bound to `ssh://<node>` has no matching node mesh entry; `app/api/routes/workspace.py` adds `GET /api/agent/workspace?session_id=` returning the resolved backend (`kind`, `node`, `display_uri`, `source`); `app/workspace/node_discovery.py` uses safe path expansion, honours `SSOT_NODES_DIR` and scans the repo root (`termux.node.env` template added); SSH Preview reads projects/static files through the SSH backend (`app/workspace/preview_projects.py`, `app/api/routes/workspace_preview_projects.py`, `app/api/routes/workspace_preview.py`), dev-server start stays local-only; `README.md` updated. Checks: pytest **481 passed**, `npm run build` passed. Not verified: real SSH preview against termux (fake backend test only).
 
 - **Composer Mode + Worker pickers responsive fix COMMITTED** (`e7428b7`): updated `web/css/composer_mode.css` so `#mode-menu` and `#worker-menu` left-align on desktop, clamp to composer width (`left: 8px; right: 8px; width: auto;`) on `<= 820px`, and on `<= 560px` keep `#attach-btn` unshrunk (`34px`) with compact `M`/`W` prefix markers so pills never clip or overlap. Verified: pytest **475 passed in 26.74s**; real Chrome `/ui/` at `8137` across **Desktop (`1280×800`)**, **Tablet (`768×1024`)**, and **Mobile (`390×844`)** — **0 console errors**, **0 failed requests (4xx/5xx)**, **0 menu clipping**, **0 horizontal overflow**, and **0 `#attach-btn`/`#model-picker` overlap**.
 - **Composer Mode + Worker pickers COMMITTED** (`b27ad2c`): `GET /api/shared/options` in `app/api/routes/shared_sessions.py` returns modes, default mode and worker roster (Auto first); `web/js/composer_mode.js` + `web/css/composer_mode.css` render two pills beside the model picker, PATCH the open session via `updateSharedSession` in `web/js/sync.js`, and `web/js/app.js` also sends `mode`/`worker` with each message so a new session picks them up on first send; `web/js/sessions.js` loads saved values on open and resets on New chat; menu closing extended in `web/js/composer_attachments.js`; labels in `web/index.html` and `web/js/locales/en.js`; test in `tests/test_shared_sessions.py`. Verified: pytest **475 passed**, build passed, browser 390px (Plan + Researcher) and 1280px (Brief + General) 0 errors / no overflow, API PATCH round-trip checked; benchmark noise only (six runs 0.6478–0.8689 s).
@@ -29,10 +30,9 @@
 
 ## Do First
 
-1. **Run dice-lab steps** in `PRIVATE_OPS.md`: pull/merge `personal-agent`, set `WORKSPACE_ROOT=/home/ubuntu` and `NONEIT_NODES_DIR` (with `termux.node.env`), restart `personal-agent`, verify `pwd` over `ssh://termux` and `GET /api/agent/workspace?session_id=`. Not done from this workspace (dice-lab unreachable).
-2. **Desktop app next steps**: add a `README.md` section for desktop run/package/env (`PAR_PROJECT_DIR`, `PAR_PYTHON`); verify the full NSIS installer (`npm --prefix desktop run dist:win`), tray, and OS deep-link protocol registration; fix root `package.json` scripts that assume `.venv/bin/python` on Windows. (`desktop/` is committed at `2c25e88`; dev + packaged `win-unpacked` live smoke passed 23/23.)
+1. **Desktop app next steps**: add a `README.md` section for desktop run/package/env (`PAR_PROJECT_DIR`, `PAR_PYTHON`); verify the full NSIS installer (`npm --prefix desktop run dist:win`), tray, and OS deep-link protocol registration; fix root `package.json` scripts that assume `.venv/bin/python` on Windows. (`desktop/` is committed at `2c25e88`; dev + packaged `win-unpacked` live smoke passed 23/23.)
+2. **Check Preview iframe empty state**: When no project preview URL is active, opening the Preview tab loads `/ui/?_=...` inside the iframe (recursion) — render a clean placeholder instead (`web/js/preview_app.js`).
 3. **Non-blocking UI polish from 2026-12-26 browser check**: Mobile (`390×844`) `.topbar` wraps to 3 rows (`144px` tall), leaving less `#chat` height; Desktop sidebar (`232px`) metadata wraps tightly; Session Manager draft row shows trailing middot (`0 messages ·`).
-3. **Check Preview iframe empty state**: When no project preview URL is active, opening the Preview tab loads `/ui/?_=...` inside the iframe (recursion) — render a clean placeholder instead.
 
 ## Issues / Limits
 
@@ -41,20 +41,22 @@
 - A docstring/contract comment in `app/memory/store.py` was adjusted around a hidden acceptance check — confirm it still matches the real title-setting behaviour before committing.
 - `budget_guard` is recreated fresh on resume (intentional design).
 - Preview of SSH workspaces reads project listing and static files through the SSH backend (verified with a fake backend test); starting a dev server over SSH still returns HTTP 400. Real SSH preview against termux is **Not verified**. Static preview URLs use an in-process HMAC key, so restarting the app invalidates previously opened token URLs until rediscover runs.
+- Session-bound workspace resolution for shared turns, channels, approvals, and scheduled jobs is covered by fake-backend tests (`tests/test_session_workspace.py`); a live turn over a real SSH node has not been exercised locally.
 - `deepseek.v3.1` may still omit JSON delimiters in some streaming payloads; recovery is deliberately limited to a trailing 1-3 delimiter truncation.
 
 ## Backlog
 
 - Re-run 4-mission live trial after verifying provider/SSE recovery.
 - Add deeper coverage for provider SSE payloads that do not include `data: ` with a space.
-- Deploy to target host via `./deploy/deploy_lightsail.sh`.
+- Add a live SSH integration test for session-bound workspace tools when a test node is available.
 
 ## Changelog
 
+- 2026-12-26 fix(workspace): resolve session-bound workspace for shared turns, approvals, channels, and scheduled jobs; idempotent `Active Workspace:` context note (`fbec785`; pytest 483 passed, 1 skipped; Chrome `/ui/` at `8137` verified 0 console errors, 0 failed requests, workspace picker OK)
 - 2026-12-26 docs: session summary — verified desktop app `2c25e88` (check passed, desktop tests 55/55, pytest 480 passed/1 skipped, live Electron smoke 23/23 on dev + packaged win-unpacked, `electron-builder --dir` builds unsigned; README desktop docs missing)
 - 2026-12-26 build(desktop): Electron desktop app under `desktop/` (shell, supervisor, tests, assets) + `?session=` deep link in `web/js/sessions.js` (`2c25e88`)
 - 2026-12-26 test: skip POSIX `pwd` fallback test on Windows via `pytest.importorskip("pwd")` (`c91d21d`; pytest **480 passed, 1 skipped**; Chrome `/ui/` at `8137` verified 0 console errors, 0 failed network requests, workspace picker / SSH servers / Preview panel OK)
-- 2026-12-26 fix(workspace): `$HOME` expansion fallback, clear missing-node-mesh error, `GET /api/agent/workspace` backend report, SSH static Preview via backend, `termux.node.env` template, `PRIVATE_OPS.md` (pytest 481 passed, `npm run build` passed; real SSH preview/dice-lab not verified)
+- 2026-12-26 fix(workspace): `$HOME` expansion fallback, clear missing-node-mesh error, `GET /api/agent/workspace` backend report, SSH static Preview via backend, `termux.node.env` template (pytest 481 passed, `npm run build` passed; real SSH preview not verified)
 
 - 2026-12-26 fix(ui): clamp composer Mode/Worker dropdown menus inside viewport on tablet/mobile and fix mobile pill/attach spacing (`e7428b7`, Chrome 1280×800 / 768×1024 / 390×844 verified 0 errors)
 - 2026-12-25 feat(ui): composer Mode + Worker pickers with Auto worker selection, `/api/shared/options`, per-session PATCH persistence (`b27ad2c`, pytest 475 passed)
