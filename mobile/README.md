@@ -1,56 +1,86 @@
-# Welcome to your Expo app 👋
+# NoneIT Agent — Mobile App
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Expo / React Native client สำหรับเชื่อมต่อกับ NoneIT Agent backend (Connect server, รายการแชท, streaming chat, approvals และ settings)
 
-## Get started
+- **Name:** `NoneIT Agent`
+- **Slug:** `noneit-agent-mobile`
+- **Bundle ID / Package:** `ai.noneit.agent`
+- **Deep-link scheme:** `noneit`
+- **Config:** `app.json`
 
-1. Install dependencies
+> โปรเจกต์นี้ใช้ Continuous Native Generation (ไม่มีโฟลเดอร์ `ios/` และ `android/` ใน repo) ให้ตั้งค่า native ผ่าน `app.json` และ config plugins เท่านั้น
 
-   ```bash
-   npm install
-   ```
+---
 
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## 1. ติดตั้งและรันแบบ Dev
 
 ```bash
-npm run reset-project
+cd mobile
+npm ci
+npx expo start
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+หรือเปิดแยกตามแพลตฟอร์ม:
 
-### Other setup steps
+```bash
+npm run android
+npm run ios
+npm run web
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+---
 
-## Learn more
+## 2. ตรวจสอบและรัน Test
 
-To learn more about developing your project with Expo, look at the following resources:
+```bash
+npm --prefix mobile run typecheck
+npm --prefix mobile test -- --ci
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+---
 
-## Join the community
+## 3. Export เป็น Web App (เสิร์ฟผ่าน Backend ที่ `/mobile/`)
 
-Join our community of developers creating universal apps.
+```bash
+cd mobile
+npx expo export --platform web
+```
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+จะได้โฟลเดอร์ `mobile/dist/` (base path `/mobile`, gitignored) และ FastAPI ใน `app/main.py` จะเสิร์ฟให้อัตโนมัติที่ `http://<host>:<port>/mobile/`
+
+> ถ้าเรียก `/api` ข้าม origin จาก Expo web dev server ให้ตั้งค่า `CORS_ALLOW_ORIGINS` ใน `.env` ของ backend (native iOS/Android ไม่ใช้ CORS)
+
+---
+
+## 4. Build ตัวติดตั้ง (Android APK/AAB & iOS IPA)
+
+ใช้ **EAS Build** เพื่อ build ใน cloud โดยไม่ต้องติดตั้ง Xcode หรือ Android Studio ในเครื่อง:
+
+```bash
+cd mobile
+npm install -g eas-cli
+eas login
+eas build:configure
+```
+
+> ปัจจุบันยังไม่มี `mobile/eas.json` ใน repo — คำสั่ง `eas build:configure` จะสร้างไฟล์ให้ก่อนสั่ง build
+
+### คำสั่ง Build
+
+| เป้าหมาย | คำสั่ง | หมายเหตุ |
+|---|---|---|
+| **Android APK (ติดตั้งเอง)** | `npx eas-cli@latest build -p android --profile preview` | สำหรับทดสอบ/แจกติดตั้งตรง |
+| **Android AAB (Play Store)** | `npx eas-cli@latest build -p android --profile production` | สำหรับอัปโหลดขึ้น Google Play |
+| **iOS IPA (TestFlight / App Store)** | `npx eas-cli@latest build -p ios --profile production` | ต้องมีบัญชี Apple Developer |
+
+### อัปเดตเวอร์ชันก่อน Build
+แก้ค่า `expo.version` ใน `mobile/app.json`
+
+---
+
+## 5. โครงสร้างหลัก
+
+- `src/app/` — หน้าจอทั้งหมด (Expo Router): `_layout.tsx`, `index.tsx`, `chat/[id].tsx`, `connect.tsx`, `settings.tsx`
+- `src/components/` — `composer.tsx`, `message-bubble.tsx`, `approval-card.tsx`, `markdown-view.tsx`, `ui.tsx`
+- `src/lib/` — API client, SSE streaming, chat reducer, secure storage
+- `tests/` — Jest unit tests (`sse`, `config`, `client`, `reducer`, `stream`)
