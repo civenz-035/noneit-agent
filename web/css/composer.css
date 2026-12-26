@@ -4,7 +4,13 @@
  */
 
 .composer-wrap {
+  position: relative;
   padding: var(--space-2) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom));
+}
+
+/* Keep the jump-to-latest arrow above the composer box, whatever its height. */
+.composer-wrap .scroll-bottom {
+  bottom: calc(100% + var(--space-2));
 }
 
 .composer {
@@ -107,6 +113,7 @@
   align-items: center;
   gap: var(--space-1);
   flex: 0 0 auto;
+  margin-left: auto;
 }
 
 .composer-icon {
