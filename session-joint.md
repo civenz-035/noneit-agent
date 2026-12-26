@@ -1,8 +1,8 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-26 08:58 · commit `156dd02` (master)
-> **Dirty files:** 0 · **Last commit:** Merge commit '3b2d415'
+> **Updated:** 2026-12-26 08:58 · commit `48a8f56` (master)
+> **Dirty files:** 0 · **Last commit:** docs: refresh session summary facts
 > **Tests:** 486 passed
 <!-- HANDOFF:FACTS:END -->
 
