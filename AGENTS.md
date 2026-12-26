@@ -64,6 +64,7 @@ Gateway: `cd whatsapp-gateway && npm ci` (Node ≥18).
 | Dev server | `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload` | Verified: `/api/health` → 200, `/ui/` → 200. UI at <http://127.0.0.1:8000/ui/> |
 | Dev server (Windows) | `./run.ps1` | Same, but exports `.env` first |
 | All tests | `python -m pytest -q` | `pytest.ini` sets `testpaths = tests` and ignores `test_provider.py` (live proxy smoke) |
+| Cross-platform Node entry | `node scripts/run_py.js -m pytest -q` | Resolves Python from `PAR_PYTHON`, `.venv` (`PAR_VENV` override), then `py -3`/`python3`/`python`; used by root `npm run build`/`bench` |
 | One test | `python -m pytest tests/test_m2_tools.py -q` | |
 | Live smoke | `python scripts/smoke_e2e.py http://127.0.0.1:8000` | Needs a running server; checks UI, health, tools, memory, channels |
 | Desktop check / test | `npm --prefix desktop run check && npm --prefix desktop test` | Syntax/contract check + Node unit tests |
@@ -99,6 +100,8 @@ Ensure `PAR_API_TOKEN` is set in `.env` for production.
 | Desktop | `desktop/` | Electron shell (local backend + remote server URL mode) |
 | Mobile | `mobile/` | Expo / React Native client (optional static export at `/mobile/`) |
 | CLI | `par/` | terminal client for shared sessions & SSE |
+| UI comments | `tools/ui-comments/` | helper tooling for reviewing UI comment threads |
+| Scripts | `scripts/` | `run_py.js` (cross-platform Python runner) plus smoke/setup helpers |
 | Deploy | `deploy/` | systemd units (`noneit-agent.service`) + `deploy_lightsail.sh` |
 
 Files worth knowing first:
@@ -112,15 +115,24 @@ Files worth knowing first:
 - `app/commands/` — slash commands backed by `data/commands/`.
 - `app/mesh/` — coordinator → researcher/math specialist delegation.
 - `web/index.html` + `web/js/{composer,channels,app}.js` + `web/css/app.css`.
+- Desktop main process: `desktop/src/main.js` (bootstrap, IPC, window creation) with
+  `main-connection.js` (local/remote mode controller), `main-windows.js` (work windows,
+  session restore, deep links) and `main-menu.js` (application menu + About).
+- Desktop renderer chrome: `desktop/src/chrome/desktop-chrome.js` (status bar, palette)
+  with `connection-dialog.js` and `chrome-actions.js`.
+- Desktop start page: `desktop/src/shell/start.html` loads `start.css` and `start-panels.css`
+  through a CSP (`style-src 'self' file:`); keep styles out of the HTML.
 - `tests/test_mN_*.py` — one file per milestone, plus channel/CLI/provider tests.
 
 ## Conventions
 
 1. **One feature = one module.** A new capability gets its own file, not another block inside an existing one.
-2. **File budget < 600 lines.** No `.py`, `.css` or `.js` file under `app/` or `web/`
-   may reach 600 lines (the only exception is the flat i18n dictionary
-   `web/js/locales/en.js`). Split by domain, bridging shared helpers through a single
-   `window.PAR*Core` namespace and keeping helper sub-modules loaded before their consumer.
+2. **File budget ~550 lines, hard cap < 600 lines.** No code or style module under `app/`,
+   `par/`, `web/`, `desktop/`, `mobile/` or `tools/ui-comments/` may reach 600 lines (the only
+   exception is the flat i18n dictionary `web/js/locales/en.js`). Split by domain, bridging
+   shared helpers through a single `window.PAR*Core` namespace and keeping helper
+   sub-modules loaded before their consumer; extract a companion module before a file
+   crosses ~550 lines.
 3. **Routes stay thin.** `app/api/routes/*` validates input and calls core/services; no business logic, no SQL.
 4. **Tools never reach into each other.** Shared helpers live in `app/tools/builtin/_shared.py` or a dedicated module.
 5. **UI has no build step and no CDN.** Split JS with native ES modules when needed, not a bundler.
