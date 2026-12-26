@@ -125,11 +125,12 @@ def list_preview_projects(
 
 
 def _skip_dir(path: Path) -> bool:
-    return (
-        not path.is_dir()
-        or path.name in _PROJECT_SCAN_SKIP
-        or path.name.startswith(".")
-    )
+    if path.name in _PROJECT_SCAN_SKIP or path.name.startswith("."):
+        return True
+    try:
+        return not path.is_dir()
+    except OSError:
+        return True
 
 
 def _entry(rel: str, directory: Path, desc: Optional[Dict[str, Any]]) -> Dict[str, Any]:

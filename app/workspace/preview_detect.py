@@ -369,14 +369,28 @@ def has_unbuilt_source(directory: Path) -> bool:
     return False
 
 
+def _safe_is_dir(path: Path) -> bool:
+    try:
+        return path.is_dir()
+    except OSError:
+        return False
+
+
+def _safe_is_file(path: Path) -> bool:
+    try:
+        return path.is_file()
+    except OSError:
+        return False
+
+
 def find_static_index(root: Path) -> Optional[Path]:
     """Tier 2: shallow scan for a servable static index.html."""
     for rel in STATIC_CANDIDATE_DIRS:
         base = root / rel
-        if not base.is_dir():
+        if not _safe_is_dir(base):
             continue
         direct = base / "index.html"
-        if direct.is_file() and not has_unbuilt_source(base):
+        if _safe_is_file(direct) and not has_unbuilt_source(base):
             return direct
         if rel == ".":
             continue
@@ -387,10 +401,10 @@ def find_static_index(root: Path) -> Optional[Path]:
         except OSError:
             continue
         for sub in entries:
-            if sub.name in HEAVY_DIRS or not sub.is_dir():
+            if sub.name in HEAVY_DIRS or not _safe_is_dir(sub):
                 continue
             candidate = sub / "index.html"
-            if candidate.is_file() and not has_unbuilt_source(sub):
+            if _safe_is_file(candidate) and not has_unbuilt_source(sub):
                 return candidate
     return None
 
@@ -399,7 +413,7 @@ def static_app_root(root: Path, candidate: Path) -> Path:
     """Nearest ancestor with an index.html (the built app's document root)."""
     current = candidate.parent
     for parent in (current, *current.parents):
-        if (parent / "index.html").is_file():
+        if _safe_is_file(parent / "index.html"):
             return parent
         if parent == root or parent.parent == parent:
             break
