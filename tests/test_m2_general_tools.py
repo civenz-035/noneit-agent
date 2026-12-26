@@ -27,6 +27,7 @@ def test_list_dir_tool_and_sandbox(tmp_path: Path):
 
     tool = ListDirTool(workspace_root=tmp_path)
     out = asyncio.run(tool.invoke({"path": "."}))
+    assert f"Workspace: {tmp_path.resolve()}" in out
     assert "app/" in out
     assert "README.md (2 bytes)" in out
     assert ".git" not in out
@@ -55,6 +56,7 @@ def test_run_command_tool_execution_timeout_and_sandbox(tmp_path: Path):
     assert tool.risk_level == RiskLevel.DANGEROUS
 
     ok = asyncio.run(tool.invoke({"command": f'"{sys.executable}" -c "print(2 + 3)"'}))
+    assert f"Workspace: {tmp_path.resolve()}" in ok
     assert "exit_code: 0" in ok
     assert "5" in ok
 

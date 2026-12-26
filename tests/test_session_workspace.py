@@ -647,6 +647,8 @@ async def test_shared_prompt_turn_uses_session_bound_workspace(
     )
     ssh_context = captured["contexts"][-1]
     assert "Active Workspace: ssh://linux-worker:/srv/app" in ssh_context
+    assert "SSH node: linux-worker" in ssh_context
+    assert "quote this exact Active Workspace line" in ssh_context
     assert "do NOT wrap commands in `ssh`" in ssh_context
     assert "attached file context" in ssh_context
 
@@ -733,6 +735,29 @@ def test_workspace_context_note_is_idempotent():
     second = workspace_shared.build_workspace_context_note(backend, first)
     assert second == first
     assert second.count("Active Workspace:") == 1
+
+
+@pytest.mark.asyncio
+async def test_ssh_tool_outputs_include_workspace_identity():
+    from app.tools.builtin import ListDirTool, RunCommandTool
+
+    backend = FakeSSHBackend(
+        "termux",
+        "/data/data/com.termux/files/home/projects",
+        dirs={
+            ".": [
+                DirEntry(name="codetrans", is_dir=True),
+                DirEntry(name="dice-dashboard", is_dir=True),
+            ]
+        },
+    )
+    list_out = await ListDirTool(workspace_backend=backend).run(".")
+    assert "Workspace: ssh://termux:/data/data/com.termux/files/home/projects" in list_out
+    assert "codetrans/" in list_out
+
+    shell_out = await RunCommandTool(workspace_backend=backend).run("pwd")
+    assert "Workspace: ssh://termux:/data/data/com.termux/files/home/projects" in shell_out
+    assert "exit_code: 0" in shell_out
 
 
 def test_active_workspace_endpoint_reports_session_backend(

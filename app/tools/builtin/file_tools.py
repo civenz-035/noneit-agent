@@ -211,7 +211,9 @@ class ListDirTool(BaseTool):
             entries.append(f"{item.name}{suffix}")
         if len(items) > max_entries:
             entries.append(f"... [truncated at {max_entries} entries]")
-        return "\n".join(entries) if entries else "(empty directory)"
+        header = f"Workspace: {self.backend.display_uri}"
+        body = "\n".join(entries) if entries else "(empty directory)"
+        return f"{header}\n{body}"
 
 
 class SearchTextArgs(BaseModel):

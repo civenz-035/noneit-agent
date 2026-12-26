@@ -163,7 +163,13 @@ def build_workspace_context_note(
 
     if backend.kind == "ssh":
         note = (
-            f"Active Workspace: {backend.display_uri} (root: {backend.root_path}).\n"
+            f"Active Workspace: {backend.display_uri} (SSH node: {backend.node_id}; "
+            f"remote root: {backend.root_path}).\n"
+            f"This workspace is on SSH node '{backend.node_id}', separate from the local "
+            f"machine running the agent. When asked where you are or which workspace is "
+            f"active, quote this exact Active Workspace line (node and root) — never "
+            f"substitute the local host's home directory and never infer the location "
+            f"from earlier conversation turns.\n"
             f"Your standard file, edit, search, and `run_command` tools are already "
             f"directly connected to this workspace ({backend.display_uri}). "
             f"Use them directly—do NOT wrap commands in `ssh` or use `remote_*` tools "
@@ -172,6 +178,9 @@ def build_workspace_context_note(
     else:
         note = (
             f"Active Workspace: {backend.display_uri} (local root: {backend.root_path}).\n"
+            f"When asked where you are or which workspace is active, quote this exact "
+            f"Active Workspace line and root — never infer the location from earlier "
+            f"conversation turns.\n"
             f"Your standard file, edit, search, and `run_command` tools operate directly "
             f"inside this folder."
         )
