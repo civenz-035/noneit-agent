@@ -94,7 +94,10 @@ class RunCommandTool(BaseTool):
         except TimeoutError:
             return f"Error: command timed out after {timeout_sec}s: {command}"
 
-        parts = [f"exit_code: {result.exit_code}"]
+        parts = [
+            f"Workspace: {self.backend.display_uri}",
+            f"exit_code: {result.exit_code}",
+        ]
         if result.stdout:
             parts.append(f"stdout:\n{result.stdout}")
         if result.stderr:

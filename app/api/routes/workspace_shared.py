@@ -145,15 +145,31 @@ def build_workspace_context_note(
     backend: WorkspaceBackend,
     base_context: str = "",
 ) -> str:
-    """Append concise workspace binding guidance to the agent's runtime context."""
+    """Append concise workspace binding guidance to the agent's runtime context.
+
+    Idempotent: if *base_context* already carries a previous ``Active Workspace``
+    note (for example from a paused approval payload), it is replaced rather
+    than duplicated.
+    """
     parts = []
     cleaned = (base_context or "").strip()
+    marker = "\n\nActive Workspace:"
+    if cleaned.startswith("Active Workspace:"):
+        cleaned = ""
+    elif marker in cleaned:
+        cleaned = cleaned.split(marker, 1)[0].strip()
     if cleaned:
         parts.append(cleaned)
 
     if backend.kind == "ssh":
         note = (
-            f"Active Workspace: {backend.display_uri} (root: {backend.root_path}).\n"
+            f"Active Workspace: {backend.display_uri} (SSH node: {backend.node_id}; "
+            f"remote root: {backend.root_path}).\n"
+            f"This workspace is on SSH node '{backend.node_id}', separate from the local "
+            f"machine running the agent. When asked where you are or which workspace is "
+            f"active, quote this exact Active Workspace line (node and root) — never "
+            f"substitute the local host's home directory and never infer the location "
+            f"from earlier conversation turns.\n"
             f"Your standard file, edit, search, and `run_command` tools are already "
             f"directly connected to this workspace ({backend.display_uri}). "
             f"Use them directly—do NOT wrap commands in `ssh` or use `remote_*` tools "
@@ -162,6 +178,9 @@ def build_workspace_context_note(
     else:
         note = (
             f"Active Workspace: {backend.display_uri} (local root: {backend.root_path}).\n"
+            f"When asked where you are or which workspace is active, quote this exact "
+            f"Active Workspace line and root — never infer the location from earlier "
+            f"conversation turns.\n"
             f"Your standard file, edit, search, and `run_command` tools operate directly "
             f"inside this folder."
         )
@@ -169,10 +188,32 @@ def build_workspace_context_note(
     return "\n\n".join(parts)
 
 
+def resolve_session_workspace_context(
+    session_id: Optional[str] = None,
+    *,
+    base_context: str = "",
+    session_store: Optional[Any] = None,
+    pool: Optional[SSHConnectionPool] = None,
+) -> Tuple[WorkspaceBackend, str]:
+    """Resolve a session's workspace backend and the matching prompt note.
+
+    Every agent execution path (web shared turns, approvals, channels, jobs)
+    must use this so a session's bound folder/node is honored by its tools and
+    described to the model.
+    """
+    backend, _target, _is_default = resolve_session_backend(
+        session_id=session_id,
+        session_store=session_store,
+        pool=pool,
+    )
+    return backend, build_workspace_context_note(backend, base_context)
+
+
 __all__ = [
     "build_workspace_context_note",
     "parse_target_spec",
     "resolve_session_backend",
+    "resolve_session_workspace_context",
     "target_from_dict",
     "workspace_payload",
 ]

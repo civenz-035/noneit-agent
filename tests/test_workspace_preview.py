@@ -82,6 +82,26 @@ def test_static_preview_rewrites_root_relative_assets(client, tmp_path):
     assert "url('/api/agent/workspace/preview-static/dist/assets/bg.png')" in css
 
 
+def test_static_scan_skips_unreadable_directories(tmp_path, monkeypatch):
+    from app.workspace.preview_detect import find_static_index
+
+    ws = tmp_path / "ws"
+    dist = ws / "dist"
+    (dist / "lost+found").mkdir(parents=True)
+    (dist / "app").mkdir()
+    (dist / "app" / "index.html").write_text("<h1>ok</h1>", encoding="utf-8")
+
+    original_is_file = Path.is_file
+
+    def guarded_is_file(self):
+        if self.parent.name == "lost+found":
+            raise PermissionError(13, "Permission denied", str(self))
+        return original_is_file(self)
+
+    monkeypatch.setattr(Path, "is_file", guarded_is_file)
+    assert find_static_index(ws) == dist / "app" / "index.html"
+
+
 def test_unbuilt_tsx_folder_is_skipped(client, tmp_path):
     ws = tmp_path / "ws"
     (ws / "web" / "src").mkdir(parents=True)

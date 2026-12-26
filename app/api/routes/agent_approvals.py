@@ -18,7 +18,10 @@ from app.core.types import AgentEvent
 from app.memory import ContextManager, SQLiteMemoryStore
 from app.observability import RetryPolicy
 from app.security import PendingApproval, Role, SecurityPolicy, require_auth
-from app.api.routes.workspace_shared import resolve_session_backend
+from app.api.routes.workspace_shared import (
+    build_workspace_context_note,
+    resolve_session_backend,
+)
 from app.workspace import get_shared_ssh_pool
 
 router = APIRouter()
@@ -71,6 +74,9 @@ async def resolve_approval(run_id: str, decision: ApprovalDecisionRequest):
         session_store=session_store,
         pool=get_shared_ssh_pool(),
     )
+    effective_workspace_context = build_workspace_context_note(
+        workspace_backend, pending.workspace_context
+    )
     memory_store = SQLiteMemoryStore()
     registry, mcp_manager = await _prepare_runtime_registry(
         memory_store=memory_store,
@@ -103,7 +109,7 @@ async def resolve_approval(run_id: str, decision: ApprovalDecisionRequest):
             agent = AgentLoop(
                 provider=provider,
                 system_prompt=pending.system_prompt,
-                workspace_context=pending.workspace_context,
+                workspace_context=effective_workspace_context,
                 memory_context=pending.memory_context,
                 skills_context=pending.skills_context or "",
                 max_steps=pending.max_steps,
@@ -232,6 +238,9 @@ async def resolve_approval_stream(run_id: str, decision: ApprovalDecisionRequest
         session_store=session_store,
         pool=get_shared_ssh_pool(),
     )
+    effective_workspace_context = build_workspace_context_note(
+        workspace_backend, pending.workspace_context
+    )
     memory_store = SQLiteMemoryStore()
     registry, mcp_manager = await _prepare_runtime_registry(
         memory_store=memory_store,
@@ -272,7 +281,7 @@ async def resolve_approval_stream(run_id: str, decision: ApprovalDecisionRequest
             agent = AgentLoop(
                 provider=provider,
                 system_prompt=pending.system_prompt,
-                workspace_context=pending.workspace_context,
+                workspace_context=effective_workspace_context,
                 memory_context=pending.memory_context,
                 skills_context=pending.skills_context or "",
                 max_steps=pending.max_steps,

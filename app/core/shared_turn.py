@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import HTTPException
 
 from app.api.routes import agent_shared as shared
+from app.api.routes.workspace_shared import resolve_session_workspace_context
 from app.commands import CommandRegistry
 from app.commands.settings import resolve_thinking_level, thinking_effort
 from app.config import get_settings
@@ -34,6 +35,7 @@ from app.observability import RetryPolicy
 from app.providers.base import ToolCall
 from app.security import PendingApproval, SecurityPolicy
 from app.skills import SkillRegistry
+from app.workspace import get_shared_ssh_pool
 
 logger = logging.getLogger(__name__)
 
@@ -169,13 +171,25 @@ async def run_prompt_turn(turn: TurnState, request: Any) -> Optional[TurnOutcome
 
     memory_store = SQLiteMemoryStore()
     skill_registry = SkillRegistry()
+    session_store = facade.SQLiteSessionStore()
+    try:
+        workspace_backend, effective_workspace_context = (
+            resolve_session_workspace_context(
+                session_id,
+                base_context=getattr(request, "workspace_context", "") or "",
+                session_store=session_store,
+                pool=get_shared_ssh_pool(),
+            )
+        )
+    except ValueError as exc:
+        return TurnOutcome("turn_error", {"detail": str(exc), "status": 400})
     registry, mcp_manager = await shared._prepare_runtime_registry(
         memory_store=memory_store,
         session_id=session_id,
         skill_registry=skill_registry,
+        workspace_backend=workspace_backend,
     )
     context_mgr = ContextManager(max_history_tokens=request.max_history_tokens)
-    session_store = facade.SQLiteSessionStore()
     trace_store = facade.SQLiteTraceStore()
     mode = _resolve_mode(session_store, session_id, getattr(request, "mode", None))
     plan_approved = bool(getattr(request, "plan_approved", False)) and mode == "brief"
@@ -307,7 +321,7 @@ async def run_prompt_turn(turn: TurnState, request: Any) -> Optional[TurnOutcome
             agent = AgentLoop(
                 provider=provider,
                 system_prompt=system_prompt,
-                workspace_context=request.workspace_context,
+                workspace_context=effective_workspace_context,
                 memory_context=effective_memory_context,
                 skills_context=skills_context,
                 max_steps=request.max_steps,
@@ -465,10 +479,23 @@ async def run_approval_turn(
 
     memory_store = SQLiteMemoryStore()
     skill_registry = SkillRegistry()
+    session_store = facade.SQLiteSessionStore()
+    try:
+        workspace_backend, effective_workspace_context = (
+            resolve_session_workspace_context(
+                session_id,
+                base_context=pending.workspace_context,
+                session_store=session_store,
+                pool=get_shared_ssh_pool(),
+            )
+        )
+    except ValueError as exc:
+        return TurnOutcome("turn_error", {"detail": str(exc), "status": 400})
     registry, mcp_manager = await shared._prepare_runtime_registry(
         memory_store=memory_store,
         session_id=session_id,
         skill_registry=skill_registry,
+        workspace_backend=workspace_backend,
     )
     context_mgr = ContextManager()
     trace_store = facade.SQLiteTraceStore()
@@ -535,7 +562,7 @@ async def run_approval_turn(
             agent = AgentLoop(
                 provider=provider,
                 system_prompt=pending.system_prompt,
-                workspace_context=pending.workspace_context,
+                workspace_context=effective_workspace_context,
                 memory_context=pending.memory_context,
                 skills_context=pending.skills_context or "",
                 max_steps=pending.max_steps,

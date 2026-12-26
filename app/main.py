@@ -2,7 +2,8 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
-from fastapi.responses import RedirectResponse
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import (
@@ -44,6 +45,7 @@ from app.workspace import close_shared_ssh_pool
 
 settings = get_settings()
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+MOBILE_DIR = Path(__file__).resolve().parent.parent / "mobile" / "dist"
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -70,6 +72,17 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+
+_cors_origins = [
+    origin.strip() for origin in settings.cors_allow_origins.split(",") if origin.strip()
+]
+if _cors_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=_cors_origins,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
 app.include_router(health.router, prefix="/api")
 app.include_router(auth.router, prefix="/api")
@@ -111,3 +124,17 @@ if WEB_DIR.is_dir():
         StaticFiles(directory=str(WEB_DIR), html=True),
         name="ui",
     )
+
+
+if MOBILE_DIR.is_dir():
+    _MOBILE_ROOT = MOBILE_DIR.resolve()
+    _MOBILE_INDEX = _MOBILE_ROOT / "index.html"
+
+    @app.get("/mobile", include_in_schema=False)
+    @app.get("/mobile/{path:path}", include_in_schema=False)
+    async def mobile_web_app(path: str = "") -> FileResponse:
+        """Serve the exported Expo web app; unknown paths fall back to its SPA shell."""
+        candidate = (_MOBILE_ROOT / path).resolve() if path else _MOBILE_INDEX
+        if path and _MOBILE_ROOT in candidate.parents and candidate.is_file():
+            return FileResponse(candidate)
+        return FileResponse(_MOBILE_INDEX)

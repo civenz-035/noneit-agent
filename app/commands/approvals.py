@@ -2,6 +2,7 @@
 from typing import Any, Dict, Optional
 from uuid import uuid4
 
+from app.api.routes.workspace_shared import resolve_session_workspace_context
 from app.core import AgentLoop
 from app.core.prompt_files import PromptFiles
 from app.memory import ContextManager, SQLiteMemoryStore, SQLiteSessionStore
@@ -11,6 +12,7 @@ from app.providers.bedrock_mantle import BedrockMantleProvider
 from app.security import PendingApproval, RiskLevel, SQLiteApprovalStore, SecurityPolicy
 from app.skills import SkillRegistry
 from app.tools import MCPClientManager, PluginLoader, create_default_registry
+from app.workspace import get_shared_ssh_pool
 
 
 def _find_target_approval(
@@ -57,10 +59,26 @@ async def resolve_chat_approval(
 
     memory_store = SQLiteMemoryStore()
     skill_registry = SkillRegistry()
+    session_store = SQLiteSessionStore()
+    try:
+        workspace_backend, effective_workspace_context = (
+            resolve_session_workspace_context(
+                session_id,
+                base_context=pending.workspace_context,
+                session_store=session_store,
+                pool=get_shared_ssh_pool(),
+            )
+        )
+    except ValueError as exc:
+        return {
+            "reply": f"ไม่สามารถเปิด workspace ของเซสชันนี้ได้: {exc}",
+            "stop_reason": "error",
+        }
     registry = create_default_registry(
         memory_store=memory_store,
         session_id=session_id,
         skill_registry=skill_registry,
+        workspace_backend=workspace_backend,
     )
     PluginLoader().load_into(registry)
     mcp_manager = MCPClientManager()
@@ -80,7 +98,7 @@ async def resolve_chat_approval(
                 provider=provider,
                 system_prompt=pending.system_prompt,
                 prompt_files=PromptFiles(),
-                workspace_context=pending.workspace_context,
+                workspace_context=effective_workspace_context,
                 memory_context=pending.memory_context,
                 skills_context=pending.skills_context or "",
                 max_steps=pending.max_steps,

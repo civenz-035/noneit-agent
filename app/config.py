@@ -96,6 +96,9 @@ class AppSettings:
     channel_policies_path: Path
     api_auth_token: Optional[str] = None
     api_readonly_token: Optional[str] = None
+    # Comma-separated browser origins allowed to call /api (e.g. the Expo web
+    # target). Empty = no CORS headers at all; native apps do not need this.
+    cors_allow_origins: str = ""
     whatsapp_verify_token: Optional[str] = None
     whatsapp_access_token: Optional[str] = None
     whatsapp_phone_number_id: Optional[str] = None
@@ -233,6 +236,7 @@ class AppSettings:
             ),
             api_auth_token=os.getenv("PAR_API_TOKEN") or None,
             api_readonly_token=os.getenv("PAR_READONLY_TOKEN") or None,
+            cors_allow_origins=os.getenv("CORS_ALLOW_ORIGINS", "").strip(),
             whatsapp_verify_token=os.getenv("WHATSAPP_VERIFY_TOKEN") or None,
             whatsapp_access_token=os.getenv("WHATSAPP_ACCESS_TOKEN") or None,
             whatsapp_phone_number_id=os.getenv("WHATSAPP_PHONE_NUMBER_ID") or None,
