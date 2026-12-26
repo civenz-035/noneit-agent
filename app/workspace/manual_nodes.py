@@ -118,6 +118,8 @@ class ManualNodeStore:
         host = node.get("host", "").strip()
         if not host:
             raise ManualNodeError("host is required")
+        if host.lower() in ("localhost", "127.0.0.1", "::1", "0.0.0.0"):
+            raise ManualNodeError("host must be a remote address; loopback addresses are not allowed")
         
         # Validate port
         port_raw = node.get("port", 22)
