@@ -70,21 +70,36 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: var(--space-2);
+  row-gap: var(--space-1);
   min-width: 0;
 }
 
 .composer-left {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-1);
+  row-gap: var(--space-1);
   flex: 1 1 auto;
   min-width: 0;
 }
 
 .composer-left .menu-wrap {
+  flex: 0 1 auto;
   min-width: 0;
-  max-width: 320px;
+  max-width: min(320px, 100%);
+}
+
+@media (min-width: 561px) {
+  .composer-left .menu-wrap:has(#attach-btn) {
+    flex: none;
+  }
+
+  .composer-left .menu-wrap:has(#model-menu) {
+    min-width: 96px;
+  }
 }
 
 .composer-right {
@@ -127,9 +142,10 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   min-width: 0;
   max-width: 100%;
+  white-space: nowrap;
   height: 34px;
   padding: 0 var(--space-3);
   border: 1px solid var(--border-soft);

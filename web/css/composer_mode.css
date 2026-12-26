@@ -52,9 +52,46 @@
   z-index: 3;
 }
 
+.composer-left .menu-wrap:has(#mode-menu) {
+  z-index: 6;
+}
+
+.composer-left .menu-wrap:has(#worker-menu) {
+  z-index: 5;
+}
+
+.mode-picker,
+.worker-picker {
+  flex: 0 0 auto;
+  max-width: 100%;
+  white-space: nowrap;
+}
+
 .mode-picker > *,
 .worker-picker > * {
   pointer-events: none;
+}
+
+.mode-picker .picker-prefix,
+.worker-picker .picker-prefix {
+  flex: none;
+  white-space: nowrap;
+}
+
+#mode-label,
+#worker-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (min-width: 561px) {
+  .composer-left .menu-wrap:has(#mode-menu),
+  .composer-left .menu-wrap:has(#worker-menu) {
+    flex: 0 1 auto;
+    min-width: 108px;
+  }
 }
 
 @media (max-width: 820px) {
