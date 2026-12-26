@@ -303,6 +303,7 @@ function managerRow(session) {
   const row = el("div", "session-manager-row");
   const input = el("input", "session-manager-input");
   input.type = "text";
+  input.name = "session-manager-title";
   input.maxLength = 120;
   input.value = session.custom_title || session.title || "";
   input.placeholder = t("เปลี่ยนชื่อเซสชัน");

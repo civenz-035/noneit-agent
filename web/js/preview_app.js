@@ -146,9 +146,25 @@
     return `${url}${sep}_=${Date.now()}`;
   }
 
+  function isBlockedFrameUrl(url) {
+    const text = String(url || "").trim();
+    if (!text) return true;
+    try {
+      const parsed = new URL(text, window.location.origin);
+      if (!["http:", "https:"].includes(parsed.protocol)) return true;
+      if (parsed.origin === window.location.origin) {
+        const path = parsed.pathname.replace(/\/+$/, "");
+        if (path === "/ui" || path.startsWith("/ui/")) return true;
+      }
+      return false;
+    } catch (error) {
+      return true;
+    }
+  }
+
   function reload() {
     const iframe = $("#preview-app-iframe");
-    if (iframe && state.appUrl) {
+    if (iframe && state.appUrl && !isBlockedFrameUrl(state.appUrl)) {
       iframe.src = toFrameUrl(state.appUrl);
     }
   }
@@ -164,6 +180,10 @@
   }
 
   function showApp(url) {
+    if (isBlockedFrameUrl(url)) {
+      showEmpty("error", t("URL พรีวิวว่างหรือชี้กลับมาที่หน้า /ui/ ของแอปเอง"), false, true);
+      return;
+    }
     state.status = "ready";
     state.appUrl = url;
     $("#preview-app").hidden = false;
