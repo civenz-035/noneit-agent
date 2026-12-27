@@ -7,16 +7,9 @@ from typing import Any, Optional, Tuple
 from app.workspace.node_mesh import NodeDescriptor
 from app.workspace.pool import SSHConnectionPool, get_shared_ssh_pool
 from app.workspace.protocol import RemoteCapabilities
-from app.workspace.security import (
-    to_msys_posix_path,
-    to_windows_native_path,
-)
+from app.workspace.security import to_windows_native_path
 
 READ_CHUNK = 8192
-
-
-def _ps_quote(value: str) -> str:
-    return "'" + value.replace("'", "''") + "'"
 
 
 def resolve_effective_root(root_path: str, caps: RemoteCapabilities) -> str:
@@ -29,26 +22,43 @@ def resolve_effective_root(root_path: str, caps: RemoteCapabilities) -> str:
     return root
 
 
+def _windows_forward_cwd(root_path: str, caps: RemoteCapabilities) -> str:
+    effective_cwd = resolve_effective_root(root_path, caps)
+    return to_windows_native_path(effective_cwd).replace("\\", "/")
+
+
 def build_interactive_shell_command(
     root_path: str,
     caps: RemoteCapabilities,
-) -> Tuple[str, str, str]:
-    """Return ``(remote_command, shell_label, effective_cwd)`` for an interactive PTY."""
-    effective_cwd = resolve_effective_root(root_path, caps)
-    if caps.platform_kind == "windows":
-        if caps.posix_shell:
-            msys_cwd = to_msys_posix_path(effective_cwd)
-            shell_bin = to_windows_native_path(caps.posix_shell)
-            inner = f"cd {shlex.quote(msys_cwd)} && exec bash -i"
-            cmd = f'"{shell_bin}" -c {shlex.quote(inner)}'
-            return cmd, "bash", msys_cwd
-        win_cwd = to_windows_native_path(effective_cwd)
-        ps_cmd = f"Set-Location -LiteralPath {_ps_quote(win_cwd)}"
-        cmd = f"powershell.exe -NoLogo -NoExit -Command {_ps_quote(ps_cmd)}"
-        return cmd, "powershell", win_cwd
+) -> Tuple[Optional[str], str, str]:
+    """Return ``(remote_command, shell_label, effective_cwd)`` for an interactive PTY.
 
+    On Windows ``remote_command`` is ``None``: OpenSSH opens a real shell channel
+    with the node's configured login interpreter (PowerShell, cmd or Git Bash).
+    Passing a quoted command string instead makes PowerShell/cmd parse the
+    executable path itself and abort the session with "not recognized".
+    """
+    if caps.platform_kind == "windows":
+        return None, "ssh", _windows_forward_cwd(root_path, caps)
+
+    effective_cwd = resolve_effective_root(root_path, caps)
     cmd = f'cd {shlex.quote(effective_cwd)} && exec "${{SHELL:-/bin/sh}}" -l'
     return cmd, "ssh-shell", effective_cwd
+
+
+def build_interactive_startup_line(
+    root_path: str,
+    caps: RemoteCapabilities,
+) -> Optional[str]:
+    """Return a one-line ``cd`` typed into a freshly opened Windows shell channel.
+
+    ``cd "<drive>:/path"`` is accepted by PowerShell, cmd and Git Bash; no
+    PowerShell-only cmdlet and no ``&&`` chaining that would exit the shell.
+    """
+    if caps.platform_kind != "windows":
+        return None
+    win_cwd = _windows_forward_cwd(root_path, caps).replace('"', "")
+    return f'cd "{win_cwd}"'
 
 
 class RemoteSSHPty:
@@ -101,7 +111,13 @@ class RemoteSSHPty:
         except Exception:
             kwargs["stderr"] = -1  # fallback merge stdout/stderr
 
-        self._process = await conn.create_process(cmd, **kwargs)
+        if cmd is None:
+            self._process = await conn.create_process(**kwargs)
+            startup = build_interactive_startup_line(self._root_path, caps)
+            if startup:
+                await self.write((startup + "\n").encode("utf-8"))
+        else:
+            self._process = await conn.create_process(cmd, **kwargs)
 
     async def read(self) -> bytes:
         """Read the next chunk of stdout/stderr bytes from the remote PTY."""
@@ -187,5 +203,6 @@ class RemoteSSHPty:
 __all__ = [
     "RemoteSSHPty",
     "build_interactive_shell_command",
+    "build_interactive_startup_line",
     "resolve_effective_root",
 ]

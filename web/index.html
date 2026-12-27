@@ -22,6 +22,7 @@
     <link rel="stylesheet" href="/ui/css/sidebar.css" />
     <link rel="stylesheet" href="/ui/css/workspace.css" />
     <link rel="stylesheet" href="/ui/css/workspace_files.css" />
+    <link rel="stylesheet" href="/ui/css/files_layout.css" />
     <link rel="stylesheet" href="/ui/css/workspace_preview_terminal.css" />
     <link rel="stylesheet" href="/ui/css/preview_projects.css" />
     <link rel="stylesheet" href="/ui/css/inspector.css" />
@@ -809,6 +810,7 @@
     <script src="/ui/js/editor.js"></script>
     <script src="/ui/js/files_ops.js"></script>
     <script src="/ui/js/files.js"></script>
+    <script src="/ui/js/files_layout.js"></script>
     <script src="/ui/js/files_context_menu.js"></script>
     <script src="/ui/js/preview.js"></script>
     <script src="/ui/js/inspector_dom.js"></script>
@@ -940,6 +942,7 @@
                   <button id="files-open-folder" class="icon-btn ghost" type="button" data-i18n-title="เปิดโฟลเดอร์อื่นเป็น workspace" title="เปิดโฟลเดอร์อื่นเป็น workspace">📂</button>
                   <button id="files-refresh" class="icon-btn ghost" type="button" data-i18n-title="รีเฟรช" title="รีเฟรช">↻</button>
                   <button id="files-expand" class="icon-btn ghost" type="button" data-i18n-title="ขยายแผงไฟล์" title="ขยายแผงไฟล์" aria-pressed="false">⤢</button>
+                  <button id="files-tree-collapse" class="icon-btn ghost" type="button" data-files-tree-toggle data-i18n-title="ซ่อนแถบไฟล์" data-i18n-aria-label="ซ่อนแถบไฟล์" title="ซ่อนแถบไฟล์" aria-label="ซ่อนแถบไฟล์" aria-controls="files-explorer" aria-expanded="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="m16 9-3 3 3 3"/></svg></button>
                   <button id="files-close" class="icon-btn ghost" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
                 </div>
               </div>
@@ -951,7 +954,13 @@
               </div>
               <div id="files-tree" class="files-tree" role="tree" aria-label="ไฟล์" tabindex="0"></div>
             </aside>
+            <div id="files-resizer" class="files-resizer" role="separator" aria-orientation="vertical" data-i18n-aria-label="ปรับความกว้างแถบไฟล์" aria-label="ปรับความกว้างแถบไฟล์" aria-valuemin="160" aria-valuemax="520" aria-valuenow="232" tabindex="0"></div>
             <section class="files-viewer" id="files-viewer" data-i18n-aria-label="เนื้อหาไฟล์" aria-label="เนื้อหาไฟล์">
+              <div class="files-viewer-bar">
+                <button id="files-tree-toggle" class="icon-btn ghost files-tree-toggle" type="button" data-files-tree-toggle data-i18n-title="ซ่อนแถบไฟล์" data-i18n-aria-label="ซ่อนแถบไฟล์" title="ซ่อนแถบไฟล์" aria-label="ซ่อนแถบไฟล์" aria-controls="files-explorer" aria-expanded="true">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="m16 9-3 3 3 3"/></svg>
+                </button>
+              </div>
               <div id="files-viewer-empty" class="files-viewer-empty">
                 <span class="files-viewer-empty-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/></svg>

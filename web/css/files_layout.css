@@ -1,0 +1,97 @@
+/* Collapsible + resizable file tree (editor view). Pairs with files_layout.js. */
+
+.files-explorer[hidden],
+.files-resizer[hidden] {
+  display: none;
+}
+
+.files-resizer {
+  flex: none;
+  width: 6px;
+  margin-left: -3px;
+  margin-right: -3px;
+  position: relative;
+  z-index: 2;
+  cursor: col-resize;
+  touch-action: none;
+  background: transparent;
+}
+
+.files-resizer::after {
+  content: "";
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 2px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--border-soft);
+  transition: background 0.12s ease;
+}
+
+.files-resizer:hover::after,
+.files-resizer:focus-visible::after,
+.files-split.is-tree-resizing .files-resizer::after {
+  background: var(--accent, #6366f1);
+}
+
+.files-resizer:focus-visible {
+  outline: 2px solid var(--accent, #6366f1);
+  outline-offset: -2px;
+  border-radius: 3px;
+}
+
+.files-split.is-tree-resizing {
+  user-select: none;
+  cursor: col-resize;
+}
+
+.files-viewer-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  min-height: 28px;
+}
+
+.files-tree-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  color: var(--muted);
+}
+
+.files-tree-toggle:hover {
+  color: var(--text);
+  background: var(--surface-2, rgba(148, 163, 184, 0.14));
+}
+
+.files-tree-toggle[aria-expanded="false"] {
+  color: var(--text);
+}
+
+/* Narrow single-pane view: existing full-width tree / viewer switching applies. */
+@container (max-width: 470px) {
+  [data-files-tree-toggle],
+  .files-resizer {
+    display: none;
+  }
+}
+
+.files-tree-toggle[aria-expanded="false"] svg {
+  transform: scaleX(-1);
+}
+
+@media (max-width: 640px) {
+  .files-resizer {
+    width: 12px;
+    margin-left: -6px;
+    margin-right: -6px;
+  }
+  .files-viewer-bar {
+    min-height: 26px;
+  }
+}

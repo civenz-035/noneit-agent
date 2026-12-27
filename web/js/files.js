@@ -463,6 +463,7 @@
       const split = $("#files-split");
       const wide = split?.classList.toggle("is-wide") || false;
       event.currentTarget.setAttribute("aria-pressed", wide ? "true" : "false");
+      if (window.PARFilesLayout) window.PARFilesLayout.onWideToggle();
     });
     $("#files-mode-rendered")?.addEventListener("click", () => {
       if (!files.view || files.view.isBinary) return;

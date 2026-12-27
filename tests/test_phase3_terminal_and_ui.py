@@ -16,7 +16,11 @@ from app.workspace import (
     SSHConnectionPool,
     WorkspaceTarget,
 )
-from app.workspace.ssh_pty import RemoteSSHPty, build_interactive_shell_command
+from app.workspace.ssh_pty import (
+    RemoteSSHPty,
+    build_interactive_shell_command,
+    build_interactive_startup_line,
+)
 
 
 class _FakeStreamReader:
@@ -66,7 +70,7 @@ class _FakeSSHConn:
         self.create_kwargs: List[dict] = []
         self.conn_closed = False
 
-    async def create_process(self, command: str, **kwargs: Any) -> _FakeSSHProcess:
+    async def create_process(self, command: Optional[str] = None, **kwargs: Any) -> _FakeSSHProcess:
         self.commands.append(command)
         self.create_kwargs.append(kwargs)
         return self.proc
@@ -109,6 +113,7 @@ def test_build_interactive_shell_command_platforms():
     assert "cd /srv/app" in cmd
     assert label == "ssh-shell"
     assert cwd == "/srv/app"
+    assert build_interactive_startup_line("/srv/app", posix_caps) is None
 
     win_bash_caps = RemoteCapabilities(
         home_dir="/C:/Users/dev",
@@ -118,18 +123,28 @@ def test_build_interactive_shell_command_platforms():
     cmd_wb, label_wb, cwd_wb = build_interactive_shell_command(
         "C:/Users/dev/project", win_bash_caps
     )
-    assert "C:\\Program Files\\Git\\bin\\bash.exe" in cmd_wb
-    assert "/c/Users/dev/project" in cmd_wb
-    assert label_wb == "bash"
-    assert cwd_wb == "/c/Users/dev/project"
+    assert cmd_wb is None
+    assert label_wb == "ssh"
+    assert cwd_wb == "C:/Users/dev/project"
+    startup_wb = build_interactive_startup_line("C:/Users/dev/project", win_bash_caps)
+    assert startup_wb == 'cd "C:/Users/dev/project"'
+    # No PowerShell-only cmdlet, no quoted executable path, no chained `&&`.
+    assert "powershell" not in startup_wb.lower()
+    assert "Set-Location" not in startup_wb
+    assert "&&" not in startup_wb
 
     win_ps_caps = RemoteCapabilities(home_dir="/C:/Users/dev", platform_kind="windows")
-    cmd_ps, label_ps, _cwd_ps = build_interactive_shell_command(
+    cmd_ps, label_ps, cwd_ps = build_interactive_shell_command(
         "C:/Users/dev/project", win_ps_caps
     )
-    assert "powershell.exe" in cmd_ps
-    assert "Set-Location" in cmd_ps
-    assert label_ps == "powershell"
+    assert cmd_ps is None
+    assert label_ps == "ssh"
+    assert cwd_ps == "C:/Users/dev/project"
+
+    tilde_cmd, _label, tilde_cwd = build_interactive_shell_command("~/proj", win_ps_caps)
+    assert tilde_cmd is None
+    assert tilde_cwd == "C:/Users/dev/proj"
+    assert build_interactive_startup_line("~/proj", win_ps_caps) == 'cd "C:/Users/dev/proj"'
 
 
 def test_terminal_ws_local_session_routes_to_session_dir(tmp_path: Path, monkeypatch):
