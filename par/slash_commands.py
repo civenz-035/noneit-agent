@@ -90,11 +90,7 @@ def cmd_cost(ctx: Any) -> CommandResult:
         if status == 404:
             ctx.renderer.notice("Cost data is not available on this server.")
             return True, False, 0
-        if status in (401, 403):
-            # Auth rejected for this token; the server owns the reason.
-            ctx.renderer.error(f"Costs unavailable ({exc}; HTTP {status}).")
-            return True, False, 0
-        ctx.renderer.error(str(exc))
+        ctx.renderer.error(f"Costs unavailable ({exc}; HTTP {status}).")
         return True, False, 0
     if ctx.json_output:
         print_par_json(payload)
