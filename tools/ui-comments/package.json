@@ -1,6 +1,6 @@
 {
   "name": "ui-comments",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Point-and-comment UI inspector that hands element context to any AI agent via MCP or CLI",
   "type": "module",
   "bin": {
