@@ -1,9 +1,9 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-27 00:20 · commit `58c7360` (clean/backend-and-web)
-> **Dirty files:** 0 · **Last commit:** fix(web): open file browser from Browse files suggestion; visible filter label
-> **Tests:** 515 passed
+> **Updated:** 2026-12-27 08:04 · commit `2291bbb` (master)
+> **Dirty files:** 2 · **Last commit:** chore(release): align package versions and enable cross-platform npm test
+> **Tests:** 514 passed, 1 skipped
 <!-- HANDOFF:FACTS:END -->
 
 ## Current Status
