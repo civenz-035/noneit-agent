@@ -430,6 +430,19 @@ function refreshLocale() {
   updateVoiceLabels();
 }
 
+// Live version badge: prefer the backend's VERSION file via /api/health;
+// the static "v0.5.0" in index.html is only the fallback before auth/backend.
+async function refreshVersionBadge() {
+  const label = document.querySelector("#app-version-label");
+  if (!label) return;
+  try {
+    const health = await api("/api/health");
+    if (health && health.version) label.textContent = `v${health.version}`;
+  } catch {
+    /* keep the static fallback */
+  }
+}
+
 async function init() {
   actions.loadSessions = loadSessions;
   actions.loadApprovals = loadApprovals;
@@ -458,6 +471,7 @@ async function init() {
   initAuth();
   applyPrefs();
   syncBackdrop();
+  refreshVersionBadge();
   setStatus(t("พร้อม"), "idle");
   const authState = await checkAuthStatus();
   if (authState.auth_required && !authState.authenticated) {

@@ -209,7 +209,8 @@ The one-line installers bootstrap an empty folder: they download the repository 
 
 | File | Purpose |
 |---|---|
-| `VERSION` | Current release version |
+| `VERSION` | Single source of truth for the release version (SemVer) |
+| `scripts/version_sync.js` | Propagates `VERSION` to every manifest; `npm run version:sync` / `version:check` / `-- version` to bump |
 | `app/api/routes/settings_providers.py` | Provider presets, masked reads, test connection and standard settings API |
 | `app/core/updater.py` | Version checker and safe fast-forward updater |
 | `app/api/routes/updates.py` | `/api/updates/status` and `/api/updates/apply` |

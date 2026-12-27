@@ -1,6 +1,6 @@
 {
   "name": "noneit-agent",
-  "version": "0.1.0",
+  "version": "0.5.0",
   "private": true,
   "description": "Root check scripts for the Python agent runtime; the web UI has no build step.",
   "scripts": {
@@ -11,6 +11,9 @@
     "desktop:dist": "npm --prefix desktop run dist",
     "desktop:dist:win": "npm --prefix desktop run dist:win",
     "desktop:dist:mac": "npm --prefix desktop run dist:mac",
-    "desktop:dist:linux": "npm --prefix desktop run dist:linux"
+    "desktop:dist:linux": "npm --prefix desktop run dist:linux",
+    "version:sync": "node scripts/version_sync.js --sync",
+    "version:check": "node scripts/version_sync.js --check",
+    "version": "node scripts/version_sync.js --bump"
   }
 }

@@ -1,5 +1,7 @@
 from fastapi import APIRouter
 
+from app.version_info import app_version
+
 router = APIRouter()
 
 
@@ -8,5 +10,5 @@ async def health_check():
     return {
         "status": "ok",
         "service": "noneit-agent",
-        "version": "0.1.0",
+        "version": app_version(),
     }
