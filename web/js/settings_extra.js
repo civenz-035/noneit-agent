@@ -346,14 +346,24 @@
     vault: loadVault,
     usage: loadUsage,
   };
+  const inFlight = new Map();
+
+  function loadTab(tab) {
+    const fn = loaders[tab];
+    if (!fn) return null;
+    if (inFlight.has(tab)) return inFlight.get(tab);
+    const promise = Promise.resolve(fn()).finally(() => inFlight.delete(tab));
+    inFlight.set(tab, promise);
+    return promise;
+  }
 
   let wired = false;
   function wire() {
     if (wired) return;
     wired = true;
     document.addEventListener("par:settingstab", (event) => {
-      const tab = event.detail && event.detail.tabId;
-      if (loaders[tab]) loaders[tab]();
+      const tab = event.detail && (event.detail.tabId || event.detail.tab);
+      if (tab) loadTab(tab);
     });
     const bindings = [
       ["plugins-refresh-btn", loadPlugins],
@@ -380,5 +390,5 @@
   } else {
     wire();
   }
-  window.PARSettingsExtra = { load: (tab) => loaders[tab] && loaders[tab]() };
+  window.PARSettingsExtra = { load: loadTab };
 })();

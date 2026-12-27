@@ -113,6 +113,7 @@ def _session_state(session_id: str) -> Dict[str, Any]:
 class SharedSessionCreateRequest(BaseModel):
     session_id: Optional[str] = None
     model: Optional[str] = None
+    title: Optional[str] = None
 
 
 class SharedMessageRequest(AgentRunRequest):
@@ -278,6 +279,8 @@ async def create_shared_session(request: SharedSessionCreateRequest) -> Dict[str
     state = _state()
     store = state.SQLiteSessionStore()
     store.ensure_session(session_id)
+    if request.title is not None and request.title.strip():
+        store.set_session_title(session_id, request.title.strip())
     if request.model:
         store.set_session_model(session_id, request.model)
     state_payload = _session_state(session_id)

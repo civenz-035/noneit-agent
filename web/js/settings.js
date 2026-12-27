@@ -305,7 +305,9 @@ export function applyApprovalSettings(data) {
   }
 }
 
-export function selectSettingsTab(tabId) {
+let lastSettingsTrigger = null;
+
+export function selectSettingsTab(tabId, { showDetail = true } = {}) {
   for (const tab of document.querySelectorAll("[data-settings-tab]")) {
     const active = tab.dataset.settingsTab === tabId;
     tab.classList.toggle("is-active", active);
@@ -314,8 +316,11 @@ export function selectSettingsTab(tabId) {
   for (const pane of document.querySelectorAll("[data-settings-pane]")) {
     pane.hidden = pane.dataset.settingsPane !== tabId;
   }
-  document.querySelector(".settings-modal-card")?.classList.add("is-detail");
-  document.dispatchEvent(new CustomEvent("par:settingstab", { detail: { tabId } }));
+  document.querySelector(".settings-modal-card")?.classList.toggle("is-detail", showDetail);
+  document.dispatchEvent(new CustomEvent("par:settingstab", { detail: { tabId, tab: tabId } }));
+  if (window.PARSettingsExtra && typeof window.PARSettingsExtra.load === "function") {
+    window.PARSettingsExtra.load(tabId);
+  }
 }
 
 function setBackgroundInert(modal, on) {
@@ -335,12 +340,25 @@ export function openSettingsModal(tabId = null) {
   closeMenus();
   const modal = $("#settings-modal");
   if (!modal) return;
-  modal.querySelector(".settings-modal-card")?.classList.toggle("is-detail", Boolean(tabId));
-  if (tabId) selectSettingsTab(tabId);
+  const active = document.activeElement;
+  if (active && typeof active.blur === "function" && !modal.contains(active)) {
+    lastSettingsTrigger = active;
+    active.blur();
+  }
+  const effectiveTabId =
+    tabId ||
+    modal.querySelector("[data-settings-tab].is-active")?.dataset.settingsTab ||
+    "general";
+  selectSettingsTab(effectiveTabId, { showDetail: Boolean(tabId) });
   modal.hidden = false;
   setBackgroundInert(modal, true);
   $("#settings-btn")?.setAttribute("aria-expanded", "true");
   document.body.classList.add("modal-open");
+  const focusTarget =
+    modal.querySelector(".settings-tab.is-active") || $("#settings-close");
+  if (focusTarget && typeof focusTarget.focus === "function") {
+    focusTarget.focus({ preventScroll: true });
+  }
   loadVoiceSettings();
   loadApprovalSettings();
 }
@@ -348,10 +366,18 @@ export function openSettingsModal(tabId = null) {
 export function closeSettingsModal() {
   const modal = $("#settings-modal");
   if (!modal || modal.hidden) return;
-  modal.hidden = true;
   setBackgroundInert(modal, false);
+  modal.hidden = true;
   $("#settings-btn")?.setAttribute("aria-expanded", "false");
   document.body.classList.remove("modal-open");
+  if (
+    lastSettingsTrigger &&
+    lastSettingsTrigger.isConnected &&
+    typeof lastSettingsTrigger.focus === "function"
+  ) {
+    lastSettingsTrigger.focus({ preventScroll: true });
+  }
+  lastSettingsTrigger = null;
 }
 
 export async function loadApprovalSettings() {

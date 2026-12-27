@@ -44,6 +44,8 @@ web/test/
 /PRIVATE_OPS.md
 /skills/session-summary/
 /skills/verify-and-deploy/
+/scripts/deploy.ps1
+/scripts/deploy.sh
 
 # WhatsApp Gateway
 

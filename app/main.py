@@ -122,10 +122,19 @@ async def root() -> RedirectResponse:
     return RedirectResponse(url="/ui/")
 
 
+class _NoCacheStaticFiles(StaticFiles):
+    """Serve /ui/ assets with Cache-Control: no-cache for ETag/304 revalidation."""
+
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 if WEB_DIR.is_dir():
     app.mount(
         "/ui",
-        StaticFiles(directory=str(WEB_DIR), html=True),
+        _NoCacheStaticFiles(directory=str(WEB_DIR), html=True),
         name="ui",
     )
 

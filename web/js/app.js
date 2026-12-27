@@ -472,12 +472,12 @@ function refreshLocale() {
 }
 
 // Live version badge: prefer the backend's VERSION file via /api/health;
-// the static "v0.5.0" in index.html is only the fallback before auth/backend.
+// the static "v0.6.0" in index.html is only the fallback before auth/backend.
 async function refreshVersionBadge() {
-  const labels = document.querySelectorAll("#app-version-label");
+  const labels = document.querySelectorAll("[data-app-version], #app-version-label");
   if (!labels.length) return;
   try {
-    const health = await api("/api/health");
+    const health = await (await api("/api/health")).json();
     if (health && health.version) {
       for (const label of labels) label.textContent = `NoneIT v${health.version}`;
     }

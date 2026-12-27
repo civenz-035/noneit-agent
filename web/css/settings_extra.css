@@ -142,8 +142,14 @@ body.modal-open > .drawer {
 
 .settings-stat-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
+}
+
+@media (max-width: 960px) {
+  .settings-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .settings-stat {
@@ -290,12 +296,17 @@ body.modal-open > .drawer {
 }
 
 .settings-tab-heading {
-  padding: 0 12px 8px;
+  padding: 2px 12px 10px;
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.08em;
   color: var(--muted);
   opacity: 0.85;
+}
+
+.settings-modal-card .settings-tab:focus-visible {
+  outline: 2px solid var(--accent, #2dd4bf);
+  outline-offset: -2px;
 }
 
 .settings-modal-card .settings-tab {
