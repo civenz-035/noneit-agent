@@ -75,8 +75,9 @@
 
 /* Narrow single-pane view: existing full-width tree / viewer switching applies. */
 @container (max-width: 470px) {
-  [data-files-tree-toggle],
-  .files-resizer {
+  .files-split .files-explorer-head [data-files-tree-toggle],
+  .files-split .files-viewer-bar [data-files-tree-toggle],
+  .files-split .files-resizer {
     display: none;
   }
 }
