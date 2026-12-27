@@ -593,5 +593,5 @@
     init(true);
   }
 
-  window.PARProvidersUI = { init };
+  window.PARProvidersUI = { init, activateTab };
 })();

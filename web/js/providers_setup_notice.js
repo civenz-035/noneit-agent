@@ -26,6 +26,7 @@
       document.dispatchEvent(
         new CustomEvent("par:open-settings", { detail: { tab: "providers" } })
       );
+      window.PARProvidersUI?.activateTab("providers");
     });
 
     notice.append(text, button);
