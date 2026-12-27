@@ -28,6 +28,7 @@
     <link rel="stylesheet" href="/ui/css/inspector.css" />
     <link rel="stylesheet" href="/ui/css/review.css" />
     <link rel="stylesheet" href="/ui/css/settings.css" />
+    <link rel="stylesheet" href="/ui/css/settings_extra.css" />
     <link rel="stylesheet" href="/ui/css/nodes_admin.css" />
     <link rel="stylesheet" href="/ui/css/providers_ui.css" />
     <link rel="stylesheet" href="/ui/css/workspace_picker.css" />
@@ -530,46 +531,65 @@
     <div class="modal" id="settings-modal" hidden>
       <div class="modal-card settings-modal-card" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
         <div class="modal-head settings-modal-head">
-          <div>
-            <h2 id="settings-modal-title" data-i18n="ตั้งค่าระบบ">ตั้งค่าระบบ</h2>
-            <p class="muted tiny" data-i18n="จัดการการตั้งค่าทั่วไป เอเจนต์ ความปลอดภัย และช่องทางเชื่อมต่อ">จัดการการตั้งค่าทั่วไป เอเจนต์ ความปลอดภัย และช่องทางเชื่อมต่อ</p>
+          <button id="settings-back" class="settings-back" type="button" aria-label="ย้อนกลับ" data-i18n-aria-label="ย้อนกลับ">
+            <span aria-hidden="true">←</span>
+          </button>
+          <div class="settings-head-text">
+            <h2 id="settings-modal-title" data-i18n="ตั้งค่า">ตั้งค่า</h2>
+            <p class="muted tiny" data-i18n="จัดการแอป เอเจนต์ เครื่องมือ และความปลอดภัย">จัดการแอป เอเจนต์ เครื่องมือ และความปลอดภัย</p>
           </div>
           <button id="settings-close" class="icon-btn ghost" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
         </div>
         <div class="settings-layout">
           <nav class="settings-tabs" role="tablist" data-i18n-aria-label="หมวดหมู่การตั้งค่า" aria-label="หมวดหมู่การตั้งค่า">
-            <button class="settings-tab is-active" type="button" role="tab" aria-selected="true" data-settings-tab="general">
-              <span class="settings-tab-icon" aria-hidden="true">⚙</span>
-              <span data-i18n="ทั่วไป">ทั่วไป</span>
-            </button>
-            <button class="settings-tab" type="button" role="tab" aria-selected="false" data-settings-tab="agent">
-              <span class="settings-tab-icon" aria-hidden="true">🤖</span>
-              <span data-i18n="เอเจนต์">เอเจนต์</span>
-            </button>
-            <button class="settings-tab" type="button" role="tab" aria-selected="false" data-settings-tab="tools">
-              <span class="settings-tab-icon" aria-hidden="true">🧰</span>
-              <span data-i18n="เครื่องมือ">เครื่องมือ</span>
-              <span id="tool-count" class="pill">0</span>
-            </button>
-            <button class="settings-tab" type="button" role="tab" aria-selected="false" data-settings-tab="security">
-              <span class="settings-tab-icon" aria-hidden="true">🛡</span>
-              <span data-i18n="ความปลอดภัย">ความปลอดภัย</span>
-            </button>
-            <button class="settings-tab" type="button" role="tab" aria-selected="false" data-settings-tab="channels">
-              <span class="settings-tab-icon" aria-hidden="true">🎙</span>
-              <span data-i18n="เสียงและช่องทาง">เสียงและช่องทาง</span>
-            </button>
-            <button class="settings-tab" type="button" role="tab" aria-selected="false" data-settings-tab="nodes">
-              <span class="settings-tab-icon" aria-hidden="true">🖥</span>
-              <span data-i18n="เซิร์ฟเวอร์ SSH">เซิร์ฟเวอร์ SSH</span>
-            </button>
+            <div class="settings-tab-group">
+              <span class="settings-tab-heading" data-i18n="แอป">แอป</span>
+              <button class="settings-tab" type="button" role="tab" aria-selected="false" data-settings-tab="appearance">
+                <span data-i18n="Appearance">Appearance</span>
+              </button>
+              <button class="settings-tab is-active" type="button" role="tab" aria-selected="true" data-settings-tab="general">
+                <span data-i18n="ทั่วไป">ทั่วไป</span>
+              </button>
+              <button class="settings-tab" type="button" role="tab" aria-selected="false" data-settings-tab="agent">
+                <span data-i18n="เอเจนต์">เอเจนต์</span>
+              </button>
+              <button class="settings-tab" type="button" role="tab" aria-selected="false" data-settings-tab="tools">
+                <span data-i18n="เครื่องมือ">เครื่องมือ</span>
+                <span id="tool-count" class="pill">0</span>
+              </button>
+              <button class="settings-tab" type="button" role="tab" aria-selected="false" data-settings-tab="channels">
+                <span data-i18n="เสียงและช่องทาง">เสียงและช่องทาง</span>
+              </button>
+              <button class="settings-tab" type="button" role="tab" aria-selected="false" data-settings-tab="plugins">
+                <span data-i18n="ติดตั้ง Plugin">ติดตั้ง Plugin</span>
+              </button>
+              <button class="settings-tab" type="button" role="tab" aria-selected="false" data-settings-tab="skills">
+                <span data-i18n="Skills">Skills</span>
+              </button>
+              <button class="settings-tab" type="button" role="tab" aria-selected="false" data-settings-tab="vault">
+                <span data-i18n="Vault">Vault</span>
+              </button>
+              <button class="settings-tab" type="button" role="tab" aria-selected="false" data-settings-tab="usage">
+                <span data-i18n="Usage">Usage</span>
+              </button>
+            </div>
+            <div class="settings-tab-group">
+              <span class="settings-tab-heading" data-i18n="นักพัฒนา">นักพัฒนา</span>
+              <button class="settings-tab" type="button" role="tab" aria-selected="false" data-settings-tab="security">
+                <span data-i18n="ความปลอดภัย">ความปลอดภัย</span>
+              </button>
+              <button class="settings-tab" type="button" role="tab" aria-selected="false" data-settings-tab="nodes">
+                <span data-i18n="เซิร์ฟเวอร์ SSH">เซิร์ฟเวอร์ SSH</span>
+              </button>
+              <div class="settings-tab-extra"></div>
+            </div>
           </nav>
 
           <div class="settings-content">
-            <section class="settings-pane" data-settings-pane="general" role="tabpanel">
+            <section class="settings-pane" data-settings-pane="appearance" role="tabpanel" hidden>
               <div>
-                <h3 class="settings-section-title" data-i18n="การตั้งค่าทั่วไป">การตั้งค่าทั่วไป</h3>
-                <p class="settings-section-desc" data-i18n="ภาษา ธีมหน้าจอ และสถานะสิทธิ์การเข้าใช้งาน">ภาษา ธีมหน้าจอ และสถานะสิทธิ์การเข้าใช้งาน</p>
+                <h3 class="settings-section-title" data-i18n="Appearance">Appearance</h3>
+                <p class="settings-section-desc" data-i18n="ภาษาและธีมหน้าจอ รวมถึงการแสดงผลบนอุปกรณ์ของคุณ">ภาษาและธีมหน้าจอ รวมถึงการแสดงผลบนอุปกรณ์ของคุณ</p>
               </div>
               <div class="settings-group">
                 <div class="settings-row">
@@ -587,10 +607,15 @@
                     <span class="settings-row-title" data-i18n="ธีมหน้าจอ">ธีมหน้าจอ</span>
                     <span class="settings-row-desc" data-i18n="สลับระหว่างโหมดมืดและโหมดสว่าง">สลับระหว่างโหมดมืดและโหมดสว่าง</span>
                   </div>
-                  <button id="theme-toggle" class="chip-btn" type="button" aria-pressed="false">
-                    🌙 ธีมมืด
-                  </button>
+                  <button id="theme-toggle" class="chip-btn" type="button" aria-pressed="false">ธีมมืด</button>
                 </div>
+              </div>
+            </section>
+
+            <section class="settings-pane" data-settings-pane="general" role="tabpanel" hidden>
+              <div>
+                <h3 class="settings-section-title" data-i18n="การตั้งค่าทั่วไป">การตั้งค่าทั่วไป</h3>
+                <p class="settings-section-desc" data-i18n="สถานะการเชื่อมต่อและสิทธิ์การเข้าใช้งานของคุณ">สถานะการเชื่อมต่อและสิทธิ์การเข้าใช้งานของคุณ</p>
               </div>
               <div class="settings-group">
                 <div id="auth-status-row" class="auth-status-row">
@@ -648,6 +673,116 @@
               </div>
             </section>
 
+            <section class="settings-pane" data-settings-pane="plugins" role="tabpanel" hidden>
+              <div>
+                <h3 class="settings-section-title" data-i18n="ติดตั้ง Plugin">ติดตั้ง Plugin</h3>
+                <p class="settings-section-desc" data-i18n="จัดการ Python tool plugins และ MCP servers ที่ใช้เป็นเครื่องมือเพิ่มเติม">จัดการ Python tool plugins และ MCP servers ที่ใช้เป็นเครื่องมือเพิ่มเติม</p>
+              </div>
+              <div class="settings-group">
+                <div class="settings-subhead">
+                  <span class="settings-row-title" data-i18n="Python Tool Plugins">Python Tool Plugins</span>
+                  <button id="plugins-refresh-btn" class="chip-btn" type="button" data-i18n="รีเฟรช">รีเฟรช</button>
+                </div>
+                <div id="plugin-tools-list" class="settings-card-list">
+                  <p class="empty" data-i18n="กำลังโหลด...">กำลังโหลด...</p>
+                </div>
+                <p class="dropdown-note" data-i18n="วางไฟล์ .py หรือโฟลเดอร์/plugin.py ไว้ในโฟลเดอร์ plugins_dir ของเซิร์ฟเวอร์">วางไฟล์ .py หรือโฟลเดอร์/plugin.py ไว้ในโฟลเดอร์ plugins_dir ของเซิร์ฟเวอร์</p>
+              </div>
+              <div class="settings-group">
+                <div class="settings-subhead">
+                  <span class="settings-row-title" data-i18n="MCP Servers">MCP Servers</span>
+                  <button id="mcp-toggle-form" class="chip-btn btn-primary" type="button" data-i18n="+ เพิ่ม MCP Server">+ เพิ่ม MCP Server</button>
+                </div>
+                <div id="mcp-servers-list" class="settings-card-list">
+                  <p class="empty" data-i18n="กำลังโหลด...">กำลังโหลด...</p>
+                </div>
+                <form id="mcp-form" class="settings-form" hidden>
+                  <label class="settings-field">
+                    <span data-i18n="ชื่อ">ชื่อ</span>
+                    <input id="mcp-name" type="text" required placeholder="filesystem" />
+                  </label>
+                  <label class="settings-field">
+                    <span data-i18n="ชนิดการเชื่อมต่อ">ชนิดการเชื่อมต่อ</span>
+                    <select id="mcp-transport">
+                      <option value="stdio">stdio</option>
+                      <option value="http">http</option>
+                      <option value="sse">sse</option>
+                    </select>
+                  </label>
+                  <label class="settings-field">
+                    <span data-i18n="คำสั่ง (stdio)">คำสั่ง (stdio)</span>
+                    <input id="mcp-command" type="text" placeholder="npx" />
+                  </label>
+                  <label class="settings-field">
+                    <span data-i18n="Args (คั่นด้วยช่องว่าง)">Args (คั่นด้วยช่องว่าง)</span>
+                    <input id="mcp-args" type="text" placeholder="-y @modelcontextprotocol/server-filesystem /workspace" />
+                  </label>
+                  <label class="settings-field">
+                    <span data-i18n="URL (http/sse)">URL (http/sse)</span>
+                    <input id="mcp-url" type="text" placeholder="http://127.0.0.1:3001/mcp" />
+                  </label>
+                  <div class="settings-form-actions">
+                    <span id="mcp-form-status" class="muted tiny" role="status"></span>
+                    <button id="mcp-save-btn" class="chip-btn btn-primary" type="submit" data-i18n="บันทึก MCP Server">บันทึก MCP Server</button>
+                  </div>
+                </form>
+              </div>
+            </section>
+
+            <section class="settings-pane" data-settings-pane="skills" role="tabpanel" hidden>
+              <div>
+                <h3 class="settings-section-title" data-i18n="Skills">Skills</h3>
+                <p class="settings-section-desc" data-i18n="ทักษะที่เอเจนต์ค้นพบจากโฟลเดอร์ skills และเรียกใช้เมื่อตรงกับงาน">ทักษะที่เอเจนต์ค้นพบจากโฟลเดอร์ skills และเรียกใช้เมื่อตรงกับงาน</p>
+              </div>
+              <div class="settings-group">
+                <div class="settings-subhead">
+                  <span class="settings-row-title" data-i18n="รายการ Skills ที่ติดตั้ง">รายการ Skills ที่ติดตั้ง</span>
+                  <button id="skills-refresh-btn" class="chip-btn" type="button" data-i18n="รีเฟรช">รีเฟรช</button>
+                </div>
+                <div id="skills-list" class="settings-card-list">
+                  <p class="empty" data-i18n="กำลังโหลด...">กำลังโหลด...</p>
+                </div>
+              </div>
+            </section>
+
+            <section class="settings-pane" data-settings-pane="vault" role="tabpanel" hidden>
+              <div>
+                <h3 class="settings-section-title" data-i18n="Vault">Vault</h3>
+                <p class="settings-section-desc" data-i18n="จัดการคีย์และความลับของเซิร์ฟเวอร์ ค่าที่บันทึกจะถูกซ่อนและไม่แสดงกลับมาทั้งหมด">จัดการคีย์และความลับของเซิร์ฟเวอร์ ค่าที่บันทึกจะถูกซ่อนและไม่แสดงกลับมาทั้งหมด</p>
+              </div>
+              <div class="settings-group">
+                <div class="settings-subhead">
+                  <span class="settings-row-title" data-i18n="Secrets">Secrets</span>
+                  <button id="vault-refresh-btn" class="chip-btn" type="button" data-i18n="รีเฟรช">รีเฟรช</button>
+                </div>
+                <div id="vault-list" class="settings-card-list">
+                  <p class="empty" data-i18n="กำลังโหลด...">กำลังโหลด...</p>
+                </div>
+                <div class="settings-form-actions">
+                  <span id="vault-status" class="muted tiny" role="status"></span>
+                  <button id="vault-save-btn" class="chip-btn btn-primary" type="button" data-i18n="บันทึก Secrets">บันทึก Secrets</button>
+                </div>
+                <p class="dropdown-note" data-i18n="Secrets ถูกเก็บฝั่งเซิร์ฟเวอร์เท่านั้น และจะไม่ถูกส่งกลับมาเป็นข้อความเต็ม">Secrets ถูกเก็บฝั่งเซิร์ฟเวอร์เท่านั้น และจะไม่ถูกส่งกลับมาเป็นข้อความเต็ม</p>
+              </div>
+            </section>
+
+            <section class="settings-pane" data-settings-pane="usage" role="tabpanel" hidden>
+              <div>
+                <h3 class="settings-section-title" data-i18n="Usage">Usage</h3>
+                <p class="settings-section-desc" data-i18n="สรุปการใช้งานโทเค็น ค่าใช้จ่าย และงบประมาณรายวันของเอเจนต์">สรุปการใช้งานโทเค็น ค่าใช้จ่าย และงบประมาณรายวันของเอเจนต์</p>
+              </div>
+              <div id="usage-cards" class="settings-stat-grid"></div>
+              <div class="settings-group">
+                <div class="settings-subhead">
+                  <span class="settings-row-title" data-i18n="การใช้งานล่าสุด">การใช้งานล่าสุด</span>
+                  <button id="usage-refresh-btn" class="chip-btn" type="button" data-i18n="รีเฟรช">รีเฟรช</button>
+                </div>
+                <div id="usage-list" class="settings-card-list">
+                  <p class="empty" data-i18n="กำลังโหลด...">กำลังโหลด...</p>
+                </div>
+              </div>
+            </section>
+
             <section class="settings-pane" data-settings-pane="security" role="tabpanel" hidden>
               <div>
                 <h3 class="settings-section-title" data-i18n="ความปลอดภัยและการอนุมัติคำสั่ง">ความปลอดภัยและการอนุมัติคำสั่ง</h3>
@@ -671,7 +806,7 @@
                   </button>
                   <button class="security-mode-card is-turbo" type="button" role="radio" aria-checked="false" data-approval-mode="autopilot">
                     <div>
-                      <div class="security-mode-title" data-i18n="⚡ Auto-pilot / Turbo (รันอัตโนมัติทั้งหมด)">⚡ Auto-pilot / Turbo (รันอัตโนมัติทั้งหมด)</div>
+                      <div class="security-mode-title" data-i18n="Auto-pilot / Turbo (รันอัตโนมัติทั้งหมด)">Auto-pilot / Turbo (รันอัตโนมัติทั้งหมด)</div>
                       <div class="security-mode-desc" data-i18n="ไม่ต้องขออนุมัติ รันคำสั่ง shell แก้ไฟล์ และเรียกใช้เครื่องมือทั้งหมดอัตโนมัติทันที">ไม่ต้องขออนุมัติ รันคำสั่ง shell แก้ไฟล์ และเรียกใช้เครื่องมือทั้งหมดอัตโนมัติทันที</div>
                     </div>
                     <span class="security-badge">Turbo</span>
@@ -768,7 +903,6 @@
                 <div class="nodes-pubkeys">
                   <button id="nodes-pubkeys-toggle" class="settings-action-btn" type="button" aria-expanded="false">
                     <span data-i18n="แสดง Public Key (คัดลอกไปใส่ authorized_keys)">แสดง Public Key (คัดลอกไปใส่ authorized_keys)</span>
-                    <span aria-hidden="true">🔑</span>
                   </button>
                   <div id="nodes-pubkeys-list" class="nodes-pubkeys-list" hidden></div>
                 </div>
@@ -1132,6 +1266,7 @@
     <script src="/ui/js/review.js"></script>
     <script type="module" src="/ui/js/voice.js"></script>
     <script type="module" src="/ui/js/app.js"></script>
+    <script src="/ui/js/settings_extra.js"></script>
     <script src="/ui/js/providers_updates.js"></script>
     <script src="/ui/js/providers_setup_notice.js"></script>
     <script src="/ui/js/providers_ui.js"></script>

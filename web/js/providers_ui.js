@@ -60,6 +60,7 @@
     modal.querySelectorAll(".settings-pane").forEach((pane) => {
       pane.hidden = pane.dataset.settingsPane !== tabId;
     });
+    modal.querySelector(".settings-modal-card")?.classList.add("is-detail");
     if (tabId === "providers") loadProviders();
     if (tabId === "standard") loadOverview();
     if (tabId === "updates") loadUpdates(false);
@@ -81,6 +82,7 @@
     const nav = modal.querySelector(".settings-tabs");
     const content = modal.querySelector(".settings-content");
     if (!nav || !content) return;
+    const host = modal.querySelector(".settings-tab-extra") || nav;
 
     const specs = [
       { id: "providers", icon: "🔌", label: "Providers" },
@@ -114,11 +116,10 @@
         hidden: true,
       });
 
+      host.appendChild(btn);
       if (s.id === "providers") {
-        nav.insertBefore(btn, firstExisting);
         content.insertBefore(pane, firstPane);
       } else {
-        nav.appendChild(btn);
         content.appendChild(pane);
       }
     }

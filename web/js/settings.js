@@ -314,6 +314,8 @@ export function selectSettingsTab(tabId) {
   for (const pane of document.querySelectorAll("[data-settings-pane]")) {
     pane.hidden = pane.dataset.settingsPane !== tabId;
   }
+  document.querySelector(".settings-modal-card")?.classList.add("is-detail");
+  document.dispatchEvent(new CustomEvent("par:settingstab", { detail: { tabId } }));
 }
 
 function setBackgroundInert(modal, on) {
@@ -333,6 +335,7 @@ export function openSettingsModal(tabId = null) {
   closeMenus();
   const modal = $("#settings-modal");
   if (!modal) return;
+  modal.querySelector(".settings-modal-card")?.classList.toggle("is-detail", Boolean(tabId));
   if (tabId) selectSettingsTab(tabId);
   modal.hidden = false;
   setBackgroundInert(modal, true);

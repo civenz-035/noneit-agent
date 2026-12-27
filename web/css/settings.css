@@ -1,15 +1,15 @@
 /* Standard tabbed Settings modal + Security Turbo / Auto-pilot cards. */
 
 .settings-modal-card {
-  width: min(760px, 100%);
-  height: min(80vh, 620px);
+  width: min(1080px, 96vw);
+  height: min(88vh, 760px);
   padding: 0;
   gap: 0;
   overflow: hidden;
 }
 
 .settings-modal-head {
-  padding: 14px 18px;
+  padding: 16px 24px;
   border-bottom: 1px solid var(--border);
   align-items: center;
 }
@@ -18,17 +18,51 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 196px minmax(0, 1fr);
+  grid-template-columns: 240px minmax(0, 1fr);
 }
 
 .settings-tabs {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 12px 10px;
+  gap: 14px;
+  padding: 16px 12px;
   border-right: 1px solid var(--border);
   background: var(--bg-elevated, var(--surface-2));
   overflow-y: auto;
+}
+
+.settings-tab-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settings-tab-extra {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settings-tab-heading {
+  padding: 4px 10px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.settings-content {
+  padding: 24px 28px;
+}
+
+.settings-pane > :first-child {
+  padding-bottom: 4px;
+}
+
+.settings-pane .settings-section-title {
+  font-size: 20px;
+  letter-spacing: -0.01em;
 }
 
 .settings-tab {

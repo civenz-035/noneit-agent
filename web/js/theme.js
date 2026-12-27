@@ -15,7 +15,7 @@
   }
 
   function label(theme) {
-    const text = theme === "light" ? "☀️ ธีมสว่าง" : "🌙 ธีมมืด";
+    const text = theme === "light" ? "ธีมสว่าง" : "ธีมมืด";
     return window.PARI18n ? window.PARI18n.t(text) : text;
   }
 
