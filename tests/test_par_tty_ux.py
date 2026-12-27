@@ -94,7 +94,15 @@ def test_spinner_disabled_writes_nothing_and_enabled_clears_line():
     disabled.stop()
     assert out.getvalue() == ""
 
-    out2 = StringIO()
+    non_tty = StringIO()
+    assert Spinner(non_tty, enabled=True, interval=0.01).start("x") is False
+    assert non_tty.getvalue() == ""
+
+    class TtyBuffer(StringIO):
+        def isatty(self) -> bool:
+            return True
+
+    out2 = TtyBuffer()
     spin = Spinner(out2, enabled=True, interval=0.01)
     assert spin.start("thinking…") is True
     time.sleep(0.05)
@@ -158,6 +166,23 @@ def test_tty_tool_badges_and_header():
     assert "s1 · Demo" in text
     assert "stub" in text
     assert "local · /tmp (default)" in text
+    assert "/help commands · /sessions switch · @file attach · Ctrl+C cancel" in text
+
+
+def test_tty_footer_includes_elapsed_and_plain_footer_does_not():
+    renderer, out = _tty_renderer()
+    renderer.footer("stub", 2, 15, elapsed=1.25)
+    text = strip_ansi(out.getvalue())
+    assert "stub · 2 steps · 15 tokens · 1.2s" in text
+
+    renderer2, out2 = _tty_renderer()
+    renderer2.footer("stub", 1, 0, elapsed=0.4)
+    assert "0 steps" not in strip_ansi(out2.getvalue())
+    assert "1 step · 400ms" in strip_ansi(out2.getvalue())
+
+    plain_out = StringIO()
+    Renderer(stream=plain_out, plain=True).footer("stub", 2, 15, elapsed=1.25)
+    assert "1.2s" not in plain_out.getvalue()
 
 
 def test_tty_token_stream_buffers_thai_clusters_until_flush():

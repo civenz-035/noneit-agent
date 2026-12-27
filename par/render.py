@@ -39,6 +39,22 @@ def should_use_plain(stream: TextIO, plain: bool | None = None) -> bool:
         return True
 
 
+def _format_elapsed(value: Any) -> str:
+    if isinstance(value, bool) or value is None:
+        return ""
+    if isinstance(value, str):
+        return value.strip()
+    try:
+        seconds = float(value)
+    except (TypeError, ValueError):
+        return ""
+    if seconds < 0:
+        return ""
+    if seconds < 1:
+        return f"{round(seconds * 1000)}ms"
+    return f"{seconds:.1f}s"
+
+
 def _one_line(value: Any, limit: int = 120) -> str:
     text = " ".join(str(value or "").split())
     if len(text) <= limit:
@@ -226,7 +242,9 @@ class Renderer:
             lines.append(self.dim("  Model      ") + model)
         if workspace:
             lines.append(self.dim("  Workspace  ") + workspace)
-        lines.append(self.dim("  /help commands · @file attaches · Ctrl+C cancels"))
+        lines.append(
+            self.dim("  /help commands · /sessions switch · @file attach · Ctrl+C cancel")
+        )
         self.line("\n".join(lines))
 
     def workspace(self, payload: dict[str, Any]) -> None:
@@ -393,7 +411,13 @@ class Renderer:
             self.line(line)
 
     # ----------------------------------------------------------------- footer
-    def footer(self, model: str = "", steps: Any = 0, tokens: Any = 0) -> None:
+    def footer(
+        self,
+        model: str = "",
+        steps: Any = 0,
+        tokens: Any = 0,
+        elapsed: Any = None,
+    ) -> None:
         parts: list[str] = []
         if model:
             parts.append(str(model))
@@ -409,6 +433,10 @@ class Renderer:
             token_count = 0
         if token_count:
             parts.append(f"{token_count} tokens")
+        if not self.plain and elapsed is not None:
+            elapsed_text = _format_elapsed(elapsed)
+            if elapsed_text:
+                parts.append(elapsed_text)
         if parts:
             self.line(self.dim("— " + " · ".join(parts)))
 

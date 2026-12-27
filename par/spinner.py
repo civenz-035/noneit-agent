@@ -7,6 +7,16 @@ from typing import TextIO
 FRAMES = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 
 
+def _is_tty(stream: TextIO) -> bool:
+    isatty = getattr(stream, "isatty", None)
+    if not callable(isatty):
+        return False
+    try:
+        return bool(isatty())
+    except (AttributeError, OSError, ValueError):
+        return False
+
+
 class Spinner:
     def __init__(
         self,
@@ -32,6 +42,8 @@ class Spinner:
 
     def start(self, message: str = "thinking…") -> bool:
         if not self.enabled or self._active:
+            return False
+        if not _is_tty(self.stream):
             return False
         self._message = str(message or "")
         self._stop.clear()
