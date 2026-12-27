@@ -2,6 +2,7 @@
 
 import json
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -66,6 +67,6 @@ def test_sync_script_check_passes():
 
 
 def _node() -> str:
-    node = subprocess.run(["bash", "-lc", "command -v node"], capture_output=True, text=True).stdout.strip()
+    node = shutil.which("node")
     assert node, "node not found for version_sync.js check"
     return node
