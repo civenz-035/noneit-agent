@@ -1,7 +1,7 @@
 import { fetch as streamingFetch } from 'expo/fetch';
 
-import { parseEnvelope, SseParser, type RawSseEvent } from './sse';
-import type { Connection, SessionEvent } from './types';
+import { parseEnvelope, parseGlobalEnvelope, SseParser, type RawSseEvent } from './sse';
+import type { Connection, GlobalEvent, SessionEvent } from './types';
 
 export type StreamStatus = 'connecting' | 'live' | 'reconnecting' | 'offline';
 
@@ -10,6 +10,23 @@ export type StreamHandlers = {
   onStatus?: (status: StreamStatus) => void;
   onFatal?: (message: string) => void;
   onEnd?: () => void;
+};
+
+export type GlobalStreamHandlers = {
+  onEvent: (event: GlobalEvent) => void;
+  onStatus?: (status: StreamStatus) => void;
+  onFatal?: (message: string) => void;
+  onEnd?: () => void;
+};
+
+export type GlobalStreamOptions = {
+  after?: number;
+  signal: AbortSignal;
+  fetchImpl?: typeof streamingFetch;
+  retryBaseMs?: number;
+  retryMaxMs?: number;
+  /** Test hook: stop after this many failed attempts. Real use never sets it. */
+  maxRetries?: number;
 };
 
 export type StreamOptions = {
@@ -35,6 +52,12 @@ export function eventsUrl(baseUrl: string, sessionId: string, after?: number): s
   return `${base}/api/shared/sessions/${encodeURIComponent(sessionId)}/events?follow=true${cursor}`;
 }
 
+export function globalEventsUrl(baseUrl: string, after?: number): string {
+  const base = baseUrl.replace(/\/+$/, '');
+  const cursor = typeof after === 'number' && after > 0 ? `&after=${after}` : '';
+  return `${base}/api/shared/events?follow=true${cursor}`;
+}
+
 function delay(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
     if (signal.aborted) return resolve();
@@ -53,6 +76,98 @@ function handleRaw(raw: RawSseEvent): { event: SessionEvent | null; end: boolean
   const event = parseEnvelope(raw);
   if (event && event.event === 'end') return { event: null, end: true };
   return { event, end: false };
+}
+
+/**
+ * Subscribes to the cross-session SSE stream (session list, activity and
+ * approval changes) and resumes from the last cursor after a reconnect.
+ */
+export async function streamGlobalEvents(
+  connection: Connection,
+  handlers: GlobalStreamHandlers,
+  options: GlobalStreamOptions,
+): Promise<void> {
+  const fetchImpl = options.fetchImpl ?? streamingFetch;
+  const retryBase = options.retryBaseMs ?? 1000;
+  const retryMax = options.retryMaxMs ?? 15000;
+  const { signal } = options;
+  let cursor = options.after;
+  let failures = 0;
+
+  while (!signal.aborted) {
+    handlers.onStatus?.(failures === 0 ? 'connecting' : 'reconnecting');
+    let ended = false;
+    try {
+      const headers: Record<string, string> = { Accept: 'text/event-stream' };
+      if (connection.token) headers.Authorization = `Bearer ${connection.token}`;
+      const response = await fetchImpl(globalEventsUrl(connection.baseUrl, cursor), {
+        headers,
+        signal,
+      });
+      const terminalMessage =
+        response.status === 404
+          ? 'This server does not support live updates.'
+          : TERMINAL_STREAM_STATUS[response.status];
+      if (terminalMessage) {
+        handlers.onFatal?.(terminalMessage);
+        return;
+      }
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const body = response.body;
+      if (!body) throw new Error('Streaming is not available in this environment');
+
+      failures = 0;
+      handlers.onStatus?.('live');
+      const reader = body.getReader();
+      const decoder = new TextDecoder();
+      const parser = new SseParser();
+      try {
+        while (!signal.aborted) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          const chunk = decoder.decode(value, { stream: true });
+          for (const raw of parser.feed(chunk)) {
+            if (raw.event === 'end' && !raw.id) {
+              ended = true;
+              continue;
+            }
+            const event = parseGlobalEnvelope(raw);
+            if (!event) continue;
+            if (event.event === 'end') {
+              ended = true;
+              continue;
+            }
+            if (event.cursor > (cursor ?? 0)) cursor = event.cursor;
+            handlers.onEvent(event);
+          }
+        }
+      } finally {
+        reader.cancel().catch(() => {});
+      }
+    } catch (error) {
+      if (signal.aborted) return;
+      failures += 1;
+      if (failures === 1) handlers.onStatus?.('offline');
+      if (options.maxRetries !== undefined && failures > options.maxRetries) {
+        handlers.onFatal?.(
+          error instanceof Error ? error.message : 'Lost connection to the server.',
+        );
+        return;
+      }
+      const wait = Math.min(retryMax, retryBase * 2 ** Math.min(failures - 1, 5));
+      await delay(wait, signal);
+      continue;
+    }
+    if (signal.aborted) return;
+    if (ended) {
+      handlers.onEnd?.();
+      return;
+    }
+    failures += 1;
+    if (failures === 1) handlers.onStatus?.('reconnecting');
+    const wait = Math.min(retryMax, retryBase * 2 ** Math.min(failures - 1, 5));
+    await delay(wait, signal);
+  }
 }
 
 /**

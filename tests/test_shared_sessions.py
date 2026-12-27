@@ -139,6 +139,103 @@ def _events(client: TestClient, session_id: str, after: int = 0) -> List[Dict[st
     return events
 
 
+def _global_events(
+    client: TestClient, after: Optional[int] = None
+) -> List[tuple]:
+    params: Dict[str, Any] = {"follow": "false"}
+    if after is not None:
+        params["after"] = str(after)
+    response = client.get("/api/shared/events", params=params)
+    assert response.status_code == 200
+    items: List[tuple] = []
+    for frame in response.text.split("\n\n"):
+        name = ""
+        data_lines = []
+        for line in frame.splitlines():
+            if line.startswith("event: "):
+                name = line[len("event: ") :]
+            elif line.startswith("data: "):
+                data_lines.append(line[len("data: ") :])
+        if not data_lines:
+            continue
+        try:
+            payload = json.loads("\n".join(data_lines))
+        except json.JSONDecodeError:
+            continue
+        if name == "end":
+            continue
+        items.append((name or payload.get("event", ""), payload))
+    return items
+
+
+def test_global_event_stream_tracks_sessions_turns_resume_and_resync(client):
+    session_id = "par-global"
+    assert (
+        client.post("/api/shared/sessions", json={"session_id": session_id}).status_code
+        == 201
+    )
+    assert (
+        client.patch(
+            f"/api/shared/sessions/{session_id}", json={"title": "Live title"}
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            f"/api/shared/sessions/{session_id}/messages",
+            json={"prompt": "Hi", "client_id": "cli-g", "message_id": "g-1"},
+        ).status_code
+        == 202
+    )
+    _wait_for_turn(client, session_id)
+
+    items = _global_events(client, after=0)
+    names = [name for name, _payload in items]
+    assert "session_created" in names
+    assert "session_updated" in names
+    assert names.count("user_message") == 1
+    assert names.count("turn_started") == 1
+    assert names.count("turn_complete") == 1
+    assert "token" not in names
+    cursors = [payload["cursor"] for _name, payload in items]
+    assert cursors == sorted(cursors)
+    assert len(set(cursors)) == len(cursors)
+    assert all(payload["session_id"] == session_id for _name, payload in items)
+    assert all(name != "end" for name, _payload in items)
+
+    first_cursor = cursors[0]
+    resumed = _global_events(client, after=first_cursor)
+    assert resumed
+    assert all(payload["cursor"] > first_cursor for _name, payload in resumed)
+    assert any(name == "turn_complete" for name, _payload in resumed)
+
+    stale = _global_events(client, after=999999)
+    assert stale[0][0] == "resync"
+    assert stale[0][1]["reason"] == "cursor_expired"
+
+
+def test_shared_approvals_endpoint_lists_pending(client):
+    response = client.get("/api/shared/approvals")
+    assert response.status_code == 200
+    assert response.json() == {"approvals": []}
+
+
+def test_legacy_run_rejected_while_shared_turn_is_active(client):
+    ScriptedSharedProvider.delay = 0.35
+    session_id = "par-legacy-guard"
+    started = client.post(
+        f"/api/shared/sessions/{session_id}/messages",
+        json={"prompt": "shared", "client_id": "cli-1"},
+    )
+    assert started.status_code == 202
+    legacy = client.post(
+        "/api/agent/run", json={"prompt": "legacy", "session_id": session_id}
+    )
+    assert legacy.status_code == 409
+    _wait_for_turn(client, session_id)
+    ScriptedSharedProvider.delay = 0.0
+
+
 def test_broker_fanout_replay_and_reset_after_seq_rollback():
     broker = SessionEventBroker(buffer_size=3)
     first = broker.publish("s1", "user_message", {"content": "hi"})

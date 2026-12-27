@@ -3,7 +3,7 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import (
@@ -128,15 +128,48 @@ if WEB_DIR.is_dir():
     )
 
 
-if MOBILE_DIR.is_dir():
-    _MOBILE_ROOT = MOBILE_DIR.resolve()
-    _MOBILE_INDEX = _MOBILE_ROOT / "index.html"
+_MOBILE_MISSING_HTML = (
+    "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
+    "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+    "<title>Mobile web app — NoneIT Agent</title></head><body>"
+    "<h1>Mobile web build not found</h1>"
+    "<p>Build it once with <code>npm --prefix mobile exec expo export -p web</code>, "
+    "then reload this page.</p>"
+    "<p><a href=\"/ui/\">Open the web UI</a></p></body></html>"
+)
 
-    @app.get("/mobile", include_in_schema=False)
-    @app.get("/mobile/{path:path}", include_in_schema=False)
-    async def mobile_web_app(path: str = "") -> FileResponse:
-        """Serve the exported Expo web app; unknown paths fall back to its SPA shell."""
-        candidate = (_MOBILE_ROOT / path).resolve() if path else _MOBILE_INDEX
-        if path and _MOBILE_ROOT in candidate.parents and candidate.is_file():
-            return FileResponse(candidate)
-        return FileResponse(_MOBILE_INDEX)
+
+def _mobile_ready() -> bool:
+    return MOBILE_DIR.is_dir() and (MOBILE_DIR / "index.html").is_file()
+
+
+@app.get("/connect", include_in_schema=False)
+async def mobile_connect_route() -> HTMLResponse:
+    """Serve the mobile connect deep link; it opens the exported app's connect screen."""
+    if not _mobile_ready():
+        return HTMLResponse(_MOBILE_MISSING_HTML, status_code=200)
+    return HTMLResponse(
+        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+        "<title>Connect — NoneIT Agent</title>"
+        "<meta http-equiv=\"refresh\" content=\"0;url=/mobile/connect\">"
+        "<link rel=\"canonical\" href=\"/mobile/connect\">"
+        "</head><body><p>Opening <a href=\"/mobile/connect\">Connect</a>…</p>"
+        "<script>window.location.replace(\"/mobile/connect\");</script>"
+        "</body></html>",
+        status_code=200,
+    )
+
+
+@app.get("/mobile", include_in_schema=False)
+@app.get("/mobile/{path:path}", include_in_schema=False)
+async def mobile_web_app(path: str = ""):
+    """Serve the exported Expo web app; unknown paths fall back to its SPA shell."""
+    if not _mobile_ready():
+        return HTMLResponse(_MOBILE_MISSING_HTML, status_code=200)
+    mobile_root = MOBILE_DIR.resolve()
+    mobile_index = mobile_root / "index.html"
+    candidate = (mobile_root / path).resolve() if path else mobile_index
+    if path and mobile_root in candidate.parents and candidate.is_file():
+        return FileResponse(candidate)
+    return FileResponse(mobile_index)

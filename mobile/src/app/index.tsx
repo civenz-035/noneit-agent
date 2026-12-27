@@ -5,7 +5,8 @@ import { Alert, FlatList, Platform, Pressable, RefreshControl, StyleSheet, Text,
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError } from '../lib/api/client';
-import type { SessionSummary } from '../lib/api/types';
+import { streamGlobalEvents } from '../lib/api/stream';
+import type { GlobalEvent, SessionSummary } from '../lib/api/types';
 import { relativeTime } from '../lib/format';
 import { loadSessionsCache, saveSessionsCache } from '../lib/storage/cache';
 import { useConnection } from '../lib/connection';
@@ -122,7 +123,73 @@ export default function SessionsScreen() {
   useFocusEffect(
     useCallback(() => {
       void load(false);
-    }, [load]),
+      if (!connection || !api) return;
+      const controller = new AbortController();
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      const scheduleRefresh = () => {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => {
+          timer = null;
+          void load(false);
+        }, 120);
+      };
+      const handleEvent = (event: GlobalEvent) => {
+        const name = event.event;
+        if (name === 'resync') {
+          scheduleRefresh();
+          return;
+        }
+        if (name === 'turn_started' && event.session_id) {
+          setSessions((current) =>
+            (current ?? []).map((s) =>
+              s.session_id === event.session_id ? { ...s, active: true } : s,
+            ),
+          );
+          return;
+        }
+        if (
+          (name === 'turn_complete' || name === 'turn_cancelled' || name === 'turn_error') &&
+          event.session_id
+        ) {
+          setSessions((current) =>
+            (current ?? []).map((s) =>
+              s.session_id === event.session_id ? { ...s, active: false } : s,
+            ),
+          );
+        }
+        if (name === 'session_deleted' && event.session_id) {
+          setSessions((current) =>
+            (current ?? []).filter((s) => s.session_id !== event.session_id),
+          );
+          return;
+        }
+        if (name === 'session_updated' && event.session_id) {
+          const title = typeof event.data.title === 'string' ? event.data.title : null;
+          if (title) {
+            setSessions((current) =>
+              (current ?? []).map((s) =>
+                s.session_id === event.session_id ? { ...s, title } : s,
+              ),
+            );
+          }
+        }
+        if (
+          name === 'user_message' ||
+          name === 'session_created' ||
+          name === 'session_updated' ||
+          name === 'turn_complete' ||
+          name === 'turn_cancelled' ||
+          name === 'turn_error'
+        ) {
+          scheduleRefresh();
+        }
+      };
+      void streamGlobalEvents(connection, { onEvent: handleEvent }, { signal: controller.signal });
+      return () => {
+        controller.abort();
+        if (timer) clearTimeout(timer);
+      };
+    }, [api, connection, load]),
   );
 
   if (!ready) {

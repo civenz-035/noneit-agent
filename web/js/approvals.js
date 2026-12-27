@@ -2,7 +2,6 @@
 import {
   $,
   actions,
-  api,
   closeApprovals,
   el,
   openApprovals,
@@ -15,7 +14,7 @@ import {
 } from "./core.js";
 import { createAgentBubble, usageLine } from "./stream.js";
 import { saveApprovalSetting } from "./settings.js";
-import { resolveSharedApproval } from "./sync.js";
+import { listSharedApprovals, resolveSharedApproval } from "./sync.js";
 
 function approvalCard(approval) {
   const card = el("div", "approval-card");
@@ -62,8 +61,7 @@ function approvalCard(approval) {
 
 export async function loadApprovals() {
   try {
-    const response = await api("/api/agent/approvals");
-    const data = await response.json();
+    const data = await listSharedApprovals();
     const approvals = data.approvals || [];
     const container = $("#pending-approvals");
     container.replaceChildren();

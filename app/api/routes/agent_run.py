@@ -56,6 +56,15 @@ router = APIRouter()
 )
 async def run_agent(request: AgentRunRequest):
     """Run a bounded AgentLoop with tools, memory, and HITL security gate."""
+    from app.core.session_coordinator import get_session_coordinator
+
+    if request.session_id:
+        active = get_session_coordinator().active_turn(request.session_id)
+        if active is not None:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Session '{request.session_id}' already has an active turn",
+            )
     effective_prompt = request.prompt
     cmd_res = await CommandRegistry().dispatch(
         text=request.prompt,
@@ -244,6 +253,15 @@ async def run_agent(request: AgentRunRequest):
     dependencies=[Depends(require_auth(Role.ADMIN))],
 )
 async def run_agent_stream(request: AgentRunRequest):
+    from app.core.session_coordinator import get_session_coordinator
+
+    if request.session_id:
+        active = get_session_coordinator().active_turn(request.session_id)
+        if active is not None:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Session '{request.session_id}' already has an active turn",
+            )
     """Stream live AgentLoop events (SSE) for real-time monitoring."""
     effective_prompt = request.prompt
     cmd_res = await CommandRegistry().dispatch(

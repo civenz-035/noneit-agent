@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -160,6 +161,12 @@ async def shared_status() -> Dict[str, Any]:
     }
 
 
+@router.get("/approvals", dependencies=[Depends(require_auth(Role.READER))])
+async def list_shared_approvals() -> Dict[str, Any]:
+    """List all pending approvals across sessions (shared session API)."""
+    return {"approvals": _state().SQLiteApprovalStore().list_pending()}
+
+
 @router.get("/options", dependencies=[Depends(require_auth(Role.READER))])
 async def shared_options() -> Dict[str, Any]:
     from app.config import get_settings
@@ -274,7 +281,11 @@ async def create_shared_session(request: SharedSessionCreateRequest) -> Dict[str
     store.ensure_session(session_id)
     if request.model:
         store.set_session_model(session_id, request.model)
-    return _session_state(session_id)
+    state_payload = _session_state(session_id)
+    get_event_broker().publish_global(
+        session_id, "session_created", {"session_id": session_id}
+    )
+    return state_payload
 
 
 @router.get(
@@ -317,7 +328,19 @@ async def patch_shared_session(
                 status_code=400, detail="title must be at most 120 characters"
             )
         store.set_session_title(session_id, title)
-    return _session_state(session_id)
+    state_payload = _session_state(session_id)
+    get_event_broker().publish_global(
+        session_id,
+        "session_updated",
+        {
+            "session_id": session_id,
+            "title": state_payload.get("title"),
+            "model": state_payload.get("model"),
+            "mode": state_payload.get("mode"),
+            "worker": state_payload.get("worker"),
+        },
+    )
+    return state_payload
 
 
 @router.delete(
@@ -343,6 +366,9 @@ async def delete_shared_session(session_id: str) -> Dict[str, Any]:
         delete_session_attachments(session_id)
     except Exception:
         pass
+    broker.publish_global(
+        session_id, "session_deleted", {"session_id": session_id, "deleted": existed}
+    )
     return {"session_id": session_id, "deleted": existed, "cancelled": cancelled}
 
 
@@ -492,6 +518,70 @@ async def resolve_shared_approval(
             "session_id": session_id,
             "turn_id": turn.turn_id,
             "run_id": turn.run_id,
+        },
+    )
+
+
+@router.get("/events", dependencies=[Depends(require_auth(Role.READER))])
+async def stream_all_shared_events(
+    request: Request,
+    after: Optional[int] = Query(default=None, ge=0),
+    follow: bool = Query(default=True),
+    last_event_id: Optional[str] = Header(default=None, alias="Last-Event-ID"),
+):
+    """Cross-session SSE stream for live sidebars and approval badges."""
+    broker = get_event_broker()
+    after_id = after
+    if after_id is None and last_event_id is not None:
+        try:
+            after_id = max(0, int(last_event_id))
+        except ValueError:
+            after_id = None
+    subscription = broker.subscribe_global(after_id)
+
+    async def event_generator():
+        try:
+            yield "retry: 2000\n: connected\n\n"
+            if subscription.resync:
+                payload = json.dumps(
+                    {"reason": "cursor_expired", "cursor": subscription.last_cursor},
+                    ensure_ascii=False,
+                )
+                yield (
+                    f"id: {subscription.last_cursor}\nevent: resync\n"
+                    f"data: {payload}\n\n"
+                )
+            pending = subscription.drain_replay()
+            if pending:
+                for item in pending:
+                    yield item.to_sse()
+            if not follow:
+                yield "event: end\ndata: {}\n\n"
+                return
+            while True:
+                if await request.is_disconnected():
+                    break
+                try:
+                    item = await subscription.next_event(timeout=15.0)
+                except asyncio.TimeoutError:
+                    yield ": ping\n\n"
+                    continue
+                if item is None:
+                    yield "event: end\ndata: {}\n\n"
+                    break
+                yield item.to_sse()
+        except asyncio.CancelledError:
+            raise
+        finally:
+            broker.unsubscribe_global(subscription)
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
         },
     )
 

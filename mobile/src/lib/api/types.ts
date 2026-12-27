@@ -85,6 +85,16 @@ export type SessionEvent = {
   data: Record<string, unknown>;
 };
 
+export type GlobalEvent = {
+  cursor: number;
+  event_id: number;
+  event: string;
+  session_id: string;
+  timestamp?: string;
+  turn_id?: string | null;
+  data: Record<string, unknown>;
+};
+
 export type SessionListResponse = {
   sessions: SessionSummary[];
 };

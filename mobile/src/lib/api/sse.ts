@@ -1,4 +1,4 @@
-import type { SessionEvent } from './types';
+import type { GlobalEvent, SessionEvent } from './types';
 
 export type RawSseEvent = {
   id?: string;
@@ -60,6 +60,31 @@ export function parseFrame(frame: string): RawSseEvent | null {
   }
   if (dataLines.length === 0) return null;
   return { id, event, data: dataLines.join('\n') };
+}
+
+/** Parses an envelope from the cross-session `/api/shared/events` stream. */
+export function parseGlobalEnvelope(raw: RawSseEvent): GlobalEvent | null {
+  try {
+    const parsed = JSON.parse(raw.data) as Partial<GlobalEvent> & { cursor?: number };
+    if (!parsed || typeof parsed !== 'object') return null;
+    const eventName = typeof parsed.event === 'string' ? parsed.event : raw.event;
+    const cursor = Number(parsed.cursor ?? raw.id ?? 0);
+    const data =
+      parsed.data && typeof parsed.data === 'object' && !Array.isArray(parsed.data)
+        ? (parsed.data as Record<string, unknown>)
+        : {};
+    return {
+      cursor: Number.isFinite(cursor) ? cursor : 0,
+      event_id: Number(parsed.event_id ?? 0) || 0,
+      event: eventName || 'message',
+      session_id: String(parsed.session_id ?? ''),
+      timestamp: typeof parsed.timestamp === 'string' ? parsed.timestamp : undefined,
+      turn_id: typeof parsed.turn_id === 'string' ? parsed.turn_id : null,
+      data,
+    };
+  } catch {
+    return null;
+  }
 }
 
 /** Parses the JSON envelope the agent server puts in every `data:` line. */

@@ -292,3 +292,135 @@ export async function deleteSharedSession(sessionId) {
   );
   return response.json();
 }
+
+export async function listSharedApprovals() {
+  const response = await sharedFetch("/api/shared/approvals");
+  return response.json();
+}
+
+// ---- Cross-session live stream (sidebar + approval badge) ----
+
+const GLOBAL_CURSOR_KEY = "par_global_cursor";
+let globalHandler = null;
+let globalStopped = true;
+let globalGeneration = 0;
+let globalController = null;
+let globalCursor = loadGlobalCursor();
+let globalReconnectDelay = 500;
+
+function loadGlobalCursor() {
+  try {
+    const raw = sessionStorage.getItem(GLOBAL_CURSOR_KEY);
+    const value = Number.parseInt(raw || "", 10);
+    return Number.isFinite(value) && value >= 0 ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveGlobalCursor(cursor) {
+  globalCursor = cursor;
+  try {
+    sessionStorage.setItem(GLOBAL_CURSOR_KEY, String(cursor));
+  } catch {
+    /* storage unavailable: cursor still lives in memory */
+  }
+}
+
+async function globalConnectLoop(gen) {
+  while (!globalStopped && gen === globalGeneration) {
+    globalController = new AbortController();
+    try {
+      const query = globalCursor === null ? "" : `?after=${globalCursor}`;
+      const response = await sharedFetch(`/api/shared/events${query}`, {
+        method: "GET",
+        headers: { Accept: "text/event-stream" },
+        signal: globalController.signal,
+      });
+      globalReconnectDelay = 500;
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (!globalStopped && gen === globalGeneration) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let boundary = buffer.indexOf("\n\n");
+        while (boundary !== -1) {
+          const frame = buffer.slice(0, boundary);
+          buffer = buffer.slice(boundary + 2);
+          const parsed = parseEnvelopeFrame(frame);
+          if (parsed) {
+            if (parsed.event === "end") return;
+            const envelope = parsed.envelope;
+            const cursor =
+              typeof envelope.cursor === "number"
+                ? envelope.cursor
+                : parsed.frameId;
+            if (parsed.event === "resync") {
+              if (typeof cursor === "number") saveGlobalCursor(cursor);
+              if (globalHandler) {
+                try {
+                  globalHandler({ ...envelope, event: "resync" });
+                } catch (error) {
+                  console.error("global event handler failed", error);
+                }
+              }
+              boundary = buffer.indexOf("\n\n");
+              continue;
+            }
+            if (typeof cursor === "number" && cursor > (globalCursor ?? -1)) {
+              saveGlobalCursor(cursor);
+            }
+            if (globalHandler) {
+              try {
+                globalHandler(envelope);
+              } catch (error) {
+                console.error("global event handler failed", error);
+              }
+            }
+          }
+          boundary = buffer.indexOf("\n\n");
+        }
+      }
+    } catch (error) {
+      if (globalStopped || gen !== globalGeneration) return;
+      if (error && (error.status === 400 || error.status === 403 || error.status === 404)) {
+        return;
+      }
+    }
+    if (globalStopped || gen !== globalGeneration) return;
+    await new Promise((resolve) => setTimeout(resolve, globalReconnectDelay));
+    globalReconnectDelay = Math.min(globalReconnectDelay * 2, 5000);
+  }
+}
+
+export function startGlobalStream(handler) {
+  globalHandler = handler;
+  if (!globalStopped) return;
+  globalStopped = false;
+  const gen = ++globalGeneration;
+  globalConnectLoop(gen);
+}
+
+export function stopGlobalStream() {
+  globalStopped = true;
+  globalGeneration += 1;
+  if (globalController) {
+    try {
+      globalController.abort();
+    } catch {
+      /* ignore */
+    }
+    globalController = null;
+  }
+}
+
+export function resetGlobalStreamCursor() {
+  globalCursor = null;
+  try {
+    sessionStorage.removeItem(GLOBAL_CURSOR_KEY);
+  } catch {
+    /* ignore */
+  }
+}

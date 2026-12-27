@@ -67,6 +67,18 @@ async def resolve_approval(run_id: str, decision: ApprovalDecisionRequest):
         raise HTTPException(
             status_code=404, detail=f"Pending approval '{run_id}' not found"
         )
+    from app.core.session_coordinator import get_session_coordinator
+
+    if pending.session_id:
+        active = get_session_coordinator().active_turn(pending.session_id)
+        if active is not None:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    f"Session '{pending.session_id}' has an active turn; "
+                    "resolve this approval through /api/shared"
+                ),
+            )
 
     session_store = facade().SQLiteSessionStore() if pending.session_id else None
     workspace_backend, _ws_target, _ws_default = resolve_session_backend(
@@ -231,6 +243,18 @@ async def resolve_approval_stream(run_id: str, decision: ApprovalDecisionRequest
         raise HTTPException(
             status_code=404, detail=f"Pending approval '{run_id}' not found"
         )
+    from app.core.session_coordinator import get_session_coordinator
+
+    if pending.session_id:
+        active = get_session_coordinator().active_turn(pending.session_id)
+        if active is not None:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    f"Session '{pending.session_id}' has an active turn; "
+                    "resolve this approval through /api/shared"
+                ),
+            )
 
     session_store = facade().SQLiteSessionStore() if pending.session_id else None
     workspace_backend, _ws_target, _ws_default = resolve_session_backend(

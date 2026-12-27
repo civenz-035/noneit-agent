@@ -65,11 +65,56 @@ import {
   renderHistory,
   streamRun,
 } from "./stream.js";
-import { setSharedHandler } from "./sync.js";
+import {
+  cancelSharedSession,
+  setSharedHandler,
+  startGlobalStream,
+} from "./sync.js";
 import { renderMarkdown } from "./core.js";
 import voice from "./voice.js";
 
 let activeStream = null;
+let sessionsRefreshTimer = null;
+let approvalsRefreshTimer = null;
+
+function scheduleSessionsRefresh() {
+  window.clearTimeout(sessionsRefreshTimer);
+  sessionsRefreshTimer = window.setTimeout(() => {
+    loadSessions().catch(() => {});
+  }, 150);
+}
+
+function scheduleApprovalsRefresh() {
+  window.clearTimeout(approvalsRefreshTimer);
+  approvalsRefreshTimer = window.setTimeout(() => {
+    loadApprovals().catch(() => {});
+  }, 150);
+}
+
+const SESSION_LIST_EVENTS = new Set([
+  "session_created",
+  "session_updated",
+  "session_deleted",
+  "turn_started",
+  "user_message",
+  "turn_complete",
+  "turn_cancelled",
+  "turn_error",
+]);
+
+function handleGlobalEvent(envelope) {
+  if (!envelope || typeof envelope !== "object") return;
+  const name = envelope.event;
+  if (name === "resync") {
+    scheduleSessionsRefresh();
+    scheduleApprovalsRefresh();
+    return;
+  }
+  if (SESSION_LIST_EVENTS.has(name)) scheduleSessionsRefresh();
+  if (name === "approval_required" || name === "approval_resolved") {
+    scheduleApprovalsRefresh();
+  }
+}
 
 function updateStopButton() {
   const stop = $("#stop-run");
@@ -252,19 +297,15 @@ function bind() {
 
   $("#stop-run").addEventListener("click", async () => {
     try {
-      let runId = state.runId;
-      if (!runId) {
-        const res = await api("/api/agent/runs");
-        const data = await res.json();
-        runId = (data.runs || [])[0]?.run_id;
-      }
-      if (!runId) {
+      if (!state.sessionId) {
         setStatus(t("ไม่พบ run ที่กำลังทำงาน"), "error");
         return;
       }
-      await api(`/api/agent/runs/${encodeURIComponent(runId)}/cancel`, {
-        method: "POST",
-      });
+      const result = await cancelSharedSession(state.sessionId);
+      if (!result || !result.cancelled) {
+        setStatus(t("ไม่พบ run ที่กำลังทำงาน"), "error");
+        return;
+      }
       setStatus(t("กำลังหยุด…"), "busy");
     } catch (error) {
       setStatus(t("หยุดไม่สำเร็จ: {message}", { message: error.message }), "error");
@@ -448,6 +489,10 @@ async function refreshVersionBadge() {
 async function init() {
   actions.loadSessions = loadSessions;
   actions.loadApprovals = loadApprovals;
+  actions.cancelActiveTurn = async () => {
+    if (!state.sessionId) return { cancelled: false };
+    return cancelSharedSession(state.sessionId);
+  };
   actions.openSession = openSession;
   actions.buildWelcome = buildWelcome;
   actions.renderHistory = renderHistory;
@@ -479,6 +524,7 @@ async function init() {
   if (authState.auth_required && !authState.authenticated) {
     await openLoginModal("");
   }
+  startGlobalStream(handleGlobalEvent);
 
   window.PARComposer.init({ fetchJson: api });
   // Boot providers_ui.js after auth is confirmed (avoids pre-login 401s)

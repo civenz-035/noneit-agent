@@ -145,54 +145,86 @@ class SchedulerRunner:
             )
             return {"job_id": job.id, "slot": slot, "status": "budget_blocked"}
 
-        status = "error"
-        answer: Optional[str] = None
-        error: Optional[str] = None
-        trace_id: Optional[str] = None
-        agent = None
-        provider = None
-        ledger = CostLedger()
+        from app.core.session_coordinator import SessionBusyError, get_session_coordinator
+        from app.core.shared_turn import TurnOutcome
+
+        session_id = job.session_id or f"scheduler-{job.id}"
+        holder: Dict[str, Any] = {
+            "status": "error",
+            "answer": None,
+            "error": None,
+            "trace_id": None,
+        }
         budget_guard = build_run_budget(self.settings)
+
+        async def _runner(turn) -> Any:
+            status_value, answer_value, error_value, trace_value = (
+                await self._execute_job(job, session_id, budget_guard)
+            )
+            holder.update(
+                status=status_value,
+                answer=answer_value,
+                error=error_value,
+                trace_id=trace_value,
+            )
+            if status_value == "error":
+                return TurnOutcome(
+                    "turn_error", {"detail": error_value or "scheduled job failed"}
+                )
+            if status_value == "timeout":
+                return TurnOutcome(
+                    "turn_complete",
+                    {
+                        "stop_reason": "timeout",
+                        "detail": error_value,
+                        "answer": None,
+                    },
+                )
+            return TurnOutcome(
+                "turn_complete",
+                {
+                    "stop_reason": status_value,
+                    "answer": answer_value,
+                    "error": error_value,
+                    "trace_id": trace_value,
+                    "job_id": job.id,
+                },
+            )
+
+        coordinator = get_session_coordinator()
         try:
-            agent, provider = await self.agent_factory(job)
-            result = await asyncio.wait_for(
-                agent.run(user_input=job.prompt), timeout=self.job_timeout_sec
+            turn = await coordinator.start_turn(
+                session_id=session_id,
+                source="scheduler",
+                runner=_runner,
+                pre_events=[
+                    (
+                        "user_message",
+                        {
+                            "content": job.prompt,
+                            "source": "scheduler",
+                            "job_id": job.id,
+                            "scheduled": True,
+                        },
+                    )
+                ],
             )
-            status = result.stop_reason
-            answer = result.answer
-            trace_id = result.trace_id
-            # Record cost for scheduled job
-            ledger.record(
-                trace_id=trace_id,
-                session_id=job.session_id or f"scheduler-{job.id}",
-                model=result.model,
-                usage=result.usage,
-                cost_usd=budget_guard.cost_usd if hasattr(budget_guard, 'cost_usd') else 0.0,
+        except SessionBusyError as exc:
+            holder["status"] = "session_busy"
+            holder["error"] = (
+                f"session is busy with turn {exc.active.turn_id}; job skipped"
             )
-            delivery_error = await self._deliver(job, result.answer)
-            if delivery_error:
-                error = delivery_error
-        except asyncio.TimeoutError:
-            status = "timeout"
-            error = f"job timed out after {self.job_timeout_sec:.0f}s"
-        except Exception as exc:
-            error = f"{type(exc).__name__}: {exc}"
-            logger.exception("scheduled job %s failed", job.id)
-        finally:
-            # Cleanup MCP manager if attached to agent
-            if agent is not None:
-                mcp_manager = getattr(agent, "_mcp_manager", None)  # type: ignore
-                if mcp_manager is not None:
-                    try:
-                        await mcp_manager.close_all()
-                    except Exception:  # pragma: no cover - best effort
-                        pass
-            exit_fn = getattr(provider, "__aexit__", None)
-            if exit_fn is not None:
-                try:
-                    await exit_fn(None, None, None)
-                except Exception:  # pragma: no cover - best effort
-                    pass
+        else:
+            try:
+                await asyncio.shield(turn.task)
+            except asyncio.CancelledError:
+                holder["status"] = "cancelled"
+                holder["error"] = "scheduled job cancelled"
+
+        status = holder["status"]
+        answer = holder["answer"]
+        error = holder["error"]
+        trace_id = holder["trace_id"]
 
         finished = utc_now_iso()
         if reschedule and job.one_shot:
@@ -222,6 +254,73 @@ class SchedulerRunner:
             "trace_id": trace_id,
             "next_run_at": next_run,
         }
+
+    async def _execute_job(
+        self, job: ScheduleJob, session_id: str, budget_guard: Any
+    ) -> Tuple[str, Optional[str], Optional[str], Optional[str]]:
+        status = "error"
+        answer: Optional[str] = None
+        error: Optional[str] = None
+        trace_id: Optional[str] = None
+        agent = None
+        provider = None
+        ledger = CostLedger()
+        try:
+            agent, provider = await self.agent_factory(job)
+            result = await asyncio.wait_for(
+                agent.run(user_input=job.prompt), timeout=self.job_timeout_sec
+            )
+            status = result.stop_reason
+            answer = result.answer
+            trace_id = result.trace_id
+            ledger.record(
+                trace_id=trace_id,
+                session_id=session_id,
+                model=result.model,
+                usage=result.usage,
+                cost_usd=budget_guard.cost_usd if hasattr(budget_guard, "cost_usd") else 0.0,
+            )
+            if job.session_id and answer is not None:
+                try:
+                    from app.memory.store import SQLiteSessionStore
+
+                    SQLiteSessionStore().append_messages(
+                        session_id,
+                        [
+                            {"role": "user", "content": job.prompt},
+                            {"role": "assistant", "content": answer},
+                        ],
+                    )
+                except Exception:  # pragma: no cover - history is best effort
+                    logger.exception("scheduled job %s failed to persist history", job.id)
+            delivery_error = await self._deliver(job, result.answer)
+            if delivery_error:
+                error = delivery_error
+        except asyncio.TimeoutError:
+            status = "timeout"
+            error = f"job timed out after {self.job_timeout_sec:.0f}s"
+        except asyncio.CancelledError:
+            status = "cancelled"
+            error = "job cancelled"
+            raise
+        except Exception as exc:
+            error = f"{type(exc).__name__}: {exc}"
+            logger.exception("scheduled job %s failed", job.id)
+        finally:
+            if agent is not None:
+                mcp_manager = getattr(agent, "_mcp_manager", None)  # type: ignore
+                if mcp_manager is not None:
+                    try:
+                        await mcp_manager.close_all()
+                    except Exception:  # pragma: no cover - best effort
+                        pass
+            exit_fn = getattr(provider, "__aexit__", None)
+            if exit_fn is not None:
+                try:
+                    await exit_fn(None, None, None)
+                except Exception:  # pragma: no cover - best effort
+                    pass
+        return status, answer, error, trace_id
 
     async def _deliver(self, job: ScheduleJob, text: str) -> Optional[str]:
         if not (job.channel and job.recipient):

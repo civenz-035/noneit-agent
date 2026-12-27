@@ -156,6 +156,77 @@ def test_runner_runs_each_slot_once_and_delivers(tmp_path):
     assert agent.calls == 1
 
 
+def test_scheduler_turn_goes_through_coordinator_and_event_broker(tmp_path):
+    from app.core.event_broker import get_event_broker
+    from app.core.session_coordinator import get_session_coordinator
+
+    broker = get_event_broker()
+    broker.reset()
+    get_session_coordinator().reset()
+    agent = FakeAgent(answer="scheduled report")
+    store, runner = make_runner(tmp_path, agent)
+    job = store.add(
+        JobCreate(
+            name="live",
+            prompt="report",
+            interval_seconds=3600,
+            session_id="sched-live",
+        ),
+        next_run_at=(datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat(),
+    )
+
+    results = asyncio.run(runner.run_due())
+    assert results[0]["status"] == "final_answer"
+    global_events = broker.global_history(0)
+    names = [event.event for event in global_events if event.session_id == "sched-live"]
+    assert names[:2] == ["user_message", "turn_started"]
+    assert names[-1] == "turn_complete"
+    assert all(event.session_id == "sched-live" for event in global_events)
+    assert any(
+        event.event == "turn_complete"
+        and event.data.get("answer") == "scheduled report"
+        for event in global_events
+    )
+
+
+def test_scheduler_skips_slot_when_session_has_active_turn(tmp_path):
+    from app.core.session_coordinator import get_session_coordinator, TurnOutcome
+
+    coordinator = get_session_coordinator()
+    coordinator.reset()
+
+    async def scenario():
+        gate = asyncio.Event()
+
+        async def slow_runner(turn):
+            await gate.wait()
+            return TurnOutcome("turn_complete", {"stop_reason": "final_answer"})
+
+        first = await coordinator.start_turn(
+            session_id="sched-busy",
+            source="scheduler",
+            runner=slow_runner,
+        )
+        agent = FakeAgent(answer="should not run")
+        store, runner = make_runner(tmp_path, agent)
+        job = store.add(
+            JobCreate(
+                name="busy",
+                prompt="report",
+                interval_seconds=3600,
+                session_id="sched-busy",
+            ),
+            next_run_at=(datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat(),
+        )
+        result = await runner.run_job(job, slot="slot-busy")
+        assert result["status"] == "session_busy"
+        assert agent.calls == 0
+        gate.set()
+        await asyncio.shield(first.task)
+
+    asyncio.run(scenario())
+
+
 def test_runner_records_errors(tmp_path):
     store = SQLiteJobStore(db_path=tmp_path / "scheduler.db")
     runner = SchedulerRunner(store=store, channels=FakeChannels(None))

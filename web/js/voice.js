@@ -6,7 +6,7 @@
  * aloud; clicking the button during speech stops it and cancels the active run.
  */
 
-import { t } from "./core.js";
+import { actions, t } from "./core.js";
 import { TtsMethods } from "./voice_tts.js";
 import { RecognitionMethods } from "./voice_recognition.js";
 
@@ -314,6 +314,14 @@ class VoiceController extends EventTarget {
 
   async cancelRun(runId = this.runId) {
     if (runId && this.runId === runId) this.runId = null;
+    if (typeof actions.cancelActiveTurn === "function") {
+      try {
+        await actions.cancelActiveTurn();
+      } catch {
+        /* the shared turn reports its own error path */
+      }
+      return;
+    }
     if (!runId) return;
     try {
       await fetch(`/api/agent/runs/${encodeURIComponent(runId)}/cancel`, {
