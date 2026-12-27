@@ -1,8 +1,8 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-27 00:09 · commit `c272c2e` (clean/backend-and-web)
-> **Dirty files:** 0 · **Last commit:** fix(web): show non-blocking provider setup notice instead of auto-opening settings
+> **Updated:** 2026-12-27 00:12 · commit `c67241e` (clean/backend-and-web)
+> **Dirty files:** 0 · **Last commit:** fix(web): hide file-tree toggle and resizer in narrow single-pane view
 > **Tests:** 515 passed
 <!-- HANDOFF:FACTS:END -->
 
