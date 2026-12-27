@@ -1,8 +1,8 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-27 09:23 · commit `8443a3b` (master)
-> **Dirty files:** 0 · **Last commit:** fix(deploy): render systemd unit paths from APP_DIR
+> **Updated:** 2026-12-27 09:25 · commit `04fbf34` (master)
+> **Dirty files:** 0 · **Last commit:** fix(deploy): stop loading .env.secret directly into systemd
 > **Tests:** 514 passed, 1 skipped
 <!-- HANDOFF:FACTS:END -->
 
@@ -14,6 +14,7 @@
 - **Repo hygiene** — `.vscode/` ignored and untracked (local settings kept); `.env`, `PRIVATE_OPS.md`, `*.node.env` and `docs/` untracked.
 - **Verify-ship** — `.opencode/commands/verify-ship.md` added; `scripts/handoff.py --check` keeps the facts block honest.
 - **Production** — legacy app stopped and moved to server backup; runtime data and WhatsApp auth migrated; both `noneit-agent` and `whatsapp-gateway` services active.
+- **Secrets** — `.env.secret` merges into `.runtime.env`; systemd unit no longer loads it directly (0 secret assignment log lines).
 - **Module budget** — all code/style modules under 600 lines except documented `web/js/locales/en.js` (642).
 
 ## Verification
@@ -38,6 +39,7 @@
 ## Changelog
 
 - 2026-12-27 fix(deploy): mark Linux scripts executable; render systemd unit paths from `APP_DIR`; migrate production data/auth, remove legacy units and verify live UI (`510838f`, `8443a3b`)
+- 2026-12-27 fix(deploy): stop loading `.env.secret` directly into the systemd unit (`04fbf34`)
 - 2026-12-27 chore: remove downstream personal-agent references, unify NoneIT branding, untrack `.vscode/` and add `/verify-ship` command (pytest 514 passed, desktop 75 passed, mobile 51 passed)
 - 2026-12-27 fix(web): first-run setup is a non-blocking banner on the welcome screen (`web/js/providers_setup_notice.js`)
 - 2026-12-27 feat(web): collapsible/resizable right-hand file tree (`web/js/files_layout.js`, localStorage `noneit.fileTree.*`); Windows OpenSSH terminal opens a real shell channel
