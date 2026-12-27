@@ -200,6 +200,8 @@ window.PAR_LOCALES.en = {
   "ไฟล์ใน workspace": "Workspace files",
   "เปิดโฟลเดอร์อื่นเป็น workspace": "Open another folder as workspace",
   "ขยายแผงไฟล์": "Expand file panel",
+  "ยังไม่ได้ตั้งค่าผู้ให้บริการโมเดล": "No model provider is configured yet",
+  "ตั้งค่าผู้ให้บริการ": "Set up provider",
   "ซ่อนแถบไฟล์": "Hide file tree",
   "แสดงแถบไฟล์": "Show file tree",
   "ปรับความกว้างแถบไฟล์": "Resize file tree",

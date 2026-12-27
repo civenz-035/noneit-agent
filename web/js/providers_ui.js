@@ -577,7 +577,7 @@
     try {
       const prov = await apiJson("/api/settings/providers");
       state.providers = prov;
-      if (prov.active && prov.active.needs_setup) openSettingsOn("providers");
+      if (prov.active && prov.active.needs_setup) window.PARSetupNotice?.show();
     } catch { /* auth required / offline */ }
 
     try {
