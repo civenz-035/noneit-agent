@@ -16,6 +16,7 @@ from app.api.routes import (
     scheduler,
     settings as settings_routes,
     settings_providers,
+    shared_events,
     shared_sessions,
     attachments,
     ui_proposals,
@@ -91,6 +92,7 @@ app.include_router(auth.router, prefix="/api")
 app.include_router(chat.router, prefix="/api")
 app.include_router(agent.router, prefix="/api")
 app.include_router(shared_sessions.router, prefix="/api")
+app.include_router(shared_events.router, prefix="/api")
 app.include_router(workspace.router, prefix="/api")
 app.include_router(workspace_nodes.router, prefix="/api")
 app.include_router(workspace_nodes_admin.router, prefix="/api")

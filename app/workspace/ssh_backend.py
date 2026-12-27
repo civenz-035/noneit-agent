@@ -1,5 +1,6 @@
 """Remote SSH workspace backend using SFTP for files and clean shell execution."""
 import asyncio
+import base64
 import posixpath
 import shlex
 import stat as stat_mod
@@ -29,6 +30,38 @@ _ANDROID_STORAGE_ROOT = "/storage/emulated/0"
 
 def _ps_quote(value: str) -> str:
     return "'" + value.replace("'", "''") + "'"
+
+
+def _windows_encoded_command(ps_script: str) -> str:
+    """Run a PowerShell script through ``-EncodedCommand``.
+
+    The base64 UTF-16LE payload contains no quotes or shell metacharacters, so
+    it survives cmd.exe, PowerShell and Git-Bash/MSYS2 ``ForceCommand``
+    wrappers alike (the Windows OpenSSH default shell differs per port).
+    """
+    encoded = base64.b64encode(ps_script.encode("utf-16-le")).decode("ascii")
+    return (
+        "powershell.exe -NoProfile -NoLogo -NonInteractive "
+        f"-EncodedCommand {encoded}"
+    )
+
+
+def _windows_bash_script(bash_native: str, inner: str) -> str:
+    """PowerShell script writing *inner* to a temp file and running it in bash.
+
+    Avoids passing a POSIX-quoted string through the Windows default shell,
+    which does not treat single quotes as quoting characters.
+    """
+    payload = base64.b64encode(inner.encode("utf-8")).decode("ascii")
+    return (
+        "$p=[IO.Path]::GetTempFileName();"
+        f"$s=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{payload}'));"
+        "[IO.File]::WriteAllText($p,$s);"
+        f"& {_ps_quote(bash_native)} --norc --noprofile $p;"
+        "$c=$LASTEXITCODE;"
+        "Remove-Item -LiteralPath $p -ErrorAction SilentlyContinue;"
+        "exit $c"
+    )
 
 
 class SSHWorkspaceBackend:
@@ -283,13 +316,12 @@ class SSHWorkspaceBackend:
                 msys_cwd = to_msys_posix_path(resolved_cwd)
                 inner = f"cd {shlex.quote(msys_cwd)} && {command}"
                 shell_bin = to_windows_native_path(caps.posix_shell)
-                return f'"{shell_bin}" --norc --noprofile -c {shlex.quote(inner)}'
+                return _windows_encoded_command(
+                    _windows_bash_script(shell_bin, inner)
+                )
             win_cwd = to_windows_native_path(resolved_cwd)
             ps_script = f"Set-Location -LiteralPath {_ps_quote(win_cwd)}; {command}"
-            return (
-                "powershell -NoProfile -NoLogo -NonInteractive "
-                f"-Command {_ps_quote(ps_script)}"
-            )
+            return _windows_encoded_command(ps_script)
         return f"cd {shlex.quote(resolved_cwd)} && {command}"
 
     async def run_command(

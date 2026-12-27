@@ -560,3 +560,25 @@ def test_shared_options_lists_modes_and_workers_with_auto(client):
     assert "general" in worker_ids
     assert len(worker_ids) == len(set(worker_ids))
     assert all(row["label"] for row in data["workers"])
+
+
+def test_shared_sse_routes_registered_after_module_split(client):
+    global_resp = client.get("/api/shared/events?follow=false")
+    assert global_resp.status_code == 200
+    assert global_resp.headers["content-type"].startswith("text/event-stream")
+    assert "event: end" in global_resp.text
+
+    session_resp = client.get("/api/shared/sessions/split-check/events?follow=false")
+    assert session_resp.status_code == 200
+    assert session_resp.headers["content-type"].startswith("text/event-stream")
+    assert "event: end" in session_resp.text
+
+
+def test_shared_route_modules_stay_within_line_budget():
+    root = Path(__file__).resolve().parent.parent
+    for rel in (
+        "app/api/routes/shared_sessions.py",
+        "app/api/routes/shared_events.py",
+    ):
+        line_count = len((root / rel).read_text(encoding="utf-8").splitlines())
+        assert line_count < 600, f"{rel} has {line_count} lines (hard cap 600)"

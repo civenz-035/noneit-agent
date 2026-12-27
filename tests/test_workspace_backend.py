@@ -1,5 +1,6 @@
 """Unit tests for the zero-hardcode app/workspace backend package and tool wiring."""
 import asyncio
+import base64
 from pathlib import Path
 import posixpath
 import stat as stat_mod
@@ -22,6 +23,7 @@ from app.workspace import (
     LocalWorkspaceBackend,
     NodeDescriptor,
     NodeMeshResolver,
+    RemoteCapabilities,
     SSHConnectionPool,
     SSHWorkspaceBackend,
     WorkspaceTarget,
@@ -441,3 +443,53 @@ async def test_ssh_backend_sftp_crud_search_and_shell(monkeypatch: pytest.Monkey
     bookmarks = await backend.list_bookmarks()
     assert any(b.label == "Projects" for b in bookmarks)
     await pool.close_all()
+
+
+@pytest.mark.asyncio
+async def test_ssh_pool_detects_msys_home_and_msys2_bash(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def fake_connect(**kwargs: Any) -> _FakeSSHConnection:
+        return _FakeSSHConnection(
+            home_dir="/c/Users/User",
+            dirs={"/c/Users/User"},
+            files={"/C:/msys64/usr/bin/bash.exe": b""},
+        )
+
+    _install_fake_asyncssh(monkeypatch, fake_connect)
+    pool = SSHConnectionPool(connect_timeout=1.0)
+    node = NodeDescriptor(node_id="msys2", host="window", port=24, user="User")
+    _, caps = await pool.get(node)
+    assert caps.platform_kind == "windows"
+    assert caps.posix_shell == "/C:/msys64/usr/bin/bash.exe"
+    await pool.close_all()
+
+
+def test_windows_shell_command_encoding_survives_native_shells() -> None:
+    backend = SSHWorkspaceBackend(
+        NodeDescriptor(node_id="git-bash", host="window", port=23, user="User"),
+        "/C:/Users/User/project",
+        pool=SSHConnectionPool(),
+    )
+    caps = RemoteCapabilities(
+        home_dir="/C:/Users/User",
+        platform_kind="windows",
+        posix_shell="/C:/Program Files/Git/bin/bash.exe",
+    )
+    command = backend._build_shell_command('echo "hi" && cat "a b.txt"', "/C:/Users/User/project", caps)
+    assert command.startswith("powershell.exe ")
+    assert " -EncodedCommand " in command
+    assert " -c '" not in command
+
+    encoded = command.split(" -EncodedCommand ", 1)[1]
+    ps_script = base64.b64decode(encoded).decode("utf-16-le")
+    assert "'C:\\Program Files\\Git\\bin\\bash.exe'" in ps_script
+    payload = ps_script.split("FromBase64String('", 1)[1].split("')", 1)[0]
+    inner = base64.b64decode(payload).decode("utf-8")
+    assert inner == "cd /c/Users/User/project && echo \"hi\" && cat \"a b.txt\""
+
+    ps_only = backend._build_shell_command(
+        "Get-ChildItem",
+        "/C:/Users/User/project",
+        RemoteCapabilities(home_dir="/C:/Users/User", platform_kind="windows"),
+    )
+    decoded_ps = base64.b64decode(ps_only.split(" -EncodedCommand ", 1)[1]).decode("utf-16-le")
+    assert decoded_ps == "Set-Location -LiteralPath 'C:\\Users\\User\\project'; Get-ChildItem"

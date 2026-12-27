@@ -11,10 +11,12 @@ from app.workspace.node_mesh import NodeDescriptor, default_ssh_config_path
 from app.workspace.protocol import PlatformKind, RemoteCapabilities
 
 _WIN_DRIVE_RE = re.compile(r"^/?[A-Za-z]:/")
+_MSYS_DRIVE_RE = re.compile(r"^/[A-Za-z]/")
 _TERMUX_PREFIX = "/data/data/com.termux"
 _WINDOWS_BASH_CANDIDATES = (
     "/C:/Program Files/Git/bin/bash.exe",
     "/C:/Program Files (x86)/Git/bin/bash.exe",
+    "/C:/msys64/usr/bin/bash.exe",
 )
 
 
@@ -68,7 +70,7 @@ def _infer_platform(home_dir: str, explicit: Optional[str]) -> PlatformKind:
     if explicit in {"posix", "windows", "android"}:
         return explicit  # type: ignore[return-value]
     norm = (home_dir or "").replace("\\", "/")
-    if _WIN_DRIVE_RE.match(norm):
+    if _WIN_DRIVE_RE.match(norm) or _MSYS_DRIVE_RE.match(norm):
         return "windows"
     if norm.startswith(_TERMUX_PREFIX):
         return "android"

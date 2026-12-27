@@ -139,6 +139,8 @@ npm --prefix mobile test -- --ci
 cd mobile && npx expo export --platform web   # optional: writes mobile/dist/ served at /mobile/
 ```
 
+The session list updates live over the cross-session SSE stream (`GET /api/shared/events`) and pending approvals are available at `GET /api/shared/approvals`. `/connect` is always served: it opens the exported app's connect screen when `mobile/dist/` exists, or an instruction page with the export command when it does not.
+
 See `mobile/README.md` for Expo dev commands, `/mobile/` hosting, `CORS_ALLOW_ORIGINS`, and EAS Build (APK/AAB/IPA).
 
 ### CLI (`par`)
