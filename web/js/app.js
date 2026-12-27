@@ -1,4 +1,4 @@
-/* Personal Agent Runtime - chat-first Web UI entrypoint.
+/* NoneIT Agent Runtime - chat-first Web UI entrypoint.
  * Plain ES modules + fetch + SSE. No build step, no CDN.
  */
 import {

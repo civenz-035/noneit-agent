@@ -3,13 +3,13 @@
 Date: 2026-12-14 · Branch: `master` · HEAD: `9bfbbf5` ("docs(handoff): session summary 2026-12-14 (thinking mode, /settings, slash menu)")
 Method: read-only inspection of `app/`, `web/`, `whatsapp-gateway/src/`, `scripts/`, `deploy/`, config files, plus one baseline test run (see §2). Working tree was clean apart from pre-existing untracked `.agents/` and `discovery-prompt.md`.
 
-**Purpose of this report:** give the architect everything needed to design speech input (STT) and speech output (TTS) for this personal agent, without guessing. Missing things are marked **NOT FOUND** / **UNCERTAIN** with the reason.
+**Purpose of this report:** give the architect everything needed to design speech input (STT) and speech output (TTS) for this noneit-agent, without guessing. Missing things are marked **NOT FOUND** / **UNCERTAIN** with the reason.
 
 ---
 
 ## 1. Project Overview
 
-A small, modular personal AI agent ("personal-agent", `APP_NAME`-driven, FastAPI `version="0.1.0"` in `app/main.py:45`):
+A small, modular personal AI agent ("noneit-agent", `APP_NAME`-driven, FastAPI `version="0.1.0"` in `app/main.py:45`):
 
 - **Backend** `app/` — Python 3.10+ style code (actually runs on 3.9 here, see §9), FastAPI, SQLite stores, an OpenAI-compatible model proxy client (Bedrock Mantle).
 - **Chat UI** `web/` — plain HTML/CSS/JS, no build step, no CDN, classic `<script>` tags loaded in order (`web/index.html:294-297`), served at `/ui/`. UI copy is in Thai.
@@ -25,7 +25,7 @@ The agent is a bounded tool-using loop with HITL approval, per-run traces, cost 
 |---|---|
 | Install | `pip install -r requirements.txt` (fastapi, uvicorn[standard], httpx, pyyaml) + `requirements-dev.txt` (adds pytest only). No lockfile. |
 | Run (Windows) | `./run.ps1` (exports `.env` first) or `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload`. Dev port **8000**, but AGENTS.md warns another service may take it (prefer e.g. 8137 for manual testing). |
-| Run (Linux deploy) | `deploy/deploy_lightsail.sh` on `ssh dice-lab` (Ubuntu 24.04, systemd unit `deploy/personal-agent.service`, no docker). |
+| Run (Linux deploy) | `deploy/deploy_lightsail.sh` on `ssh dice-lab` (Ubuntu 24.04, systemd unit `deploy/noneit-agent.service`, no docker). |
 | Tests | `python -m pytest -q` (`pytest.ini`: `testpaths = tests`, ignores `test_provider.py`). |
 | **Baseline run (this machine, today)** | **`204 passed in 43.88s`** — fully green on Windows. (AGENTS.md's "3 failed" note is stale.) |
 | Docker | **NOT FOUND** — no Dockerfile/compose anywhere; deploy is systemd + bash script. |

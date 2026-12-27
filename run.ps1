@@ -1,4 +1,4 @@
-# Start the Personal Agent Runtime on Windows PowerShell.
+# Start the NoneIT Agent Runtime on Windows PowerShell.
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
@@ -27,5 +27,5 @@ if (Test-Path $vaultPath) {
 $hostAddress = if ($env:APP_HOST) { $env:APP_HOST } else { "127.0.0.1" }
 $port = if ($env:APP_PORT) { $env:APP_PORT } else { "8000" }
 
-Write-Host "Personal Agent Runtime -> http://${hostAddress}:${port}/ui/"
+Write-Host "NoneIT Agent Runtime -> http://${hostAddress}:${port}/ui/"
 python -m uvicorn app.main:app --host $hostAddress --port $port --reload

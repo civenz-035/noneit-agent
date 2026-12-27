@@ -15,7 +15,7 @@ def test_root_redirects_to_ui():
 def test_ui_index_is_served():
     response = client.get("/ui/")
     assert response.status_code == 200
-    assert "Personal Agent Runtime" in response.text
+    assert "NoneIT Agent Runtime" in response.text
     assert "/ui/js/app.js" in response.text
     assert "/ui/css/app.css" in response.text
 

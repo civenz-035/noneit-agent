@@ -19,10 +19,9 @@ from par.config import (
 def test_resolve_url_precedence_and_normalization(tmp_path: Path):
     assert resolve_url("example.test:9000/", environ={}) == "http://example.test:9000"
     assert (
-        resolve_url(None, environ={"PAR_URL": "http://env.test:8000/", "PA_URL": "http://pa.test"})
+        resolve_url(None, environ={"PAR_URL": "http://env.test:8000/"})
         == "http://env.test:8000"
     )
-    assert resolve_url(None, environ={"PA_URL": "https://pa.test/base/"}) == "https://pa.test/base"
 
 
 def test_resolve_url_reads_ssot_node_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):

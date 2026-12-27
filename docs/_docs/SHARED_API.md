@@ -100,8 +100,8 @@ Exit codes: `0` complete, `1` error or busy, `130` cancelled/interrupted, `2` us
 
 Environment / resolution order:
 
-- URL: `--url` → `PAR_URL` / `PA_URL` → SSOT `dice-lab.node.env` → `http://100.119.5.0:8000`
-- Token: `--token` → `PAR_TOKEN` / `PAR_API_TOKEN` / `PA_TOKEN` → `~/.config/par/token` → local `.env`
+- URL: `--url` → `PAR_URL` → SSOT `dice-lab.node.env` → `http://100.119.5.0:8000`
+- Token: `--token` → `PAR_TOKEN` / `PAR_API_TOKEN` → `~/.config/par/token` → local `.env`
 - Model: `--model` → `PAR_MODEL`
 
 SSE reconnect uses `Last-Event-ID` and backs off up to 5 seconds; 400/401/403/404 stop the watcher.

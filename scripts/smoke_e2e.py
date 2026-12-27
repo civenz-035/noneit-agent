@@ -1,4 +1,4 @@
-"""Simple live smoke script for Personal Agent Runtime (API + UI endpoints)."""
+"""Simple live smoke script for NoneIT Agent Runtime (API + UI endpoints)."""
 import os
 from pathlib import Path
 import sys

@@ -37,7 +37,6 @@ extraResources:
     filter:
       - "**/*"
       - "!session-summary/**"
-      - "!ship-upstream/**"
       - "!verify-and-deploy/**"
   - from: ../requirements.txt
     to: agent/requirements.txt
@@ -94,5 +93,5 @@ linux:
   category: Utility
   icon: build/icons
   maintainer: NoneIT
-  synopsis: Desktop shell for the NoneIT personal agent runtime
-  description: Keyboard-first desktop app for the NoneIT personal agent runtime running on this computer.
+  synopsis: Desktop shell for the NoneIT Agent runtime
+  description: Keyboard-first desktop app for the NoneIT Agent runtime running on this computer.

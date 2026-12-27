@@ -174,7 +174,7 @@ export class BaileysClient {
       auth: state,
       logger: logger as any,
       defaultQueryTimeoutMs: 60000,
-      browser: ['Personal-Agent Gateway', 'Chrome', '1.0.0'],
+      browser: ['NoneIT Agent Gateway', 'Chrome', '1.0.0'],
     });
     this.socket = sock;
 

@@ -4,7 +4,7 @@
 window.PAR_LOCALES = window.PAR_LOCALES || {};
 window.PAR_LOCALES.en = {
   // ---------------------------------------------------------------- general
-  "Personal Agent Runtime": "Personal Agent Runtime",
+  "NoneIT Agent Runtime": "NoneIT Agent Runtime",
   "พร้อม": "Ready",
   "กำลังทำงาน...": "Working…",
   "กำลังโหลด...": "Loading…",
@@ -282,7 +282,7 @@ window.PAR_LOCALES.en = {
   "ส่งข้อความทดสอบ (เบอร์/JID เช่น 66812345678)": "Send a test message (phone/JID, e.g. 66812345678)",
   "ข้อความ": "Message",
   "wa.message": "Message",
-  "สวัสดีจาก Personal Agent": "Hello from Personal Agent",
+  "สวัสดีจาก NoneIT Agent": "Hello from NoneIT Agent",
   "ส่งทดสอบ": "Send test",
   "ขอ QR ใหม่": "Request new QR",
   "รีเฟรชสถานะ": "Refresh status",
@@ -345,7 +345,7 @@ window.PAR_LOCALES.en = {
   "สวัสดีครับ ทดสอบความเร็วและโทนเสียงพูดครับ": "Hello. This is a test of the speaking rate and pitch.",
 
   // ------------------------------------------------------------------- auth
-  "เข้าสู่ระบบ Personal Agent": "Sign in to Personal Agent",
+  "เข้าสู่ระบบ NoneIT Agent": "Sign in to NoneIT Agent",
   "กรอก API Token / Passcode เพื่อเริ่มใช้งาน": "Enter your API token or passcode to continue.",
   "Token / Passcode": "Token / Passcode",
   "กรอก PAR_API_TOKEN": "Enter PAR_API_TOKEN",

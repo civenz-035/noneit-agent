@@ -1,7 +1,7 @@
 """Baileys WhatsApp Channel Adapter.
 
 This adapter connects the Baileys WhatsApp Gateway (Node.js)
-to the Personal-Agent's ChannelGateway system.
+to the NoneIT Agent's ChannelGateway system.
 
 The Node.js gateway sends messages to this adapter via REST API.
 """

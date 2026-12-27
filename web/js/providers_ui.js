@@ -135,7 +135,7 @@
     if (brandName && brandName.textContent.trim() === "PAR") {
       brandName.textContent = "NoneIT";
     }
-    if (document.title.includes("Personal Agent Runtime")) {
+    if (document.title.includes("NoneIT Agent Runtime")) {
       document.title = "NoneIT Agent";
     }
 

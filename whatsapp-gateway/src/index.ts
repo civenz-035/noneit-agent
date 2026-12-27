@@ -1,5 +1,5 @@
 /**
- * WhatsApp Gateway for Personal-Agent
+ * WhatsApp Gateway for NoneIT Agent
  * Main entry point
  * 
  * Usage:
@@ -27,14 +27,14 @@ const config: GatewayConfig = {
 const GATEWAY_PORT = parseInt(process.env.GATEWAY_PORT || '3001');
 
 console.log('========================================');
-console.log('  WhatsApp Gateway for Personal-Agent');
+console.log('  WhatsApp Gateway for NoneIT Agent');
 console.log('========================================\n');
 
 // Initialize components
 const baileys = new BaileysClient(config);
 const bridge = new AgentBridge(config);
 
-// Connect to Personal-Agent
+// Connect to NoneIT Agent
 bridge.connect();
 
 // Set up message handler
@@ -91,7 +91,7 @@ baileys.setStatusCallback((status) => {
 console.log('🚀 Starting WhatsApp Gateway...\n');
 baileys.start().catch(console.error);
 
-// ============ HTTP Server for receiving messages from Personal-Agent ============
+// ============ HTTP Server for receiving messages from NoneIT Agent ============
 
 const httpServer = createServer(async (req: IncomingMessage, res: ServerResponse) => {
   const url = req.url || '/';
@@ -127,7 +127,7 @@ const httpServer = createServer(async (req: IncomingMessage, res: ServerResponse
     return auth === `Bearer ${config.gatewayToken}`;
   };
 
-  // Send message endpoint (called by Personal-Agent's BaileysAdapter)
+  // Send message endpoint (called by NoneIT Agent's BaileysAdapter)
   if (url === '/send' && method === 'POST') {
     if (!isAuthorized()) {
       res.writeHead(401, { 'Content-Type': 'application/json' });
@@ -163,7 +163,7 @@ const httpServer = createServer(async (req: IncomingMessage, res: ServerResponse
     return;
   }
 
-  // Send voice note endpoint (called by Personal-Agent's BaileysAdapter
+  // Send voice note endpoint (called by NoneIT Agent's BaileysAdapter
   // through POST {gateway}/send-audio)
   if (url === '/send-audio' && method === 'POST') {
     if (!isAuthorized()) {

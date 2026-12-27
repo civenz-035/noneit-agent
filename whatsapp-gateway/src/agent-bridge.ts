@@ -1,6 +1,6 @@
 /**
  * Agent Bridge
- * Connects WhatsApp Gateway to Personal-Agent via REST API
+ * Connects WhatsApp Gateway to NoneIT Agent via REST API
  */
 
 import type { WhatsAppMessage, AgentResponse, GatewayConfig } from './types.js';
@@ -21,7 +21,7 @@ export class AgentBridge {
   }
 
   /**
-   * Send message to Personal-Agent and get response via REST API
+   * Send message to NoneIT Agent and get response via REST API
    */
   async processMessage(msg: WhatsAppMessage): Promise<AgentResponse | null> {
     const apiUrl = `${this.config.agentApiUrl}/api/channels/baileys/webhook`;

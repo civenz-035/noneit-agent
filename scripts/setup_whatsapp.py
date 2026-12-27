@@ -21,7 +21,7 @@ def main():
     print_header("WhatsApp Gateway Setup Assistant")
     
     print("""
-This script helps you connect your Personal Agent to WhatsApp using
+This script helps you connect your NoneIT Agent to WhatsApp using
 AWS End User Messaging Social service.
 
 Prerequisites:

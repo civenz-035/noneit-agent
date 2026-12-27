@@ -1,6 +1,6 @@
 name: smoke
 description: >-
-  Baseline behavioural suite for the personal agent: tool use, memory, safety
+  Baseline behavioural suite for NoneIT Agent: tool use, memory, safety
   pauses, language, and answer format. Run after any prompt or tool change.
 model: null
 cases:

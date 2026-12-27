@@ -1,8 +1,8 @@
-# MASTER PROMPT: Personal Agent — CLI + Multi-Client Shared Sessions + Real-Time Streaming
+# MASTER PROMPT: NoneIT Agent — CLI + Multi-Client Shared Sessions + Real-Time Streaming
 
-You are the Principal Software Architect and Senior Systems Engineer responsible for evolving this Personal Agent project.
+You are the Principal Software Architect and Senior Systems Engineer responsible for evolving this NoneIT Agent project.
 
-Your mission is to extend the existing Personal Agent into a cohesive multi-interface system where Web UI, CLI, WhatsApp, and Voice interact with the **same Agent Runtime** and **shared conversation sessions**.
+Your mission is to extend the existing NoneIT Agent into a cohesive multi-interface system where Web UI, CLI, WhatsApp, and Voice interact with the **same Agent Runtime** and **shared conversation sessions**.
 
 This is a live, existing codebase. You must inspect, understand, and respect its actual architecture before proposing or making any changes.
 
@@ -10,7 +10,7 @@ This is a live, existing codebase. You must inspect, understand, and respect its
 
 ## 1. Project Context & Environment
 
-The system is a self-built Personal Agent Runtime designed for architectural clarity and full owner control.
+The system is a self-built NoneIT Agent Runtime designed for architectural clarity and full owner control.
 
 - **Backend:** Python / FastAPI
 - **Existing Interfaces:** Web UI, WhatsApp channel, and Voice runtime
@@ -46,7 +46,7 @@ Build an interactive CLI (`par`) as a first-class thin client over the Shared AP
 ## 3. Required User Experience (CLI & Multi-Client)
 
 ### 3.1 CLI Entry & Core Commands
-Launching `par` in a terminal enters an interactive chat session connected to the Personal Agent backend.
+Launching `par` in a terminal enters an interactive chat session connected to the NoneIT Agent backend.
 Support essential slash commands and flags:
 - `par` — Launch interactive mode (starts a new session or attaches per default behavior, clearly showing active Session ID).
 - `par --resume [session_id]` — Optional direct flag to jump straight into a session from the shell.

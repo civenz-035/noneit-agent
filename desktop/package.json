@@ -3,7 +3,7 @@
   "productName": "NoneIT Agent",
   "version": "0.1.0",
   "private": true,
-  "description": "Desktop shell for the NoneIT personal agent runtime.",
+  "description": "Desktop shell for the NoneIT Agent runtime.",
   "main": "src/main.js",
   "author": "NoneIT",
   "license": "UNLICENSED",

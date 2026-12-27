@@ -2,7 +2,7 @@
 
 - วันที่ตรวจ: 2026-12-15
 - ผู้ตรวจ: Cupid (QA)
-- โค้ดที่ตรวจ: working tree ของ `personal-agent` (ฐาน commit `00fb7da`, **ยังไม่ commit Phase 3**)
+- โค้ดที่ตรวจ: working tree ของ `noneit-agent` (ฐาน commit `00fb7da`, **ยังไม่ commit Phase 3**)
 - สภาพแวดล้อม: Windows dev box, Python 3.9 (system) + `.venv` 3.14, ffmpeg 8.1, Chrome จริง
 - ยังไม่ได้ deploy ขึ้น `dice-lab` — พฤติกรรมบน production ยังเป็น unverified
 

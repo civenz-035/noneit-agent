@@ -1,6 +1,6 @@
-# WhatsApp Gateway for Personal-Agent
+# WhatsApp Gateway for NoneIT Agent
 
-Lightweight WhatsApp gateway using Baileys (unofficial WhatsApp Web API) to connect Personal-Agent with WhatsApp.
+Lightweight WhatsApp gateway using Baileys (unofficial WhatsApp Web API) to connect NoneIT Agent with WhatsApp.
 
 ## Features
 
@@ -30,10 +30,10 @@ npm start
 Set environment variables or create `.env` file:
 
 ```env
-# Personal-Agent API URL
+# NoneIT Agent API URL
 AGENT_API_URL=http://localhost:8765
 
-# Personal-Agent WebSocket URL (optional, for streaming)
+# NoneIT Agent WebSocket URL (optional, for streaming)
 AGENT_WS_URL=ws://localhost:8765
 
 # Session storage path
@@ -49,17 +49,17 @@ OWNER_NUMBER=66812345678
 ## How It Works
 
 ```
-WhatsApp User → Baileys Gateway → Personal-Agent → AI Response → Baileys Gateway → WhatsApp User
+WhatsApp User → Baileys Gateway → NoneIT Agent → AI Response → Baileys Gateway → WhatsApp User
 ```
 
 1. **Scan QR Code** - Gateway generates QR code on first run
 2. **Receive Message** - Baileys listens for incoming messages
-3. **Process** - Message sent to Personal-Agent REST API
+3. **Process** - Message sent to NoneIT Agent REST API
 4. **Reply** - Response sent back to WhatsApp
 
 ## API Endpoints Used
 
-Gateway calls these Personal-Agent endpoints:
+Gateway calls these NoneIT Agent endpoints:
 
 | Endpoint | Method | Purpose |
 |----------|--------|---------|

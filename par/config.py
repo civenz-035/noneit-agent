@@ -1,8 +1,8 @@
 """Configuration resolution for the `par` CLI.
 
 Resolution follows docs/_docs/SHARED_API.md:
-- URL: --url -> PAR_URL / PA_URL -> SSOT dice-lab.node.env -> default
-- Token: --token -> PAR_TOKEN / PAR_API_TOKEN / PA_TOKEN -> ~/.config/par/token -> local .env
+- URL: --url -> PAR_URL -> SSOT dice-lab.node.env -> default
+- Token: --token -> PAR_TOKEN / PAR_API_TOKEN -> ~/.config/par/token -> local .env
 - Model: --model -> PAR_MODEL
 
 Tokens are never written to disk by this module.
@@ -113,7 +113,7 @@ def _ssot_url(environ: Mapping[str, str]) -> str | None:
         if not path.is_file():
             continue
         values = parse_env_file(path, environ)
-        for key in ("PAR_URL", "PA_URL", "AGENT_URL", "APP_URL"):
+        for key in ("PAR_URL", "AGENT_URL", "APP_URL"):
             candidate = values.get(key, "").strip()
             if candidate:
                 return candidate
@@ -173,10 +173,9 @@ def resolve_url(
     env = os.environ if environ is None else environ
     if explicit and explicit.strip():
         return normalize_url(explicit)
-    for key in ("PAR_URL", "PA_URL"):
-        candidate = env.get(key, "").strip()
-        if candidate:
-            return normalize_url(candidate)
+    candidate = env.get("PAR_URL", "").strip()
+    if candidate:
+        return normalize_url(candidate)
     ssot_candidate = _ssot_url(env)
     if ssot_candidate:
         return normalize_url(ssot_candidate)
@@ -212,7 +211,7 @@ def resolve_token(
     env = os.environ if environ is None else environ
     if explicit and explicit.strip():
         return explicit.strip()
-    for key in ("PAR_TOKEN", "PAR_API_TOKEN", "PA_TOKEN", "PAR_READONLY_TOKEN"):
+    for key in ("PAR_TOKEN", "PAR_API_TOKEN", "PAR_READONLY_TOKEN"):
         candidate = env.get(key, "").strip()
         if candidate:
             return candidate

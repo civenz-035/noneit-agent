@@ -1,6 +1,6 @@
 # Master Prompt: Implement Web Voice Feature (Phase 2)
 
-You are an expert AI implementation agent working on this personal agent repository.
+You are an expert AI implementation agent working on this noneit-agent repository.
 Your task is to implement Phase 2 of the Web Voice feature, focusing on conversational persona tuning
 and UI/UX polish for the browser-based voice mode.
 

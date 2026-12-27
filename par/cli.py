@@ -65,7 +65,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     parser = argparse.ArgumentParser(
         prog="par",
-        description="Personal Agent Runtime CLI: shared sessions with live streaming.",
+        description="NoneIT Agent Runtime CLI: shared sessions with live streaming.",
     )
     parser.add_argument("--version", action="version", version=f"par {__version__}")
     _add_common(parser, suppress=False)

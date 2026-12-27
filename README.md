@@ -154,8 +154,8 @@ python scripts/par.py --help   # launcher for a checkout without installing
 
 Configuration is read from flags first, then the environment:
 
-- Server URL: `--url`, `PAR_URL` / `PA_URL`, or the SSOT `dice-lab.node.env` (`~/$SSOT/bootstrap/nodes/dice-lab.node.env`, falling back to `http://100.119.5.0:8000`).
-- Token: `--token`, `PAR_TOKEN` / `PAR_API_TOKEN` / `PA_TOKEN`, `~/.config/par/token`, or the local `.env`. The CLI never writes tokens to disk.
+- Server URL: `--url`, `PAR_URL`, or the SSOT `dice-lab.node.env` (`~/$SSOT/bootstrap/nodes/dice-lab.node.env`, falling back to `http://100.119.5.0:8000`).
+- Token: `--token`, `PAR_TOKEN` / `PAR_API_TOKEN`, `~/.config/par/token`, or the local `.env`. The CLI never writes tokens to disk.
 - Model: `--model` or `PAR_MODEL`.
 
 Common commands:

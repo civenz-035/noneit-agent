@@ -38,9 +38,9 @@ export interface AgentResponse {
 }
 
 export interface GatewayConfig {
-  /** Personal-Agent WebSocket URL */
+  /** NoneIT Agent WebSocket URL */
   agentWsUrl: string;
-  /** Personal-Agent REST API URL */
+  /** NoneIT Agent REST API URL */
   agentApiUrl: string;
   /** Session storage path */
   sessionPath: string;

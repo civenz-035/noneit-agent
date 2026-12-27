@@ -57,7 +57,7 @@ def _mask(val: Optional[str]) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Configure Personal Agent authentication tokens in .env"
+        description="Configure NoneIT Agent authentication tokens in .env"
     )
     parser.add_argument("--env-file", default=".env", help="Path to .env file (default: .env)")
     parser.add_argument("--status", action="store_true", help="Show masked auth status and exit")
@@ -97,7 +97,7 @@ def main() -> int:
         elif args.readonly_token is not None:
             updates["PAR_READONLY_TOKEN"] = args.readonly_token.strip()
     else:
-        print("=== Personal Agent Auth Setup ===")
+        print("=== NoneIT Agent Auth Setup ===")
         print(f"Target file: {env_path}")
         print(f"Current PAR_API_TOKEN: {_mask(current.get('PAR_API_TOKEN'))}")
         print("1) Generate strong random token (Recommended)")

@@ -1,6 +1,6 @@
 # WhatsApp Integration Setup Guide
 
-เชื่อมต่อ Personal Agent กับ WhatsApp ผ่าน AWS End User Messaging Social
+เชื่อมต่อ NoneIT Agent กับ WhatsApp ผ่าน AWS End User Messaging Social
 
 ## สรุปสิ่งที่สร้างไว้แล้ว
 
