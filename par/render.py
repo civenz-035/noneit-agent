@@ -521,6 +521,31 @@ class Renderer:
                 if detail:
                     self.line(self.dim("    " + detail))
 
+    def render_costs(self, payload: dict[str, Any]) -> None:
+        usage = payload.get("usage") if isinstance(payload.get("usage"), dict) else {}
+        total_tokens = usage.get("total_tokens", payload.get("total_tokens", 0))
+        total_cost = usage.get(
+            "total_cost", payload.get("total_cost", payload.get("total", 0))
+        )
+        line = (
+            self.bold("Costs")
+            + f" · tokens {total_tokens} · cost {total_cost}"
+        )
+        self.line(line)
+        recent = payload.get("recent") or payload.get("models") or []
+        if not isinstance(recent, list) or not recent:
+            self.line(self.dim("No recent usage rows."))
+            return
+        for row in recent[:10]:
+            if not isinstance(row, dict):
+                continue
+            model = str(row.get("model") or row.get("name") or "-")
+            tokens = row.get("tokens", row.get("total_tokens", "-"))
+            cost = row.get("cost", row.get("total_cost", "-"))
+            self.line(
+                f"  {pad_display(model, 24)} {tokens!s:>10} {cost!s:>12}"
+            )
+
     def help(self) -> None:
         self.line(self.bold("par commands"))
         groups = [
@@ -540,6 +565,7 @@ class Renderer:
                     ("/status", "Show runtime status"),
                     ("/workspace [target]", "Show or inspect the active workspace"),
                     ("/model [name]", "Show or switch the session model"),
+                    ("/cost", "Show token/cost usage summary"),
                     ("/cancel", "Cancel the active turn"),
                 ],
             ),

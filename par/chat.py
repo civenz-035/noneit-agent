@@ -10,7 +10,7 @@ try:
 except ImportError:  # pragma: no cover - Windows without readline
     readline = None  # type: ignore[assignment]
 
-from par import __version__, slash_commands
+from par import __version__, picker, slash_commands
 from par import sessions as session_ops
 from par.approvals import (
     DECISION_ALWAYS,
@@ -458,6 +458,26 @@ def _cmd_model(ctx: _CommandContext) -> CommandResult:
                 )
             return True, False, 0
         target = ctx.rest.split()[0]
+        if target == "-l" or target == "--list":
+            picked = picker.pick_model(
+                ctx.client,
+                ctx.renderer,
+                current=str(ctx.state.get("model") or ""),
+                input_fn=ctx.input_fn,
+            )
+            if picked is picker.CANCEL:
+                ctx.renderer.notice("No models listed by the server.")
+                return True, False, 0
+            name = str(picked.get("id") or picked.get("name") or "")
+            if not name:
+                ctx.renderer.notice("Model list did not include ids.")
+                return True, False, 0
+            ctx.client.patch_session(sid, model=name)
+            if ctx.json_output:
+                session_ops.print_json({"model": name})
+            else:
+                ctx.renderer.status(f"model {name}")
+            return True, False, 0
         snapshot = ctx.client.patch_session(sid, model=target)
         if ctx.json_output:
             session_ops.print_json({"model": snapshot.get("model") or target})

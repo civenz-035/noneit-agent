@@ -81,10 +81,54 @@ def workspace_summary(client: Any, session_id: str) -> str:
     return " · ".join(parts)
 
 
+def cmd_cost(ctx: Any) -> CommandResult:
+    limit = 10
+    try:
+        payload = ctx.client.get_costs(limit=limit)
+    except ApiError as exc:
+        status = getattr(exc, "status", 0)
+        if status == 404:
+            ctx.renderer.notice("Cost data is not available on this server.")
+            return True, False, 0
+        if status in (401, 403):
+            ctx.renderer.error("Costs require an admin token.")
+            return True, False, 0
+        ctx.renderer.error(str(exc))
+        return True, False, 0
+    if ctx.json_output:
+        print_par_json(payload)
+        return True, False, 0
+    print_costs_summary(payload, ctx.renderer)
+    return True, False, 0
+
+
+def print_costs_summary(payload: dict[str, Any], renderer: Any) -> None:
+    usage = payload.get("usage") if isinstance(payload.get("usage"), dict) else {}
+    total_tokens = usage.get("total_tokens", payload.get("total_tokens", 0))
+    total_cost = usage.get(
+        "total_cost", payload.get("total_cost", payload.get("total", 0))
+    )
+    renderer.line(
+        renderer.bold("Costs") + f" · tokens {total_tokens} · cost {total_cost}"
+    )
+    recent = payload.get("recent") or payload.get("models") or []
+    if not isinstance(recent, list) or not recent:
+        renderer.line(renderer.dim("No recent usage rows."))
+        return
+    for row in recent[:10]:
+        if not isinstance(row, dict):
+            continue
+        model = str(row.get("model") or row.get("name") or "-")
+        tokens = row.get("tokens", row.get("total_tokens", "-"))
+        cost = row.get("cost", row.get("total_cost", "-"))
+        renderer.line(f"  {model:<24} {tokens!s:>10} {cost!s:>12}")
+
+
 EXTRA_COMMANDS: dict[str, Callable[[Any], CommandResult]] = {
     "/rename": cmd_rename,
     "/workspace": cmd_workspace,
     "/cls": cmd_cls,
+    "/cost": cmd_cost,
 }
 
 
