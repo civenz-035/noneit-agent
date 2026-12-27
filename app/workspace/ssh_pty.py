@@ -15,10 +15,15 @@ READ_CHUNK = 8192
 def resolve_effective_root(root_path: str, caps: RemoteCapabilities) -> str:
     """Resolve ``~`` or ``.`` against the probed remote home directory."""
     root = (root_path or ".").replace("\\", "/")
-    if root in ("~", "."):
+    if root in ("~", ".", "~/"):
         return caps.home_dir
     if root.startswith("~/"):
         return posixpath.join(caps.home_dir.rstrip("/"), root[2:])
+    if root.startswith("./"):
+        rest = root[2:]
+        if not rest:
+            return caps.home_dir
+        return posixpath.join(caps.home_dir.rstrip("/"), rest)
     return root
 
 

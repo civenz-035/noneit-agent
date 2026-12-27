@@ -11,6 +11,7 @@ from app.workspace.ssh_pty import (
     RemoteSSHPty,
     build_interactive_shell_command,
     build_interactive_startup_line,
+    resolve_effective_root,
 )
 from app.workspace.security import to_windows_native_path
 
@@ -114,6 +115,18 @@ def test_windows_startup_line_keeps_spaces_quoted():
     cmd, label, _cwd = build_interactive_shell_command("/C:/Users/demo/projects", caps)
     assert cmd is None
     assert label == "ssh"
+
+
+def test_resolve_effective_root_tilde_and_dot_against_home():
+    posix_caps = RemoteCapabilities(home_dir="/home/demo", platform_kind="posix")
+    assert resolve_effective_root("~", posix_caps) == "/home/demo"
+    assert resolve_effective_root("~/", posix_caps) == "/home/demo"
+    assert resolve_effective_root(".", posix_caps) == "/home/demo"
+    assert resolve_effective_root("", posix_caps) == "/home/demo"
+    assert resolve_effective_root("~/proj", posix_caps) == "/home/demo/proj"
+    assert resolve_effective_root("./proj", posix_caps) == "/home/demo/proj"
+    assert resolve_effective_root("~\\proj", posix_caps) == "/home/demo/proj"
+    assert resolve_effective_root("/srv/app", posix_caps) == "/srv/app"
 
 
 def test_posix_root_keeps_login_quote_command_and_no_startup_line():

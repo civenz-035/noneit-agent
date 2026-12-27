@@ -67,25 +67,29 @@
     const moreMenu = $("#view-tab-more-menu");
     if (!moreMenu) return;
     moreMenu.replaceChildren();
-    for (const id of ["browser", "terminal", "review"]) {
-      const meta = TABS[id];
+    for (const item of MENU_ITEMS) {
+      const meta = TABS[item.id];
       if (!meta) continue;
       const node = document.createElement("button");
       node.type = "button";
       node.className = "workspace-menu-item";
       node.setAttribute("role", "menuitem");
-      node.dataset.tab = id;
+      node.dataset.tab = item.id;
 
       const icon = document.createElement("span");
       icon.className = "workspace-menu-icon";
       icon.innerHTML = ICONS[meta.icon] || "";
       const label = document.createElement("span");
       label.className = "workspace-menu-label";
-      label.textContent = t(meta.label);
+      label.textContent = t(item.label);
       node.append(icon, label);
+      const badge = document.createElement("span");
+      badge.className = "workspace-menu-kbd";
+      badge.textContent = item.shortcut;
+      node.appendChild(badge);
       node.addEventListener("click", () => {
         closeMoreMenu();
-        openTab(id);
+        openTab(item.id);
       });
       moreMenu.appendChild(node);
     }

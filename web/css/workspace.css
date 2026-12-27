@@ -300,6 +300,7 @@ body.workspace-resizing .workspace-pane * {
 
 .workspace-menu-label {
   flex: 1;
+  white-space: nowrap;
 }
 
 .workspace-menu-kbd {
@@ -405,23 +406,24 @@ body.workspace-resizing .workspace-pane * {
 
 /* ---------- small screens: keep the original full-screen drawers ---------- */
 
-.workspace-mobile-close,
-.view-tab-more-wrap {
+.workspace-mobile-close {
   display: none;
 }
 
-@media (max-width: 899px) {
-  .view-tab-more-wrap {
-    display: inline-flex;
-    position: relative;
-  }
+.view-tab-more-wrap {
+  display: inline-flex;
+  position: relative;
+}
 
-  .view-tab-more-menu {
-    top: calc(100% + 6px);
-    right: 0;
-    left: auto;
-    min-width: 176px;
-  }
+.view-tab-more-menu {
+  top: calc(100% + 6px);
+  right: 0;
+  left: auto;
+  width: max-content;
+  min-width: 208px;
+}
+
+@media (max-width: 899px) {
 
   .workspace-mobile-close {
     display: inline-grid;
