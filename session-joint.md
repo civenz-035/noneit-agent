@@ -1,7 +1,7 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-27 20:49 · commit `84f10c6` (master)
+> **Updated:** 2026-12-27 21:15 · commit `11ec7ca` (master)
 > **Dirty files:** 3 · **Last commit:** docs(handoff): verify release and update session-joint 2026-12-27
 > **Tests:** 531 passed, 1 skipped
 <!-- HANDOFF:FACTS:END -->
@@ -12,7 +12,7 @@
 
 - **Release v0.6.0** — Windows SSH node probing, Windows-safe shell commands, shared SSE events (`/api/shared/events`), approvals API (`/api/agent/approvals`), mobile live session list, `/connect` → `/mobile/connect`.
 - **Version Parity** — all 7 manifests synced to `0.6.0` (`VERSION`, `package.json`, `desktop/package.json`, `mobile/package.json`, `pyproject.toml`, `par/__init__.py`, `tools/ui-comments/package.json`).
-- **Module Size** — all 22 modified code/style/test files under 600 lines (max: `tests/test_shared_sessions.py` 585, `web/js/app.js` 584).
+- **Module Size** — all 22 modified code/style/test files under 600 lines (max: `tests/test_shared_sessions.py` 584, `web/js/app.js` 583).
 - **Hygiene** — `.vscode/`, `.env*`, `/PRIVATE_OPS.md`, `*.node.env` (except `!*.node.env.example`), `docs/` ignored; privacy audit clean (templates only).
 
 ## Verification
@@ -42,7 +42,8 @@
 
 ## Changelog
 
-- 2026-12-27 verify-ship v0.6.0: Gate 1–4 PASS in real Chrome (desktop + mobile 390x844, SSE 200, `/connect` → `/mobile/connect` 200, pytest 531, desktop 75, mobile 55) (`84f10c6`)
+- 2026-12-27 verify-ship v0.6.0: Gate 1–4 PASS in real Chrome (desktop 1280x800 + mobile 390x844, SSE 200, `/api/agent/approvals` 200, live create/delete sync, `/connect` → `/mobile/connect` 200, pytest 531, desktop 75, mobile 55) (`11ec7ca`)
+- 2026-12-27 docs(handoff): verify release and update session-joint 2026-12-27 (`84f10c6`)
 - 2026-12-27 chore(release): bump v0.6.0 and android versionCode 600 (`01d9961`)
 - 2026-12-27 fix(workspace): Windows SSH node probing and Windows-safe shell commands; shared SSE routes (`b350184`)
 - 2026-12-27 fix: shared realtime events, approvals API, mobile live session list, /connect route (`386580b`)
