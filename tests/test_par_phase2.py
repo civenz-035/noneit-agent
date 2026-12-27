@@ -88,7 +88,8 @@ def test_cost_handles_404_403_and_network():
     client2 = StubClient()
     client2.costs = ApiError("denied", 403, "forbidden")
     cmd_cost(_ctx(renderer2, client2))
-    assert "admin" in out2.getvalue()
+    text2 = strip_ansi(out2.getvalue())
+    assert "unavailable" in text2 and "403" in text2
 
     out3 = StringIO()
     renderer3 = Renderer(stream=out3, plain=True)

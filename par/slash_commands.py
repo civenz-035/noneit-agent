@@ -91,7 +91,8 @@ def cmd_cost(ctx: Any) -> CommandResult:
             ctx.renderer.notice("Cost data is not available on this server.")
             return True, False, 0
         if status in (401, 403):
-            ctx.renderer.error("Costs require an admin token.")
+            # Auth rejected for this token; the server owns the reason.
+            ctx.renderer.error(f"Costs unavailable ({exc}; HTTP {status}).")
             return True, False, 0
         ctx.renderer.error(str(exc))
         return True, False, 0
