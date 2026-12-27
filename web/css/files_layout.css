@@ -73,6 +73,25 @@
   color: var(--text);
 }
 
+/* Visible filter label acts as the search field's placeholder text. */
+.files-split .files-toolbar {
+  gap: 6px;
+}
+
+.files-filter-label {
+  margin-left: 22px;
+  flex: none;
+  color: var(--faint);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.files-split .files-toolbar input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+}
+
 /* Narrow single-pane view: existing full-width tree / viewer switching applies. */
 @container (max-width: 470px) {
   .files-split .files-explorer-head [data-files-tree-toggle],

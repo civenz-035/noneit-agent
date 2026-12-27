@@ -316,7 +316,7 @@ export function buildWelcome() {
     { action: "preview", label: "พรีวิว", icon: "preview" },
     { action: "voice", label: "ตั้งค่าเสียง", icon: "mic" },
     {
-      prompt: "ช่วยดูว่ามีไฟล์อะไรในโฟลเดอร์นี้บ้าง",
+      action: "files",
       label: "ดูไฟล์ในโฟลเดอร์",
       icon: "folder",
     },

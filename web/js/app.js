@@ -279,6 +279,10 @@ function bind() {
         if (window.PARPreview) window.PARPreview.open();
       } else if (action.dataset.action === "voice") {
         openVoiceModal();
+      } else if (action.dataset.action === "files") {
+        if (window.PARWorkspace && typeof window.PARWorkspace.open === "function") {
+          window.PARWorkspace.open("files");
+        }
       }
       return;
     }
