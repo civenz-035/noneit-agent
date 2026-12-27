@@ -1,7 +1,7 @@
 """Configuration resolution for the `par` CLI.
 
 Resolution follows docs/_docs/SHARED_API.md:
-- URL: --url -> PAR_URL -> SSOT dice-lab.node.env -> default
+- URL: --url -> PAR_URL / NONEIT_URL -> NONEIT_NODE_FILE (if set) -> local .env -> http://127.0.0.1:8000
 - Token: --token -> PAR_TOKEN / PAR_API_TOKEN -> ~/.config/par/token -> local .env
 - Model: --model -> PAR_MODEL
 
@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
-DEFAULT_URL = "http://100.119.5.0:8000"
+DEFAULT_URL = "http://127.0.0.1:8000"
 
 _ENV_LINE_RE = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=(.*)$")
 _VAR_DEFAULT_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*):-([^}]*)\}")
@@ -88,61 +88,50 @@ def parse_env_file(path: Path, base_env: Mapping[str, str] | None = None) -> dic
     return parsed
 
 
-def resolve_ssot_dir(environ: Mapping[str, str] | None = None) -> Path:
-    env = os.environ if environ is None else environ
-    explicit = str(env.get("SSOT", "")).strip()
-    if not explicit:
-        explicit = str(os.environ.get("SSOT", "")).strip()
-    if explicit:
-        return Path(explicit).expanduser().resolve()
-    for candidate in (Path.home() / "ssot", Path.home() / "projects" / "sso"):
-        if candidate.exists():
-            return candidate.resolve()
-    return (Path.home() / "ssot").resolve()
-
-
-def _ssot_url(environ: Mapping[str, str]) -> str | None:
-    root = resolve_ssot_dir(environ)
-    candidates = (
-        root / "bootstrap" / "nodes" / "dice-lab.node.env",
-        root / "nodes" / "dice-lab.node.env",
-        root / "dice-lab.node.env",
-        root / "core" / "00-env.sh",
-    )
-    for path in candidates:
-        if not path.is_file():
-            continue
-        values = parse_env_file(path, environ)
-        for key in ("PAR_URL", "AGENT_URL", "APP_URL"):
-            candidate = values.get(key, "").strip()
-            if candidate:
-                return candidate
-        host = ""
-        for key in (
-            "DICE_LAB_IP",
-            "NODE_IP",
-            "TAILSCALE_IP",
-            "TS_IP",
-            "NODE_HOST",
-            "NODE_ADDRESS",
-            "HOST",
-            "IP",
-        ):
-            candidate = values.get(key, "").strip()
-            if candidate:
-                host = candidate
-                break
-        if not host:
-            continue
-        port = ""
-        for key in ("APP_PORT", "AGENT_PORT", "PAR_PORT", "PORT"):
-            candidate = values.get(key, "").strip()
-            if candidate:
-                port = candidate
-                break
-        if "://" not in host:
-            return f"http://{host}:{port or '8000'}"
+def _node_file_url(path: Path, environ: Mapping[str, str]) -> str | None:
+    if not path.is_file():
+        return None
+    values = parse_env_file(path, environ)
+    for key in ("PAR_URL", "NONEIT_URL", "AGENT_URL", "APP_URL"):
+        candidate = values.get(key, "").strip()
+        if candidate:
+            return candidate
+    host = ""
+    for key in ("NODE_IP", "NODE_HOST", "TAILSCALE_IP", "HOST", "IP"):
+        candidate = values.get(key, "").strip()
+        if candidate:
+            host = candidate
+            break
+    if not host:
+        return None
+    port = ""
+    for key in ("APP_PORT", "AGENT_PORT", "PAR_PORT", "PORT"):
+        candidate = values.get(key, "").strip()
+        if candidate:
+            port = candidate
+            break
+    if "://" in host:
         return host
+    return f"http://{host}:{port or '8000'}"
+
+
+def _node_file_url_from_env(environ: Mapping[str, str]) -> str | None:
+    raw = environ.get("NONEIT_NODE_FILE", "").strip() or os.environ.get("NONEIT_NODE_FILE", "").strip()
+    if not raw:
+        return None
+    return _node_file_url(Path(raw).expanduser(), environ)
+
+
+def _local_dotenv_url(cwd: Path | None, environ: Mapping[str, str]) -> str | None:
+    root = Path.cwd() if cwd is None else Path(cwd)
+    env_path = root / ".env"
+    if not env_path.is_file():
+        return None
+    values = parse_env_file(env_path, environ)
+    for key in ("PAR_URL", "NONEIT_URL", "AGENT_URL", "APP_URL"):
+        candidate = values.get(key, "").strip()
+        if candidate:
+            return candidate
     return None
 
 
@@ -173,12 +162,16 @@ def resolve_url(
     env = os.environ if environ is None else environ
     if explicit and explicit.strip():
         return normalize_url(explicit)
-    candidate = env.get("PAR_URL", "").strip()
-    if candidate:
-        return normalize_url(candidate)
-    ssot_candidate = _ssot_url(env)
-    if ssot_candidate:
-        return normalize_url(ssot_candidate)
+    for key in ("PAR_URL", "NONEIT_URL"):
+        candidate = env.get(key, "").strip()
+        if candidate:
+            return normalize_url(candidate)
+    node_file_candidate = _node_file_url_from_env(env)
+    if node_file_candidate:
+        return normalize_url(node_file_candidate)
+    dotenv_candidate = _local_dotenv_url(cwd, env)
+    if dotenv_candidate:
+        return normalize_url(dotenv_candidate)
     return normalize_url(DEFAULT_URL)
 
 

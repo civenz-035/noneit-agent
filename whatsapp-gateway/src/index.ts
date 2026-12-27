@@ -15,8 +15,8 @@ import type { GatewayConfig, WhatsAppMessage } from './types.js';
 
 // Configuration from environment
 const config: GatewayConfig = {
-  agentWsUrl: process.env.AGENT_WS_URL || 'ws://100.119.5.0:8000',
-  agentApiUrl: process.env.AGENT_API_URL || 'http://100.119.5.0:8000',
+  agentWsUrl: process.env.AGENT_WS_URL || 'ws://127.0.0.1:8000',
+  agentApiUrl: process.env.AGENT_API_URL || 'http://127.0.0.1:8000',
   sessionPath: process.env.SESSION_PATH || './auth_info_baileys',
   allowedSenders: process.env.ALLOWED_SENDERS?.split(',').map(s => s.trim()) || [],
   ownerNumber: process.env.OWNER_NUMBER,

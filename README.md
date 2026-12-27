@@ -52,7 +52,7 @@ curl -L https://raw.githubusercontent.com/civenz-035/noneit-agent/master/install
 
 ## First-Run GUI Setup
 
-When no model is configured yet, **Settings → Providers** opens automatically.
+When no model is configured yet, a non-blocking notice appears on the welcome screen with a **Set up provider** button that opens **Settings → Providers**. Setup does not auto-open the modal or block chat.
 
 Built-in presets (all OpenAI-compatible):
 - **OpenAI** (`https://api.openai.com/v1`)
@@ -89,7 +89,7 @@ Open **Settings → เซิร์ฟเวอร์ SSH (SSH Servers)** to man
 
 - `GET /api/agent/workspace?session_id=<id>` (or `?target=ssh://node`) reports the workspace backend actually in use: `root`, `kind` (`local`/`ssh`), `node`, `display_uri`, and `source` (`session-bound`, `target`, `override`, `env`, `default`).
 - Every turn path (legacy `/api/agent/run`, shared sessions, approval resume, channels, and scheduled jobs) resolves the session's bound workspace before building tools and injects an `Active Workspace:` note into the model context, so file/shell tools never silently fall back to the global `WORKSPACE_ROOT`.
-- A session bound to `ssh://<node>` whose node is not in the node mesh fails with a clear error instead of silently trying the hostname. Add `<node>.node.env` to `NONEIT_NODES_DIR` / `SSOT_NODES_DIR` (or the repo root / `data/nodes/`; template `termux.node.env` in the repo root) or a `Host` entry in `~/.ssh/config`.
+- A session bound to `ssh://<node>` whose node is not in the node mesh fails with a clear error instead of silently trying the hostname. Add `<node>.node.env` to `NONEIT_NODES_DIR` / `SSOT_NODES_DIR` (or the repo root / `data/nodes/`; template `deploy/nodes/termux.node.env.example`) or a `Host` entry in `~/.ssh/config`.
 - `WORKSPACE_ROOT="$HOME"` now expands even when the service environment has no `HOME` (systemd); an unresolved `$VAR` fails startup with a clear error.
 - Preview lists projects and serves static files for SSH workspaces by reading through the SSH backend (HTML/CSS root URLs are rewritten to token preview URLs). Starting a dev server stays local-only.
 
@@ -154,7 +154,7 @@ python scripts/par.py --help   # launcher for a checkout without installing
 
 Configuration is read from flags first, then the environment:
 
-- Server URL: `--url`, `PAR_URL`, or the SSOT `dice-lab.node.env` (`~/$SSOT/bootstrap/nodes/dice-lab.node.env`, falling back to `http://100.119.5.0:8000`).
+- Server URL: `--url`, `PAR_URL` / `NONEIT_URL`, `NONEIT_NODE_FILE` (optional path to a `.node.env` file), the local `.env`, or the neutral default `http://127.0.0.1:8000`.
 - Token: `--token`, `PAR_TOKEN` / `PAR_API_TOKEN`, `~/.config/par/token`, or the local `.env`. The CLI never writes tokens to disk.
 - Model: `--model` or `PAR_MODEL`.
 
@@ -187,7 +187,7 @@ Rules:
 
 - Never commit `.env`, `data/`, tokens, or private operational secrets into this repo.
 - Keep `desktop/`, `mobile/`, `par/`, and `app/` pointing at the same `/api/shared/sessions` contract so all clients share sessions cleanly.
-- On the Lightsail server (`dice-lab`), deploy with:
+- On the Lightsail server, deploy with:
 
 ```bash
 cd ~/noneit-agent && bash deploy/deploy_lightsail.sh
@@ -210,7 +210,7 @@ The one-line installers bootstrap an empty folder: they download the repository 
 | File | Purpose |
 |---|---|
 | `VERSION` | Single source of truth for the release version (SemVer) |
-| `scripts/version_sync.js` | Propagates `VERSION` to every manifest; `npm run version:sync` / `version:check` / `-- version` to bump |
+| `scripts/version_sync.js` | Propagates `VERSION` to every manifest; `npm run version:sync` / `version:check` / `version:bump <patch\|minor\|major\|x.y.z>` |
 | `app/api/routes/settings_providers.py` | Provider presets, masked reads, test connection and standard settings API |
 | `app/core/updater.py` | Version checker and safe fast-forward updater |
 | `app/api/routes/updates.py` | `/api/updates/status` and `/api/updates/apply` |
@@ -222,7 +222,7 @@ The one-line installers bootstrap an empty folder: they download the repository 
 - **`install.bat` fails in an empty folder:** download the repository first, or use the one-line command above (it fetches the ZIP and extracts it before installing).
 - **Port 8000 is in use:** the launcher scans for the next free port (8001, 8002, ...) and prints the URL it chose.
 - **Page opens before the server is ready:** the launcher waits a few seconds before opening the browser; refresh the tab if you still see a connection error.
-- **No model configured:** Settings → Providers opens automatically on first run. Pick a preset, enter the API key, click **Test & List Models**, then **Save Provider**.
+- **No model configured:** a non-blocking notice on the welcome screen has a **Set up provider** button that opens Settings → Providers. Pick a preset, enter the API key, click **Test & List Models**, then **Save Provider**.
 - **Update button does nothing:** the updater needs a git checkout with the `origin` remote and a clean working tree.
 - **Preview shows the wrong project:** Preview follows the active session's workspace (the workspace pill in the top bar), not the global `WORKSPACE_ROOT`. Use the **Project / โปรเจกต์** selector above the preview bar to choose the workspace root or a detected app folder (for example `frontend/`). The choice is remembered per workspace in `data/preview_projects.json`. Auto-fix (`select_subdir`) changes only this preview selection and never rewrites the global workspace root.
 - **Preview shows an error (app won't start):** click **🔧 แก้ให้อัตโนมัติ** in the Preview panel — it selects the right project subfolder (e.g. `frontend/`), runs `npm install` / `npm run build` / `pip install -r requirements.txt` when needed, and retries. If the error is unknown, **🤖 ให้ AI ช่วยแก้** sends the error and workspace context to the agent.

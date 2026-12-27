@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build and deploy the Baileys WhatsApp gateway on dice-lab.
+# Build and deploy the Baileys WhatsApp gateway on the server.
 # Safe to run repeatedly: keeps the paired session (creds on disk survive restarts).
 set -euo pipefail
 

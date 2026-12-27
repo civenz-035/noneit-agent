@@ -294,13 +294,13 @@ def test_remote_app_host_binds_and_returns_preview_host_url(client, tmp_path, mo
     _use(client, ws)
     real = get_settings()
     fake = type(
-        "S", (), {"app_host": "100.119.5.0", "app_port": 8000, "workspace_root": real.workspace_root}
+        "S", (), {"app_host": "198.51.100.10", "app_port": 8000, "workspace_root": real.workspace_root}
     )()
     monkeypatch.setattr(workspace_preview, "get_settings", lambda: fake)
 
     data = client.get("/api/agent/workspace/preview/discover").json()
     assert data["status"] == "unstarted"
-    assert data["app"]["command"] == "npm run dev -- --port {port} --host 100.119.5.0"
+    assert data["app"]["command"] == "npm run dev -- --port {port} --host 198.51.100.10"
 
     captured = {}
 
@@ -323,9 +323,9 @@ def test_remote_app_host_binds_and_returns_preview_host_url(client, tmp_path, mo
 
     res = client.post("/api/agent/workspace/preview/start")
     assert res.status_code == 200
-    assert captured["command"] == "npm run dev -- --port 51234 --host 100.119.5.0"
-    assert res.json()["app"]["url"] == "http://100.119.5.0:51234"
-    assert workspace_preview._started[str(ws.resolve())]["host"] == "100.119.5.0"
+    assert captured["command"] == "npm run dev -- --port 51234 --host 198.51.100.10"
+    assert res.json()["app"]["url"] == "http://198.51.100.10:51234"
+    assert workspace_preview._started[str(ws.resolve())]["host"] == "198.51.100.10"
 
 
 def test_registry_url_honors_stored_host_and_legacy_entries_stay_loopback(client, tmp_path, monkeypatch):
@@ -334,9 +334,9 @@ def test_registry_url_honors_stored_host_and_legacy_entries_stay_loopback(client
     _use(client, ws)
     monkeypatch.setattr(workspace_preview, "_is_port_listening", lambda port: port == 5123)
     key = str(ws.resolve())
-    workspace_preview._started[key] = {"port": 5123, "command": "npm run dev", "pid": 1, "host": "100.119.5.0"}
+    workspace_preview._started[key] = {"port": 5123, "command": "npm run dev", "pid": 1, "host": "198.51.100.10"}
     data = client.get("/api/agent/workspace/preview/discover").json()
-    assert data["app"]["url"] == "http://100.119.5.0:5123"
+    assert data["app"]["url"] == "http://198.51.100.10:5123"
 
     workspace_preview._started[key] = {"port": 5123, "command": "npm run dev", "pid": 1}
     data = client.get("/api/agent/workspace/preview/discover").json()

@@ -100,7 +100,7 @@ Exit codes: `0` complete, `1` error or busy, `130` cancelled/interrupted, `2` us
 
 Environment / resolution order:
 
-- URL: `--url` → `PAR_URL` → SSOT `dice-lab.node.env` → `http://100.119.5.0:8000`
+- URL: `--url` → `PAR_URL` / `NONEIT_URL` → `NONEIT_NODE_FILE` → local `.env` → `http://127.0.0.1:8000`
 - Token: `--token` → `PAR_TOKEN` / `PAR_API_TOKEN` → `~/.config/par/token` → local `.env`
 - Model: `--model` → `PAR_MODEL`
 

@@ -21,12 +21,12 @@ def _make_fake_ssot(tmp_path: Path) -> Path:
     (ssot / "bootstrap" / "nodes" / "pending").mkdir(parents=True)
 
     (ssot / "core" / "node-mesh.sh").write_text(
-        'export SSH_WSL2_PORT=2223\nexport TAILSCALE_IP_DICE_LAB=100.119.5.0\n',
+        'export SSH_WSL2_PORT=2223\nexport TAILSCALE_IP_DICE_LAB=198.51.100.10\n',
         encoding="utf-8",
     )
     (ssot / "bootstrap" / "nodes" / "dice-lab.node.env").write_text(
         '# --- Node Profile: dice-lab (AWS Lightsail) ---\n'
-        'export NODE_DICE_LAB_IP="${TAILSCALE_IP_DICE_LAB:-100.119.5.0}"\n'
+        'export NODE_DICE_LAB_IP="${TAILSCALE_IP_DICE_LAB:-198.51.100.10}"\n'
         'export NODE_DICE_LAB_HOST="dice-lab"\n'
         'export NODE_DICE_LAB_USER="ubuntu"\n'
         'export NODE_DICE_LAB_PORT="${NODE_DICE_LAB_PORT:-22}"\n'
@@ -63,7 +63,7 @@ def test_ssot_node_registry_parses_nodes_and_ignores_secrets(tmp_path: Path):
     assert set(nodes.keys()) == {"dice-lab", "window", "wsl2"}
     assert nodes["dice-lab"].user == "ubuntu"
     assert nodes["dice-lab"].port == 22
-    assert nodes["dice-lab"].ip == "100.119.5.0"
+    assert nodes["dice-lab"].ip == "198.51.100.10"
     assert nodes["wsl2"].port == 2223
     assert nodes["window"].user == "User"
 

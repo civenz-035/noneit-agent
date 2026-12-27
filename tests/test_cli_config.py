@@ -24,13 +24,20 @@ def test_resolve_url_precedence_and_normalization(tmp_path: Path):
     )
 
 
-def test_resolve_url_reads_ssot_node_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
-    ssot = tmp_path / "ssot"
-    node_env = ssot / "bootstrap" / "nodes" / "dice-lab.node.env"
-    node_env.parent.mkdir(parents=True)
-    node_env.write_text("TAILSCALE_IP=100.64.0.7\nAPP_PORT=8100\n", encoding="utf-8")
-    monkeypatch.setenv("SSOT", str(ssot))
-    assert resolve_url(None, environ={}) == "http://100.64.0.7:8100"
+def test_resolve_url_reads_node_file_and_local_dotenv(tmp_path: Path):
+    node_env = tmp_path / "node.node.env"
+    node_env.write_text("NODE_IP=192.0.2.10\nAPP_PORT=8100\n", encoding="utf-8")
+    assert resolve_url(None, environ={"NONEIT_NODE_FILE": str(node_env)}, cwd=tmp_path) == "http://192.0.2.10:8100"
+
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / ".env").write_text("PAR_URL=http://dotenv.test:8200\n", encoding="utf-8")
+    assert resolve_url(None, environ={}, cwd=work) == "http://dotenv.test:8200"
+
+
+def test_resolve_url_defaults_to_loopback(tmp_path: Path):
+    assert resolve_url(None, environ={}, cwd=tmp_path) == "http://127.0.0.1:8000"
+    assert resolve_url(None, environ={"NONEIT_URL": "http://neutral.test:9000/"}, cwd=tmp_path) == "http://neutral.test:9000"
 
 
 def test_resolve_url_rejects_credentials_and_bad_scheme():
