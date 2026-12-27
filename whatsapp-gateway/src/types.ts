@@ -48,7 +48,7 @@ export interface GatewayConfig {
   allowedSenders: string[];
   /** Owner's WhatsApp number (highest priority) */
   ownerNumber?: string;
-  /** Shared bearer token for gateway <-> personal-agent auth */
+  /** Shared bearer token for gateway <-> noneit-agent auth */
   gatewayToken?: string;
 }
 

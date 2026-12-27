@@ -48,15 +48,15 @@ class ScriptedMeshProvider(BaseProvider):
 
 
 def test_mesh_blackboard_and_shared_state_tool():
-    bb = MeshBlackboard(initial_state={"project": "personal-agent"})
+    bb = MeshBlackboard(initial_state={"project": "noneit-agent"})
     tool = SharedStateTool(blackboard=bb, author="researcher-1")
 
-    assert asyncio.run(tool.invoke({"action": "get", "key": "project"})) == "personal-agent"
+    assert asyncio.run(tool.invoke({"action": "get", "key": "project"})) == "noneit-agent"
     assert "Set 'findings'" in asyncio.run(
         tool.invoke({"action": "set", "key": "findings", "value": {"count": 3}})
     )
     listed = json.loads(asyncio.run(tool.invoke({"action": "list"})))
-    assert listed == {"project": "personal-agent", "findings": {"count": 3}}
+    assert listed == {"project": "noneit-agent", "findings": {"count": 3}}
     assert len(bb.history()) == 1
     assert bb.history()[0].author == "researcher-1"
 

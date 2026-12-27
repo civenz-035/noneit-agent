@@ -128,7 +128,7 @@ WHATSAPP_WEBHOOK_VERIFY_TOKEN={verify_token}
     print("""
 Next steps:
 1. Add WhatsApp config to your .env file
-2. Restart your personal-agent server
+2. Restart your noneit-agent server
 3. Send a message to your WhatsApp number
 4. Check /ui/ for incoming messages
 

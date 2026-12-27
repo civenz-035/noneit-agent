@@ -1,16 +1,16 @@
 [Unit]
-Description=WhatsApp Gateway for Personal-Agent (Baileys)
+Description=WhatsApp Gateway for Noneit-Agent (Baileys)
 After=network-online.target tailscaled.service
 Wants=network-online.target
 
 [Service]
 Type=simple
 User=ubuntu
-WorkingDirectory=/home/ubuntu/personal-agent/whatsapp-gateway
+WorkingDirectory=/home/ubuntu/noneit-agent/whatsapp-gateway
 Environment=NODE_ENV=production
 # Baileys' own pino logger; keep quiet so 401/QR noise does not fill the journal.
 Environment=LOG_LEVEL=warn
-EnvironmentFile=-/home/ubuntu/personal-agent/whatsapp-gateway/.env
+EnvironmentFile=-/home/ubuntu/noneit-agent/whatsapp-gateway/.env
 ExecStart=/usr/bin/node dist/index.js
 Restart=always
 RestartSec=5

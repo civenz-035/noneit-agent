@@ -92,7 +92,6 @@ Open **Settings → เซิร์ฟเวอร์ SSH (SSH Servers)** to man
 - A session bound to `ssh://<node>` whose node is not in the node mesh fails with a clear error instead of silently trying the hostname. Add `<node>.node.env` to `NONEIT_NODES_DIR` / `SSOT_NODES_DIR` (or the repo root / `data/nodes/`; template `termux.node.env` in the repo root) or a `Host` entry in `~/.ssh/config`.
 - `WORKSPACE_ROOT="$HOME"` now expands even when the service environment has no `HOME` (systemd); an unresolved `$VAR` fails startup with a clear error.
 - Preview lists projects and serves static files for SSH workspaces by reading through the SSH backend (HTML/CSS root URLs are rewritten to token preview URLs). Starting a dev server stays local-only.
-- Historical `personal-agent` cutover/ops notes live in `PRIVATE_OPS.md` (repo is now consolidated into `noneit-agent`).
 
 ## Update Notifications & One-Click Update
 
@@ -182,9 +181,7 @@ Exit codes: `0` complete, `1` error, busy, or approval pending, `130` cancelled/
 
 ### Maintainer: Building and Releasing
 
-**`noneit-agent` is the single consolidated repo** for backend, web UI, desktop app, mobile app, CLI (`par/`), and deployment (`deploy/deploy_lightsail.sh` targeting `noneit-agent.service`, default port `8100`).
-
-The previous two-repo `personal-agent` overlay has been retired in favor of keeping all clients and shared runtime code in `noneit-agent` (private env/data files remain git-ignored and backed up outside git).
+**`noneit-agent` is the single consolidated repo** for backend, web UI, desktop app, mobile app, CLI (`par/`), and deployment (`deploy/deploy_lightsail.sh` targeting `noneit-agent.service`, default port `8100`). Private env/data files remain git-ignored and backed up outside git.
 
 Rules:
 
