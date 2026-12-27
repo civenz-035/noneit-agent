@@ -1,8 +1,8 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-27 00:15 · commit `1f117cc` (clean/backend-and-web)
-> **Dirty files:** 0 · **Last commit:** fix(web): load providers pane when opened from setup notice
+> **Updated:** 2026-12-27 00:20 · commit `58c7360` (clean/backend-and-web)
+> **Dirty files:** 0 · **Last commit:** fix(web): open file browser from Browse files suggestion; visible filter label
 > **Tests:** 515 passed
 <!-- HANDOFF:FACTS:END -->
 
