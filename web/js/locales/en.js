@@ -313,6 +313,7 @@ window.PAR_LOCALES.en = {
   "ตอบกลับ WhatsApp": "WhatsApp replies",
   "voice.reply.text": "Text",
   "เสียง": "Voice",
+  "สรุป": "Summary",
   "ทั้งคู่": "Both",
   "คำเรียก (คั่นด้วย ,)": "Wake words (comma-separated)",
   "ความเร็วเสียงพูด": "Speaking rate",

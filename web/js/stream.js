@@ -314,15 +314,15 @@ export function buildWelcome() {
   const suggestions = el("div", "suggestions");
   const prompts = [
     { action: "preview", label: "พรีวิว", icon: "preview" },
-    { action: "voice", label: "ตั้งค่าเสียง", icon: "mic" },
+    { action: "voice", label: "เสียง", icon: "mic" },
     {
       action: "files",
-      label: "ดูไฟล์ในโฟลเดอร์",
+      label: "ไฟล์",
       icon: "folder",
     },
     {
       prompt: "ช่วยสรุปว่าโปรเจกต์นี้มีอะไรบ้าง",
-      label: "สรุปภาพรวมโปรเจกต์",
+      label: "สรุป",
       icon: "note",
     },
   ];

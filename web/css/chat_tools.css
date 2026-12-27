@@ -354,29 +354,6 @@
     height: 15px;
   }
 
-  .welcome {
-    padding: var(--space-4) var(--space-2);
-  }
-
-  .welcome h2 {
-    font-size: var(--text-lg);
-  }
-
-  .suggestions {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-2);
-  }
-
-  .suggestions button {
-    padding: 10px var(--space-3);
-    font-size: var(--text-sm);
-  }
-
-  .suggestion-icon {
-    width: 28px;
-    height: 28px;
-  }
-
   .worklog {
     padding: 4px 6px;
   }

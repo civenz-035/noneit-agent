@@ -113,33 +113,39 @@
     display: none;
   }
 
+  .composer {
+    padding: var(--space-2) 8px 8px;
+    gap: 4px;
+  }
+
   .composer-bar {
-    flex-wrap: wrap;
-    gap: 8px 6px;
+    flex-wrap: nowrap;
+    gap: 4px;
   }
 
   .composer-left {
-    flex: 1 1 100%;
-    width: 100%;
-    gap: 6px;
+    flex: 1 1 auto;
+    width: auto;
+    gap: 4px;
     flex-wrap: nowrap;
     min-width: 0;
   }
 
   .composer-left .menu-wrap:has(#mode-menu),
   .composer-left .menu-wrap:has(#worker-menu) {
-    flex: 0 1 auto;
+    flex: 0 0 auto;
     overflow: visible;
   }
 
   .composer-left .menu-wrap {
     max-width: none;
     min-width: 0;
-    flex: 0 1 auto;
+    flex: 0 0 auto;
   }
 
   .composer-left .menu-wrap:has(#model-menu) {
-    max-width: 112px;
+    flex: 0 0 auto;
+    max-width: 120px;
   }
 
   .composer-left .menu-wrap:has(.composer-icon) {
@@ -147,18 +153,30 @@
   }
 
   .composer-left .composer-icon {
-    width: 36px;
-    height: 36px;
-    min-width: 36px;
-    min-height: 36px;
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
     flex: 0 0 auto;
   }
 
   .composer-right {
-    flex: 1 1 100%;
-    width: 100%;
+    flex: 0 0 auto;
+    width: auto;
     justify-content: flex-end;
-    gap: 8px;
+    gap: 4px;
+  }
+
+  .composer-right .voice-btn,
+  .composer-right .send-btn,
+  .composer-right .stop-btn {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+  }
+
+  .composer-hint {
+    display: none;
   }
 
   #model-picker,
@@ -166,9 +184,9 @@
   .worker-picker {
     width: auto;
     max-width: 100%;
-    height: 36px;
-    padding: 0 10px;
-    gap: 4px;
+    height: 32px;
+    padding: 0 8px;
+    gap: 3px;
     font-size: 12px;
     white-space: nowrap;
   }

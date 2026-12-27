@@ -54,7 +54,10 @@ def test_mobile_composer_pickers_keep_compact_button_layout():
     html = client.get("/ui/").text
     assert "@media (max-width: 560px)" in css
     assert "flex-wrap: nowrap" in css
-    assert "flex: 1 1 100%" in css
+    # Single-row compact composer: left controls and right actions share one row on phones.
+    assert "flex: 1 1 100%" not in css
+    assert ".composer-left" in css
+    assert ".composer-right" in css
     assert "menu-wrap:has(#mode-menu)" in css
     assert "menu-wrap:has(#worker-menu)" in css
     assert 'id="mode-picker"' in html

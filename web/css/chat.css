@@ -142,27 +142,58 @@
 
 @container chat-col (max-width: 520px) {
   .welcome {
-    padding: var(--space-4) var(--space-2);
+    padding: var(--space-3) var(--space-2);
   }
 
   .welcome-mark {
-    width: 44px;
-    height: 44px;
-    margin-bottom: var(--space-3);
+    width: 36px;
+    height: 36px;
+    margin-bottom: var(--space-2);
+  }
+
+  .welcome-mark svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .welcome h2 {
+    font-size: 20px;
+    margin-bottom: 4px;
   }
 
   .welcome p {
-    margin-bottom: var(--space-4);
+    font-size: 13px;
+    margin-bottom: var(--space-3);
   }
 
   .suggestions {
-    grid-template-columns: 1fr;
-    gap: 8px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
   }
 
   .suggestions button {
-    padding: 10px 12px;
-    gap: 10px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 8px 4px;
+    text-align: center;
+    font-size: 12px;
+    line-height: 1.25;
+  }
+
+  .suggestion-icon {
+    width: 26px;
+    height: 26px;
+  }
+
+  .suggestion-icon svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .suggestion-text {
+    white-space: nowrap;
   }
 }
 
