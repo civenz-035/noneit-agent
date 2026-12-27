@@ -299,6 +299,18 @@ class ParClient:
     def delete_session(self, session_id: str) -> dict[str, Any]:
         return self.request("DELETE", self._session_path(session_id)) or {}
 
+    def get_workspace(
+        self,
+        session_id: str | None = None,
+        target: str | None = None,
+    ) -> dict[str, Any]:
+        params: dict[str, Any] = {}
+        if target:
+            params["target"] = target
+        if session_id:
+            params["session_id"] = session_id
+        return self.request("GET", "/api/agent/workspace", params=params) or {}
+
     def submit_message(
         self,
         session_id: str,

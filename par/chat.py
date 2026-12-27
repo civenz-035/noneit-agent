@@ -10,7 +10,9 @@ try:
 except ImportError:  # pragma: no cover - Windows without readline
     readline = None  # type: ignore[assignment]
 
+from par import __version__
 from par import sessions as session_ops
+from par import slash_commands
 from par.approvals import (
     DECISION_ALWAYS,
     DECISION_PENDING,
@@ -123,8 +125,19 @@ def run_chat(
     approval_cb = _approval_handler(client, state, renderer, prompt_stream=stream)
 
     if not json_output:
-        where = f" · {server_url}" if server_url else ""
-        renderer.status(f"session {sid}{where}")
+        if renderer.plain:
+            where = f" · {server_url}" if server_url else ""
+            renderer.status(f"session {sid}{where}")
+        else:
+            title = str(snapshot.get("custom_title") or snapshot.get("title") or "")
+            renderer.header(
+                version=__version__,
+                server=server_url,
+                session_id=sid,
+                title=title,
+                model=str(model or snapshot.get("model") or ""),
+                workspace=slash_commands.workspace_summary(client, sid),
+            )
         if not created and (snapshot.get("messages") or []):
             renderer.history(snapshot.get("messages") or [])
         if snapshot.get("active_turn"):
@@ -195,18 +208,24 @@ def run_chat(
             if not prompt_text and not attachment_ids:
                 renderer.notice("Nothing to send.")
                 continue
-            tracker = session_ops.run_prompt(
-                client,
-                current_sid,
-                prompt_text,
-                renderer,
-                model=model,
-                attachment_ids=attachment_ids,
-                verbose=verbose,
-                show_user=True,
-                on_approval=approval_cb,
-                on_event=event_cb,
-            )
+            spinner_active = interactive and not json_output and not renderer.plain
+            if spinner_active:
+                renderer.start_spinner("thinking…")
+            try:
+                tracker = session_ops.run_prompt(
+                    client,
+                    current_sid,
+                    prompt_text,
+                    renderer,
+                    model=model,
+                    attachment_ids=attachment_ids,
+                    verbose=verbose,
+                    show_user=True,
+                    on_approval=approval_cb,
+                    on_event=event_cb,
+                )
+            finally:
+                renderer.stop_spinner()
             if tracker.awaiting_approval and tracker.exit_code:
                 continue
         except ApiError as exc:
@@ -465,6 +484,7 @@ COMMAND_HANDLERS: dict[str, CommandHandler] = {
     "/reject": _cmd_reject,
     "/model": _cmd_model,
 }
+slash_commands.register(COMMAND_HANDLERS)
 
 
 def _handle_command(

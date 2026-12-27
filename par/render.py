@@ -8,6 +8,10 @@ import sys
 from collections.abc import Sequence
 from typing import Any, TextIO
 
+from par.markdown_tty import MarkdownTty, render_plain_markdown
+from par.spinner import Spinner
+from par.term_io import ClusterBuffer, display_width, pad_display, truncate_display
+
 ANSI_RESET = "\x1b[0m"
 ANSI_BOLD = "\x1b[1m"
 ANSI_DIM = "\x1b[2m"
@@ -20,9 +24,6 @@ ANSI_CYAN = "\x1b[36m"
 _SENSITIVE_KEY_RE = re.compile(
     r"(token|secret|password|passwd|api[_-]?key|authorization|cookie)", re.IGNORECASE
 )
-_HEADING_RE = re.compile(r"^(#{1,6})\s+(.*)$")
-_INLINE_CODE_RE = re.compile(r"`([^`]+)`")
-_BOLD_RE = re.compile(r"\*\*(.+?)\*\*")
 
 
 def should_use_plain(stream: TextIO, plain: bool | None = None) -> bool:
@@ -103,6 +104,8 @@ class Renderer:
         else:
             self.use_color = bool(color) and not self.plain
         self._at_line_start = True
+        self._cluster = None if self.plain else ClusterBuffer()
+        self._spinner = Spinner(self.stream, enabled=not self.plain)
         try:
             self.width = os.get_terminal_size(self.stream.fileno()).columns
         except (AttributeError, OSError, ValueError):
@@ -138,16 +141,22 @@ class Renderer:
     def write(self, text: str) -> None:
         if not text:
             return
+        if self._spinner.active:
+            self._spinner.clear_before_write()
         self.stream.write(text)
         self.stream.flush()
         self._at_line_start = text.endswith("\n")
 
     def line(self, text: str = "") -> None:
+        if self._spinner.active:
+            self._spinner.stop()
         if not self._at_line_start:
             self.write("\n")
         self.write(text + "\n")
 
     def blank(self) -> None:
+        if self._spinner.active:
+            self._spinner.stop()
         if not self._at_line_start:
             self.write("\n")
         self.stream.write("\n")
@@ -156,49 +165,85 @@ class Renderer:
 
     # ---------------------------------------------------------------- content
     def token(self, text: str) -> None:
-        if text:
+        if not text:
+            return
+        if self._spinner.active:
+            self._spinner.stop()
+        if self._cluster is None:
             self.write(text)
+            return
+        ready = self._cluster.feed(text)
+        if ready:
+            self.write(ready)
 
     def finish_answer(self) -> None:
+        if self._cluster is not None:
+            rest = self._cluster.flush()
+            if rest:
+                self.write(rest)
         if not self._at_line_start:
             self.write("\n")
 
     def _inline(self, text: str) -> str:
         if self.plain:
-            text = _BOLD_RE.sub(lambda m: m.group(1), text)
-            return _INLINE_CODE_RE.sub(lambda m: m.group(1), text)
-        text = _BOLD_RE.sub(lambda m: self.bold(m.group(1)), text)
-        return _INLINE_CODE_RE.sub(lambda m: self.cyan(m.group(1)), text)
-
-    def _markdown_line(self, line: str, in_code: bool) -> str:
-        if line.strip().startswith("```"):
-            return ""
-        if in_code:
-            return ("    " + line) if self.plain else self.dim("  " + line)
-        match = _HEADING_RE.match(line)
-        if match:
-            title = match.group(2).strip()
-            if self.plain:
-                return title
-            level = len(match.group(1))
-            styled = self.bold(self.blue(title)) if level <= 2 else self.bold(title)
-            return styled
-        stripped = line.lstrip()
-        if stripped.startswith("> "):
-            quote = stripped[2:]
-            return quote if self.plain else self.dim("│ " + quote)
-        return self._inline(line)
+            return MarkdownTty(self).plain_inline(text)
+        return MarkdownTty(self).inline(text)
 
     def render_markdown(self, text: str) -> str:
-        lines: list[str] = []
-        in_code = False
-        for raw_line in str(text or "").splitlines():
-            stripped = raw_line.strip()
-            if stripped.startswith("```"):
-                in_code = not in_code
-                continue
-            lines.append(self._markdown_line(raw_line, in_code))
-        return "\n".join(lines)
+        if self.plain:
+            return render_plain_markdown(text)
+        return MarkdownTty(self).render(text)
+
+    # ------------------------------------------------------ spinner & screen
+    def start_spinner(self, message: str = "thinking…") -> bool:
+        return self._spinner.start(message)
+
+    def stop_spinner(self) -> None:
+        self._spinner.stop()
+
+    def clear_screen(self) -> None:
+        if self.plain:
+            return
+        self.write("\x1b[2J\x1b[H")
+
+    def header(
+        self,
+        *,
+        version: str = "",
+        server: str = "",
+        session_id: str = "",
+        title: str = "",
+        model: str = "",
+        workspace: str = "",
+    ) -> None:
+        lines = [f"{self.bold('NoneIT CLI')} {self.cyan('v' + version)}"]
+        if server:
+            lines.append(self.dim("  Server     ") + server)
+        if session_id:
+            session = session_id + (f" · {title}" if title else "")
+            lines.append(self.dim("  Session    ") + session)
+        if model:
+            lines.append(self.dim("  Model      ") + model)
+        if workspace:
+            lines.append(self.dim("  Workspace  ") + workspace)
+        lines.append(self.dim("  /help commands · @file attaches · Ctrl+C cancels"))
+        self.line("\n".join(lines))
+
+    def workspace(self, payload: dict[str, Any]) -> None:
+        kind = str(payload.get("kind") or "local")
+        node = str(payload.get("node") or "")
+        display = str(payload.get("display_uri") or payload.get("root") or "-")
+        parts = [kind]
+        if node:
+            parts.append(f"node {node}")
+        parts.append(display)
+        if payload.get("is_default"):
+            parts.append("(default)")
+        line = self.bold("Workspace") + " " + " · ".join(parts)
+        source = str(payload.get("source") or "")
+        if source:
+            line += self.dim(f" · source {source}")
+        self.line(line)
 
     def answer(self, text: str) -> None:
         rendered = self.render_markdown(text)
@@ -243,11 +288,17 @@ class Renderer:
         self.finish_answer()
         label = f"{subagent}:{name}" if subagent else str(name or "tool")
         summary = summarize_arguments(arguments)
-        arrow = "→" if self.plain else self.cyan("→")
-        body = self.bold(label) if not self.plain else label
-        line = f"{arrow} {body}"
+        if self.plain:
+            line = f"→ {label}"
+            if summary:
+                line += " " + summary
+            if step:
+                line += f" · step {step}"
+            self.line(line)
+            return
+        line = f"{self.cyan('▸')} {self.bold(label)}"
         if summary:
-            line += " " + self.dim(summary)
+            line += " " + self.dim(f"({summary})")
         if step:
             line += " " + self.dim(f"· step {step}")
         self.line(line)
@@ -263,25 +314,22 @@ class Renderer:
         subagent: str | None = None,
     ) -> None:
         label = f"{subagent}:{name}" if subagent else str(name or "tool")
-        if verbose and output:
-            self.line(
-                ("← " if self.plain else self.cyan("← "))
-                + (label if self.plain else self.bold(label))
-                + (f" {'ok' if ok else 'error'}")
-            )
-            for text_line in str(output).splitlines():
-                self.line(self.dim("  " + text_line))
-            return
         marker = "ok" if ok else "error"
-        coloured = (self.green(marker) if ok else self.red(marker))
+        coloured = self.green(marker) if ok else self.red(marker)
+        if self.plain:
+            arrow = "← "
+            name_part = label + " "
+        else:
+            arrow = self.dim("  └ ") + self.bold(label) + " " + self.dim("->") + " "
+            name_part = ""
+        if verbose and output:
+            self.line(arrow + name_part + coloured)
+            for text_line in str(output).splitlines():
+                self.line(self.dim("    " + text_line))
+            return
         summary_source = error if not ok and error else output
         summary = _one_line(summary_source, 120) if summary_source else ""
-        line = (
-            ("← " if self.plain else self.cyan("← "))
-            + (label if self.plain else self.bold(label))
-            + " "
-            + coloured
-        )
+        line = arrow + name_part + coloured
         if summary:
             line += " · " + self.dim(summary)
         self.line(line)
@@ -397,20 +445,18 @@ class Renderer:
             active = bool(item.get("active_turn"))
             updated = str(item.get("updated_at") or item.get("created_at") or "")
             rows.append((active, session_id, origin, count, updated))
-        id_width = min(40, max(8, max(len(str(row[1])) for row in rows)))
+        id_width = min(40, max(8, max(display_width(str(row[1])) for row in rows)))
         self.line(
             self.bold(
-                f"{'':1} {'ID':<{id_width}} {'ORIGIN':<8} {'MSGS':>5} UPDATED"
+                f"{'':1} {pad_display('ID', id_width)} {'ORIGIN':<8} {'MSGS':>5} UPDATED"
             )
         )
         for active, session_id, origin, count, updated in rows:
             marker = "*" if active else " "
-            display_id = session_id
-            if len(display_id) > id_width:
-                display_id = display_id[: id_width - 1] + "…"
+            display_id = truncate_display(session_id, id_width)
             count_text = "-" if count is None else str(count)
             self.line(
-                f"{marker} {display_id:<{id_width}} {origin:<8} {count_text:>5} {updated}"
+                f"{marker} {pad_display(display_id, id_width)} {origin:<8} {count_text:>5} {updated}"
             )
 
     def runtime_status(self, data: dict[str, Any]) -> None:
@@ -449,23 +495,52 @@ class Renderer:
 
     def help(self) -> None:
         self.line(self.bold("par commands"))
-        rows = [
-            ("/sessions", "List shared sessions"),
-            ("/resume [id]", "Join an existing session"),
-            ("/new [id]", "Create and switch to a new session"),
-            ("/status", "Show runtime status"),
-            ("/history", "Show session history"),
-            ("/cancel", "Cancel the active turn"),
-            ("/approvals", "List pending approvals"),
-            ("/approve [run_id] [reason]", "Approve a pending tool call"),
-            ("/reject [run_id] [reason]", "Reject a pending tool call"),
-            ("/model [name]", "Show or switch the session model"),
-            ("/help", "Show this help"),
-            ("/exit", "Leave the CLI"),
+        groups = [
+            (
+                "Session",
+                [
+                    ("/sessions", "List shared sessions"),
+                    ("/resume [id]", "Join an existing session"),
+                    ("/new [id]", "Create and switch to a new session"),
+                    ("/rename [title]", "Show or change the session title"),
+                    ("/history", "Show session history"),
+                ],
+            ),
+            (
+                "Runtime",
+                [
+                    ("/status", "Show runtime status"),
+                    ("/workspace [target]", "Show or inspect the active workspace"),
+                    ("/model [name]", "Show or switch the session model"),
+                    ("/cancel", "Cancel the active turn"),
+                ],
+            ),
+            (
+                "Approvals",
+                [
+                    ("/approvals", "List pending approvals"),
+                    ("/approve [run_id] [reason]", "Approve a pending tool call"),
+                    ("/reject [run_id] [reason]", "Reject a pending tool call"),
+                ],
+            ),
+            (
+                "Screen",
+                [
+                    ("/cls", "Clear the terminal screen"),
+                    ("/help", "Show this help"),
+                    ("/exit", "Leave the CLI"),
+                ],
+            ),
         ]
-        width = max(len(name) for name, _ in rows)
-        for name, description in rows:
-            self.line(f"  {name:<{width}}  {description}")
+        width = max(
+            display_width(name)
+            for _, rows in groups
+            for name, _ in rows
+        )
+        for title, rows in groups:
+            self.line(self.dim(f"[{title}]"))
+            for name, description in rows:
+                self.line(f"  {pad_display(name, width)}  {description}")
         self.line(
             self.dim(
                 "  Other slash commands (/clear, /reset, /thinking, ...) are sent to the server."

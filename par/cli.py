@@ -24,6 +24,7 @@ from par.attach import (
 from par.chat import run_chat
 from par.client import ApiError, ParClient
 from par.config import ConfigError, load_config
+from par.term_io import configure_utf8_streams
 from par.render import Renderer
 
 
@@ -303,6 +304,7 @@ def _run_attach(
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    configure_utf8_streams()
     parser = build_parser()
     try:
         args = parser.parse_args(list(argv) if argv is not None else None)
