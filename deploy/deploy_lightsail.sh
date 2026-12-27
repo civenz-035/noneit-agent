@@ -75,9 +75,13 @@ if [ ! -f "$UNIT_SRC" ]; then
     exit 1
 fi
 
-if ! cmp -s "$UNIT_SRC" "$UNIT_DST"; then
+UNIT_RENDERED="$(mktemp)"
+trap 'rm -f "$UNIT_RENDERED"' EXIT
+sed "s#/home/ubuntu/noneit-agent#${APP_DIR}#g" "$UNIT_SRC" > "$UNIT_RENDERED"
+
+if ! cmp -s "$UNIT_RENDERED" "$UNIT_DST"; then
     echo "Installing unit -> $UNIT_DST"
-    sudo install -m 644 "$UNIT_SRC" "$UNIT_DST"
+    sudo install -m 644 "$UNIT_RENDERED" "$UNIT_DST"
     sudo systemctl daemon-reload
 fi
 
