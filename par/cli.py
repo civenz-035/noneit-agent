@@ -24,8 +24,8 @@ from par.attach import (
 from par.chat import run_chat
 from par.client import ApiError, ParClient
 from par.config import ConfigError, load_config
-from par.term_io import configure_utf8_streams
 from par.render import Renderer
+from par.term_io import configure_utf8_streams
 
 
 def _add_common(parser: argparse.ArgumentParser, *, suppress: bool) -> None:

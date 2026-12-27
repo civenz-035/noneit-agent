@@ -10,9 +10,8 @@ try:
 except ImportError:  # pragma: no cover - Windows without readline
     readline = None  # type: ignore[assignment]
 
-from par import __version__
+from par import __version__, slash_commands
 from par import sessions as session_ops
-from par import slash_commands
 from par.approvals import (
     DECISION_ALWAYS,
     DECISION_PENDING,
