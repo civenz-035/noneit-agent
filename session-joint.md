@@ -1,9 +1,9 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-26 23:19 · commit `8a62577` (clean/backend-and-web)
-> **Dirty files:** 0 · **Last commit:** test(ui): cover preview frame guard and session manager input
-> **Tests:** 512 passed
+> **Updated:** 2026-12-27 00:02 · commit `68cb563` (clean/backend-and-web)
+> **Dirty files:** 1 · **Last commit:** feat(web): collapsible/resizable file tree and fix Windows SSH terminal startup
+> **Tests:** 515 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## Current Status
@@ -29,6 +29,7 @@ Branch `clean/backend-and-web` is 10+ commits ahead of `master` and ready to mer
 
 ## Changelog
 
+- 2026-12-27 feat(web): collapsible/resizable right-hand file tree (`web/js/files_layout.js`, `web/css/files_layout.css`, localStorage `noneit.fileTree.*`), Windows OpenSSH terminal opens a real shell channel with a `cd "C:/..."` line instead of a quoted command (`app/workspace/ssh_pty.py`), untracked `PRIVATE_OPS.md` + `termux.node.env` (`68cb563`; pytest 515 passed)
 - 2026-12-26 chore(git): seal `.gitignore`, untrack `docs/clean-up/`, guard preview frame URLs, add `name` to session manager input, compact `session-joint.md` (pytest 509 passed)
 - 2026-12-26 fix(workspace): share host validation between node upsert and update (`641e3c1`; pytest 509 passed)
 - 2026-12-26 refactor(desktop): split main process, desktop chrome and start page under 600 lines; add `scripts/run_py.js`; refresh `AGENTS.md` (`f64cc45`, `a561edd`, `5e1e4bd`)
