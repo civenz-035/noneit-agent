@@ -5,7 +5,7 @@
   "description": "Root check scripts for the Python agent runtime; the web UI has no build step.",
   "scripts": {
     "test": "node scripts/run_py.js -m pytest -q && npm --prefix desktop test",
-    "build": "node scripts/run_py.js -m compileall -q app && npm --prefix desktop run check",
+    "build": "node scripts/version_sync.js --check && node scripts/run_py.js -m compileall -q app && npm --prefix desktop run check",
     "bench": "node scripts/run_py.js -c \"import time; t=time.perf_counter(); import app.main; print(f'import_seconds={time.perf_counter()-t:.4f}')\"",
     "desktop": "npm --prefix desktop start",
     "desktop:dist": "npm --prefix desktop run dist",
@@ -14,6 +14,6 @@
     "desktop:dist:linux": "npm --prefix desktop run dist:linux",
     "version:sync": "node scripts/version_sync.js --sync",
     "version:check": "node scripts/version_sync.js --check",
-    "version": "node scripts/version_sync.js --bump"
+    "version:bump": "node scripts/version_sync.js --bump"
   }
 }

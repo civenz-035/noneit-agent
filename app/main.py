@@ -66,7 +66,7 @@ async def lifespan(_app: FastAPI):
     await close_shared_ssh_pool()
 
 
-from app.version_info import app_version
+from app.core.version_info import app_version
 
 app = FastAPI(
     title=settings.app_name,

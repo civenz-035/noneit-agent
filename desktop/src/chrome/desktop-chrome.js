@@ -186,6 +186,7 @@ function mountDesktopChrome({ desktop, cssText, doc = document, win = window, fe
   }
 
   // ---------- status ----------
+  let versionParityNote = "";
   const STATUS_LABEL = {
     ready: "พร้อม",
     starting: "กำลังเริ่มเซิร์ฟเวอร์",
@@ -226,8 +227,8 @@ function mountDesktopChrome({ desktop, cssText, doc = document, win = window, fe
           : state === "ready"
             ? `เซิร์ฟเวอร์ทำงานที่ 127.0.0.1:${status.port}`
             : STATUS_LABEL[state] || "";
-    statusBtn.title = title;
-    statusBtn.setAttribute("aria-label", `สถานะเซิร์ฟเวอร์: ${title}`);
+    statusBtn.title = title + (versionParityNote ? `\n${versionParityNote}` : "");
+    statusBtn.setAttribute("aria-label", `สถานะเซิร์ฟเวอร์: ${statusBtn.title}`);
   }
 
   function hostOf(url) {
@@ -528,6 +529,32 @@ function mountDesktopChrome({ desktop, cssText, doc = document, win = window, fe
   const unsubscribeStatus = desktop.backend.onStatus(renderBackend);
   desktop.backend.status().then(renderBackend).catch(() => {});
   refreshWorkspace();
+  refreshVersionParity();
+
+  // Version parity: compare the desktop app version with the connected
+  // server's /api/health version and surface it in the status tooltip.
+  async function refreshVersionParity() {
+    try {
+      const [info, res] = await Promise.all([
+        desktop.info(),
+        apiFetch("/api/health"),
+      ]);
+      if (!res || !res.ok) return;
+      const health = await res.json();
+      const desktopVersion = info && info.version ? info.version : "";
+      const serverVersion = health && health.version ? health.version : "";
+      if (!desktopVersion || !serverVersion) return;
+      const note =
+        desktopVersion === serverVersion
+          ? `เวอร์ชันตรงกัน v${serverVersion}`
+          : `เวอร์ชันไม่ตรงกัน: Desktop v${desktopVersion} · Server v${serverVersion}`;
+      versionParityNote = note;
+      statusBtn.title = statusBtn.title ? `${statusBtn.title}\n${note}` : note;
+      statusBtn.setAttribute("aria-label", `สถานะเซิร์ฟเวอร์: ${statusBtn.title}`);
+    } catch {
+      /* server not reachable yet; parity stays silent */
+    }
+  }
 
   return {
     host,

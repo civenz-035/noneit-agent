@@ -54,7 +54,7 @@ def test_par_dunder_version_matches_version_file():
 
 def test_health_route_reports_version_file():
     sys.path.insert(0, str(ROOT))
-    from app.version_info import app_version
+    from app.core.version_info import app_version
 
     assert app_version() == read_version()
 

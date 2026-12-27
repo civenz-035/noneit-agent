@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.version_info import app_version
+from app.core.version_info import app_version, get_git_short_sha
 
 router = APIRouter()
 
@@ -11,4 +11,5 @@ async def health_check():
         "status": "ok",
         "service": "noneit-agent",
         "version": app_version(),
+        "git_sha": get_git_short_sha(),
     }

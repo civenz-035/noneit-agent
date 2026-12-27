@@ -438,7 +438,7 @@ async function refreshVersionBadge() {
   try {
     const health = await api("/api/health");
     if (health && health.version) {
-      for (const label of labels) label.textContent = `v${health.version}`;
+      for (const label of labels) label.textContent = `NoneIT v${health.version}`;
     }
   } catch {
     /* keep the static fallback */
