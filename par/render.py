@@ -1,15 +1,27 @@
 """Terminal rendering with optional ANSI colour and plain piped output."""
 from __future__ import annotations
 
-import json
 import os
-import re
 import sys
 from collections.abc import Sequence
 from typing import Any, TextIO
 
 from par.markdown_tty import MarkdownTty, render_plain_markdown
+from par.render_helpers import (
+    format_elapsed as _format_elapsed,
+)
+from par.render_helpers import (
+    message_text as _message_text,
+)
+from par.render_helpers import (
+    one_line as _one_line,
+)
+from par.render_helpers import (
+    summarize_arguments,
+)
 from par.spinner import Spinner
+from par.stream_clean import StreamCleaner
+from par.stream_clean import clean_text as stream_clean
 from par.term_io import ClusterBuffer, display_width, pad_display, truncate_display
 
 ANSI_RESET = "\x1b[0m"
@@ -20,11 +32,6 @@ ANSI_GREEN = "\x1b[32m"
 ANSI_YELLOW = "\x1b[33m"
 ANSI_BLUE = "\x1b[34m"
 ANSI_CYAN = "\x1b[36m"
-
-_SENSITIVE_KEY_RE = re.compile(
-    r"(token|secret|password|passwd|api[_-]?key|authorization|cookie)", re.IGNORECASE
-)
-
 
 def should_use_plain(stream: TextIO, plain: bool | None = None) -> bool:
     if plain is not None:
@@ -37,70 +44,6 @@ def should_use_plain(stream: TextIO, plain: bool | None = None) -> bool:
         return not stream.isatty()
     except (AttributeError, OSError, ValueError):
         return True
-
-
-def _format_elapsed(value: Any) -> str:
-    if isinstance(value, bool) or value is None:
-        return ""
-    if isinstance(value, str):
-        return value.strip()
-    try:
-        seconds = float(value)
-    except (TypeError, ValueError):
-        return ""
-    if seconds < 0:
-        return ""
-    if seconds < 1:
-        return f"{round(seconds * 1000)}ms"
-    return f"{seconds:.1f}s"
-
-
-def _one_line(value: Any, limit: int = 120) -> str:
-    text = " ".join(str(value or "").split())
-    if len(text) <= limit:
-        return text
-    return text[: max(1, limit - 1)] + "…"
-
-
-def _redact(value: Any) -> Any:
-    if isinstance(value, dict):
-        result = {}
-        for key, item in value.items():
-            if _SENSITIVE_KEY_RE.search(str(key)):
-                result[key] = "***"
-            else:
-                result[key] = _redact(item)
-        return result
-    if isinstance(value, list):
-        return [_redact(item) for item in value]
-    return value
-
-
-def summarize_arguments(arguments: Any, limit: int = 110) -> str:
-    if arguments in (None, "", {}, []):
-        return ""
-    if isinstance(arguments, str):
-        try:
-            parsed = json.loads(arguments)
-        except (json.JSONDecodeError, TypeError, ValueError):
-            return _one_line(arguments, limit)
-        return _one_line(json.dumps(_redact(parsed), ensure_ascii=False), limit)
-    if isinstance(arguments, (dict, list)):
-        return _one_line(json.dumps(_redact(arguments), ensure_ascii=False), limit)
-    return _one_line(arguments, limit)
-
-
-def _message_text(message: dict[str, Any]) -> str:
-    content = message.get("content", "")
-    if isinstance(content, list):
-        parts = []
-        for part in content:
-            if isinstance(part, dict) and part.get("type") == "text":
-                parts.append(str(part.get("text", "")))
-            elif isinstance(part, str):
-                parts.append(part)
-        return "\n".join(parts)
-    return str(content or "")
 
 
 class Renderer:
@@ -121,6 +64,7 @@ class Renderer:
             self.use_color = bool(color) and not self.plain
         self._at_line_start = True
         self._cluster = None if self.plain else ClusterBuffer()
+        self._cleaner = StreamCleaner()
         self._spinner = Spinner(self.stream, enabled=not self.plain)
         try:
             self.width = os.get_terminal_size(self.stream.fileno()).columns
@@ -185,14 +129,20 @@ class Renderer:
             return
         if self._spinner.active:
             self._spinner.stop()
-        if self._cluster is None:
-            self.write(text)
+        cleaned = self._cleaner.feed(text)
+        if not cleaned:
             return
-        ready = self._cluster.feed(text)
+        if self._cluster is None:
+            self.write(cleaned)
+            return
+        ready = self._cluster.feed(cleaned)
         if ready:
             self.write(ready)
 
     def finish_answer(self) -> None:
+        tail = self._cleaner.flush()
+        if tail:
+            self.write(tail)
         if self._cluster is not None:
             rest = self._cluster.flush()
             if rest:
@@ -264,7 +214,7 @@ class Renderer:
         self.line(line)
 
     def answer(self, text: str) -> None:
-        rendered = self.render_markdown(text)
+        rendered = self.render_markdown(stream_clean(text))
         if rendered:
             self.line(rendered)
 

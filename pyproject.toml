@@ -9,10 +9,14 @@ description = "Portable Tailscale CLI for NoneIT Agent Runtime"
 requires-python = ">=3.9"
 dependencies = [
     "httpx>=0.24.0",
+    "textual>=0.80.0",
 ]
 
 [project.scripts]
 par = "par.cli:main"
 
 [tool.setuptools]
-packages = ["par"]
+packages = ["par", "par.tui"]
+
+[tool.setuptools.package-data]
+"par.tui" = ["*.tcss"]
