@@ -424,6 +424,19 @@ body.sidebar-open .sidebar {
   backdrop-filter: blur(10px);
 }
 
+.topbar-version {
+  display: inline;
+  font-size: 12px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+@media (min-width: 900px) {
+  .topbar-version {
+    display: none;
+  }
+}
+
 .topbar-left,
 .topbar-right {
   display: flex;
