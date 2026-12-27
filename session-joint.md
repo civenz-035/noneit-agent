@@ -1,8 +1,8 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-27 00:02 · commit `68cb563` (clean/backend-and-web)
-> **Dirty files:** 1 · **Last commit:** feat(web): collapsible/resizable file tree and fix Windows SSH terminal startup
+> **Updated:** 2026-12-27 00:09 · commit `c272c2e` (clean/backend-and-web)
+> **Dirty files:** 0 · **Last commit:** fix(web): show non-blocking provider setup notice instead of auto-opening settings
 > **Tests:** 515 passed
 <!-- HANDOFF:FACTS:END -->
 
@@ -29,6 +29,7 @@ Branch `clean/backend-and-web` is 10+ commits ahead of `master` and ready to mer
 
 ## Changelog
 
+- 2026-12-27 fix(web): first-run setup is a non-blocking banner on the welcome screen (`web/js/providers_setup_notice.js`) instead of auto-opening the Settings modal; browser check now 0 overlaps at 390/768/1440 (pytest 515 passed)
 - 2026-12-27 feat(web): collapsible/resizable right-hand file tree (`web/js/files_layout.js`, `web/css/files_layout.css`, localStorage `noneit.fileTree.*`), Windows OpenSSH terminal opens a real shell channel with a `cd "C:/..."` line instead of a quoted command (`app/workspace/ssh_pty.py`), untracked `PRIVATE_OPS.md` + `termux.node.env` (`68cb563`; pytest 515 passed)
 - 2026-12-26 chore(git): seal `.gitignore`, untrack `docs/clean-up/`, guard preview frame URLs, add `name` to session manager input, compact `session-joint.md` (pytest 509 passed)
 - 2026-12-26 fix(workspace): share host validation between node upsert and update (`641e3c1`; pytest 509 passed)
