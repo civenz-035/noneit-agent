@@ -3,6 +3,7 @@
   "use strict";
 
   const ID_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+  const FRONTMATTER_FENCE = /^\s*---\s*$/;
 
   function isThai() {
     try {
@@ -53,9 +54,9 @@
     const meta = {};
     let bodyLines = lines;
     let bodyStart = 0;
-    if (lines[0] && lines[0].trim() === "---") {
+    if (lines[0] && FRONTMATTER_FENCE.test(lines[0])) {
       for (let i = 1; i < lines.length; i += 1) {
-        if (lines[i].trim() === "---") {
+        if (FRONTMATTER_FENCE.test(lines[i])) {
           bodyStart = i + 1;
           break;
         }
