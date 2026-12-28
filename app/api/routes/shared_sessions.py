@@ -80,17 +80,19 @@ def _session_state(session_id: str) -> Dict[str, Any]:
     except Exception:
         model = None
     from app.config import get_settings
-    from app.core.work_modes import mode_from_approval_policy, normalize_mode
-    from app.core.workers import AUTO_WORKER, normalize_worker
+    from app.core.work_modes import default_mode, normalize_mode
+    from app.core.workers import default_worker, normalize_worker
+    settings = get_settings()
     try:
         stored_mode = normalize_mode(store.get_session_setting(session_id, "mode"))
     except Exception:
         stored_mode = None
-    mode = stored_mode or mode_from_approval_policy(get_settings().approval_mode)
+    mode = stored_mode or default_mode(settings)
     try:
-        worker = normalize_worker(store.get_session_setting(session_id, "worker")) or AUTO_WORKER
+        stored_worker = normalize_worker(store.get_session_setting(session_id, "worker"))
     except Exception:
-        worker = AUTO_WORKER
+        stored_worker = None
+    worker = stored_worker or default_worker(settings)
     exists = bool(messages) or turn is not None
     if not exists and hasattr(store, "session_exists"):
         exists = store.session_exists(session_id)
@@ -175,7 +177,8 @@ async def shared_options() -> Dict[str, Any]:
         WORK_MODES,
         mode_from_approval_policy,
     )
-    from app.core.workers import AUTO_WORKER, WORKERS
+    from app.core.workers import AUTO_WORKER, WORKERS, default_worker
+    from app.core.work_modes import default_mode
 
     mode_details = {
         "plan": "Read and plan only; no edits or commands.",
@@ -208,7 +211,8 @@ async def shared_options() -> Dict[str, Any]:
             }
             for mode in WORK_MODES
         ],
-        "default_mode": mode_from_approval_policy(get_settings().approval_mode),
+        "default_mode": default_mode(get_settings()),
+        "default_worker": default_worker(get_settings()),
         "workers": workers,
     }
 

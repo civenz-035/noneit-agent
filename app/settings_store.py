@@ -12,6 +12,10 @@ from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional
 
 from app.config import AppSettings
+from app.core.work_modes import WORK_MODES
+from app.core.workers import AUTO_WORKER, WORKERS
+
+AGENT_WORKER_CHOICES = (AUTO_WORKER,) + tuple(WORKERS.keys())
 
 THINKING_LEVELS = ("off", "low", "medium", "high")
 APPROVAL_MODES = ("ask", "auto_write", "autopilot")
@@ -50,6 +54,9 @@ class SettingSpec:
 
 CATALOG: List[SettingSpec] = [
     SettingSpec("ENABLE_TERMINAL", "enable_terminal", "bool", "เวิร์กสเปซ", "เปิดแท็บเทอร์มินัลแบบ interactive ในเว็บ"),
+    SettingSpec("DEFAULT_WORK_MODE", "default_mode", "choice", "เอเจนต์", "โหมดงานเริ่มต้นของแชทใหม่: plan/brief/guided/auto", choices=WORK_MODES),
+    SettingSpec("DEFAULT_WORKER", "default_worker", "choice", "เอเจนต์", "ผู้เชี่ยวชาญเริ่มต้นของแชทใหม่ (auto = เลือกอัตโนมัติ)", choices=AGENT_WORKER_CHOICES),
+    SettingSpec("WORKER_ROUTER_MODEL", "worker_router_model", "text", "เอเจนต์", "โมเดลสำหรับ router เลือก worker อัตโนมัติ (ว่าง = ใช้โมเดลหลัก)"),
     SettingSpec("MODEL_BASE_URL", "model_base_url", "text", "โมเดล", "OpenAI-compatible base URL"),
     SettingSpec("MODEL_API_KEY", "model_api_key", "secret", "โมเดล", "API key (ว่างได้กับ proxy ภายใน)", secret=True),
     SettingSpec("MODEL_NAME", "model_name", "text", "โมเดล", "ชื่อโมเดลเริ่มต้น"),

@@ -1,0 +1,51 @@
+/* Agent settings pane: shared auto-save form styles. */
+
+.agent-settings-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.agent-settings-row {
+  align-items: center;
+  gap: 12px;
+}
+
+.agent-settings-row .std-row-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.agent-settings-row .std-input {
+  width: min(240px, 46%);
+  flex-shrink: 0;
+}
+
+.agent-settings-actions {
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.agent-settings-status {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.agent-settings-status.is-dirty { color: #f59e0b; }
+.agent-settings-status.is-saving { color: var(--accent, #2dd4bf); }
+.agent-settings-status.is-saved { color: #22c55e; }
+.agent-settings-status.is-error { color: #ef4444; }
+
+@media (max-width: 640px) {
+  .agent-settings-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .agent-settings-row .std-input {
+    width: 100%;
+  }
+}

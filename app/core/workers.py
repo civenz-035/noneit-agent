@@ -111,6 +111,11 @@ def normalize_worker(value: Optional[str], allow_auto: bool = True) -> Optional[
     return raw if raw in WORKERS else None
 
 
+def default_worker(settings: Any) -> str:
+    """Configured default worker, falling back to automatic selection."""
+    return normalize_worker(getattr(settings, "default_worker", "")) or AUTO_WORKER
+
+
 def worker_persona(worker: str) -> str:
     profile = WORKERS.get(worker)
     if profile is None:

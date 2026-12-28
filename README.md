@@ -76,6 +76,16 @@ Open **Settings → Standard Settings** to configure:
 - Scheduler options and workspace root
 - Terminal tab toggle and host/port
 
+Changes in **Standard Settings** and in **Settings → Agent → Chat Defaults** auto-save about 0.6 s after you edit (marks `(restart)` apply after restarting the app).
+
+**Settings → Agent → Chat Defaults** sets the defaults for new chats (stored in `data/settings.json`):
+
+| Variable | Meaning |
+|---|---|
+| `DEFAULT_WORK_MODE` | `plan` / `brief` / `guided` / `auto`; empty follows legacy `APPROVAL_MODE` |
+| `DEFAULT_WORKER` | `auto` (router picks) or a specialist: `general`, `researcher`, `coder`, `reviewer`, `math_analyst` |
+| `WORKER_ROUTER_MODEL` | Optional model used only for automatic worker routing; empty uses the main model |
+
 ## SSH / Self-Host Servers
 
 Open **Settings → เซิร์ฟเวอร์ SSH (SSH Servers)** to manage manual SSH nodes stored in `data/nodes/manual_nodes.json`:

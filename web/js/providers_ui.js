@@ -61,6 +61,7 @@
       pane.hidden = pane.dataset.settingsPane !== tabId;
     });
     modal.querySelector(".settings-modal-card")?.classList.add("is-detail");
+    if (tabId === "agent") loadAgentPane();
     if (tabId === "providers") loadProviders();
     if (tabId === "standard") loadOverview();
     if (tabId === "updates") loadUpdates(false);
@@ -118,7 +119,9 @@
 
       host.appendChild(btn);
       if (s.id === "providers") {
-        content.insertBefore(pane, firstPane);
+        const agentPane = content.querySelector('[data-settings-pane="agent"]');
+        if (agentPane) agentPane.after(pane);
+        else content.insertBefore(pane, firstPane);
       } else {
         content.appendChild(pane);
       }
@@ -421,138 +424,25 @@
     );
   }
 
-  // --------------------------------------------------- Standard Settings tab
+  // ------------------------------------------ Agent & Standard Settings tabs
 
-  async function loadOverview() {
-    const pane = document.querySelector('[data-settings-pane="standard"]');
+  const { createAgentSettingsPane } = window.PARSettingsAgentUX.create({ h, apiJson });
+  const agentPane = createAgentSettingsPane();
+
+  function loadAgentPane() {
+    const pane = document.querySelector('.settings-pane[data-settings-pane="agent"]');
     if (!pane) return;
-    pane.replaceChildren(h("p", { class: "muted tiny", text: "Loading settings..." }));
-    try {
-      const data = await apiJson("/api/settings/overview");
-      state.overview = data;
-      renderOverview(pane);
-    } catch (err) {
-      pane.replaceChildren(
-        h("div", { class: "prov-result err", text: `Failed to load settings: ${err.message}` })
-      );
+    let host = pane.querySelector("[data-agent-defaults-host]");
+    if (!host) {
+      host = h("div", { class: "agent-settings-host", "data-agent-defaults-host": "" });
+      pane.insertBefore(host, pane.firstChild);
     }
+    return agentPane.load(host);
   }
 
-  function renderOverview(pane) {
-    const items = state.overview.items || [];
-    const groups = new Map();
-    for (const item of items) {
-      if (!groups.has(item.group)) groups.set(item.group, []);
-      groups.get(item.group).push(item);
-    }
+  const { loadOverview } = window.PARProvidersStandard.create({ h, apiJson, state });
 
-    const inputs = new Map();
-    const resultBox = h("div", { class: "prov-result", hidden: true });
-    const cards = [];
-
-    for (const [groupName, groupItems] of groups.entries()) {
-      const rows = groupItems.map((item) => {
-        let control;
-        if (item.kind === "bool") {
-          control = h("input", {
-            type: "checkbox",
-            checked: Boolean(item.value),
-          });
-        } else if (item.kind === "choice" && item.choices.length) {
-          control = h(
-            "select",
-            { class: "std-input" },
-            item.choices.map((c) =>
-              h("option", { value: c, selected: String(item.value) === c, text: c })
-            )
-          );
-        } else {
-          control = h("input", {
-            class: "std-input",
-            type: item.secret ? "password" : item.kind === "int" || item.kind === "float" ? "number" : "text",
-            value: item.secret ? "" : item.value == null ? "" : String(item.value),
-            placeholder: item.secret && item.secret_state && item.secret_state.set
-              ? `Saved (${item.secret_state.preview})`
-              : item.secret ? "Leave blank to keep" : "",
-          });
-        }
-        inputs.set(item.env, { item, control });
-        return h("div", { class: "std-row" }, [
-          h("div", { class: "std-row-meta" }, [
-            h("span", {
-              class: "std-env",
-              text: `${item.env}${item.restart ? " (restart)" : ""}`,
-            }),
-            h("span", { class: "std-help", text: item.help }),
-          ]),
-          control,
-        ]);
-      });
-
-      cards.push(
-        h("div", { class: "std-group-card" }, [
-          h("h4", { class: "std-group-title", text: groupName }),
-          ...rows,
-        ])
-      );
-    }
-
-    const saveBtn = h("button", {
-      class: "chip-btn btn-primary",
-      type: "button",
-      text: "Save Settings",
-      onclick: async () => {
-        const values = {};
-        for (const [env, { item, control }] of inputs.entries()) {
-          if (item.kind === "bool") values[env] = control.checked;
-          else if (item.secret) {
-            if (control.value.trim()) values[env] = control.value.trim();
-          } else {
-            values[env] = control.value;
-          }
-        }
-        saveBtn.disabled = true;
-        try {
-          const updated = await apiJson("/api/settings/overview", {
-            method: "POST",
-            body: JSON.stringify({ values }),
-          });
-          state.overview = updated;
-          resultBox.hidden = false;
-          resultBox.className = "prov-result ok";
-          resultBox.textContent = "Standard settings saved. Settings marked (restart) apply after restarting the app.";
-        } catch (err) {
-          resultBox.hidden = false;
-          resultBox.className = "prov-result err";
-          resultBox.textContent = `Save failed: ${err.message}`;
-        } finally {
-          saveBtn.disabled = false;
-        }
-      },
-    });
-
-    pane.replaceChildren(
-      h("div", {}, [
-        h("h3", { class: "settings-section-title", text: "Standard Settings" }),
-        h("p", {
-          class: "settings-section-desc",
-          text: "Configure web search, memory embeddings, cost guards, scheduler, workspace & server options.",
-        }),
-      ]),
-      ...cards,
-      h("div", { class: "prov-actions" }, [
-        h("span", {
-          class: "muted tiny",
-          text: state.overview.auth_enabled ? "Auth token: enabled" : "Auth token: open local mode",
-        }),
-        saveBtn,
-      ]),
-      resultBox
-    );
-  }
-
-
-  const { renderUpdateNotifier, loadUpdates, renderUpdatesPane } =
+  const { renderUpdateNotifier, loadUpdates } =
     window.PARProvidersUpdates.create({ h, apiJson, state, openSettingsOn });
 
 

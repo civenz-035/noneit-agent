@@ -35,6 +35,13 @@ def mode_from_approval_policy(approval_mode: Optional[str]) -> str:
     return DEFAULT_WORK_MODE
 
 
+def default_mode(settings: Any) -> str:
+    """Configured default mode, falling back to the legacy approval_mode mapping."""
+    return normalize_mode(getattr(settings, "default_mode", "")) or mode_from_approval_policy(
+        getattr(settings, "approval_mode", None)
+    )
+
+
 def mode_addendum(mode: str, plan_approved: bool = False) -> str:
     """Prompt text that tells the model how the current work mode behaves."""
     if mode == "plan":

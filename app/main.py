@@ -15,6 +15,7 @@ from app.api.routes import (
     health,
     scheduler,
     settings as settings_routes,
+    settings_agent,
     settings_providers,
     shared_events,
     shared_sessions,
@@ -109,6 +110,7 @@ app.include_router(channels.router, prefix="/api")
 app.include_router(commands.router, prefix="/api")
 app.include_router(settings_routes.router, prefix="/api")
 app.include_router(settings_providers.router, prefix="/api")
+app.include_router(settings_agent.router, prefix="/api")
 app.include_router(updates_routes.router, prefix="/api")
 app.include_router(voice.router, prefix="/api")
 app.include_router(scheduler.router, prefix="/api")
