@@ -5,8 +5,8 @@ from pydantic import BaseModel, Field
 
 from app.api.routes.agent_shared import _prepare_runtime_registry, facade
 from app.config import get_settings
+from app.api.routes import skills as skills_routes
 from app.security import Role, require_auth
-from app.skills import SkillRegistry
 from app.tools import (
     MCPClient,
     MCPConfigStore,
@@ -16,6 +16,7 @@ from app.tools import (
 )
 
 router = APIRouter()
+router.include_router(skills_routes.router)
 
 
 @router.get("/agent/tools", dependencies=[Depends(require_auth(Role.READER))])
@@ -91,27 +92,6 @@ async def update_agent_prompt(payload: PromptFileUpdate) -> Dict[str, Any]:
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"saved": saved, **files.status()}
-
-
-@router.get("/skills", dependencies=[Depends(require_auth(Role.READER))])
-async def list_skills() -> Dict[str, Any]:
-    """List discovered skills (progressive disclosure metadata only)."""
-    registry = SkillRegistry()
-    skills = registry.list_skills()
-    return {
-        "skills": [s.model_dump() for s in skills],
-        "count": len(skills),
-    }
-
-
-@router.get("/skills/{name}", dependencies=[Depends(require_auth(Role.READER))])
-async def get_skill(name: str) -> Dict[str, Any]:
-    """Retrieve the full SKILL.md document for a specific skill."""
-    registry = SkillRegistry()
-    skill = registry.get_skill(name)
-    if skill is None:
-        raise HTTPException(status_code=404, detail=f"Skill '{name}' not found")
-    return {"skill": skill.model_dump()}
 
 
 @router.get("/tools/plugins", dependencies=[Depends(require_auth(Role.READER))])

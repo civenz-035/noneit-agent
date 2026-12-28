@@ -93,6 +93,7 @@ class AppSettings:
     approvals_db_path: Path
     traces_db_path: Path
     prompts_dir: Path
+    skills_state_path: Path
     channel_policies_path: Path
     api_auth_token: Optional[str] = None
     api_readonly_token: Optional[str] = None
@@ -235,6 +236,9 @@ class AppSettings:
             ),
             traces_db_path=Path(os.getenv("TRACES_DB_PATH", "data/traces.db")),
             prompts_dir=Path(os.getenv("PROMPTS_DIR", "data/prompts")).resolve(),
+            skills_state_path=_env_path(
+                "SKILLS_STATE_PATH", "data/skills_state.json"
+            ),
             channel_policies_path=_env_path(
                 "CHANNEL_POLICIES_PATH", "data/channel_policies.yaml"
             ),

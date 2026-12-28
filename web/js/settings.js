@@ -234,21 +234,25 @@ export function updateVoiceLabels() {
   }
 }
 
+function setChannelsView(view) {
+  const home = $("#channels-home");
+  const voiceView = $("#voice-settings-view");
+  if (!home || !voiceView) return;
+  const showVoice = view === "voice";
+  home.hidden = showVoice;
+  voiceView.hidden = !showVoice;
+}
+
 export function openVoiceModal() {
   closeMenus();
-  closeSettingsModal();
-  const modal = $("#voice-modal");
-  if (!modal) return;
-  modal.hidden = false;
-  document.body.classList.add("modal-open");
+  openSettingsModal("channels");
+  setChannelsView("voice");
   loadVoiceSettings();
+  $("#voice-back")?.focus({ preventScroll: true });
 }
 
 export function closeVoiceModal() {
-  const modal = $("#voice-modal");
-  if (!modal || modal.hidden) return;
-  modal.hidden = true;
-  document.body.classList.remove("modal-open");
+  setChannelsView("home");
 }
 
 export async function loadVoiceSettings() {
@@ -307,6 +311,28 @@ export function applyApprovalSettings(data) {
 
 let lastSettingsTrigger = null;
 
+function loadSkillsStudio() {
+  const start = () => {
+    if (window.PARSkills && typeof window.PARSkills.load === "function") {
+      window.PARSkills.load();
+    }
+  };
+  if (window.PARSkills) {
+    start();
+    return;
+  }
+  const existing = document.querySelector("script[data-par-skills-js]");
+  if (existing) {
+    existing.addEventListener("load", start, { once: true });
+    return;
+  }
+  const script = document.createElement("script");
+  script.src = "/ui/js/skills.js";
+  script.dataset.parSkillsJs = "1";
+  script.addEventListener("load", start, { once: true });
+  document.body.appendChild(script);
+}
+
 export function selectSettingsTab(tabId, { showDetail = true } = {}) {
   for (const tab of document.querySelectorAll("[data-settings-tab]")) {
     const active = tab.dataset.settingsTab === tabId;
@@ -316,7 +342,12 @@ export function selectSettingsTab(tabId, { showDetail = true } = {}) {
   for (const pane of document.querySelectorAll("[data-settings-pane]")) {
     pane.hidden = pane.dataset.settingsPane !== tabId;
   }
+  if (tabId === "channels") setChannelsView("home");
   document.querySelector(".settings-modal-card")?.classList.toggle("is-detail", showDetail);
+  if (tabId === "skills") {
+    loadSkillsStudio();
+    return;
+  }
   document.dispatchEvent(new CustomEvent("par:settingstab", { detail: { tabId, tab: tabId } }));
   if (window.PARSettingsExtra && typeof window.PARSettingsExtra.load === "function") {
     window.PARSettingsExtra.load(tabId);
