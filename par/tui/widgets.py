@@ -1,17 +1,20 @@
 """Textual widgets for the par terminal UI."""
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, ClassVar
 
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.message import Message
 from textual.widget import Widget
-from textual.widgets import Button, Input, Static
+from textual.widgets import Button, Static
 
 from par.render_helpers import one_line, summarize_arguments
 from par.term_io import truncate_display
+from par.tui.autocomplete import ComposerInput, SlashAutocomplete
+from par.tui.turn_views import AssistantTurnBlock, CommandOutputCard, UserTurnCard
 
 DOT_OK = "[#3fb950]●[/]"
 DOT_BAD = "[#f85149]●[/]"
@@ -79,45 +82,6 @@ class SessionTabBar(Horizontal):
             index = int(event.button.id.rsplit("-", 1)[1])
             if 0 <= index < len(self._ids):
                 self.post_message(SessionSelected(self._ids[index]))
-
-
-class UserTurnCard(Static):
-    def __init__(self, text: str, **kwargs: Any) -> None:
-        super().__init__(**kwargs)
-        self.turn_text = text
-        self.update("▸ You\n" + text)
-
-
-class AssistantTurnBlock(Static):
-    """Streaming answer block with DSML sanitization."""
-
-    def __init__(self, **kwargs: Any) -> None:
-        super().__init__(**kwargs)
-        from par.stream_clean import StreamCleaner
-
-        self._cleaner = StreamCleaner()
-        self._text = ""
-
-    @property
-    def text_content(self) -> str:
-        return self._text
-
-    def append_text(self, text: str) -> None:
-        cleaned = self._cleaner.feed(text)
-        if not cleaned:
-            return
-        self._text += cleaned
-        self.update(self._text)
-
-    def finish(self, final: str = "") -> None:
-        tail = self._cleaner.flush()
-        if tail:
-            self._text += tail
-        if not self._text.strip() and final:
-            from par.stream_clean import clean_text
-
-            self._text = clean_text(final)
-        self.update(self._text or "(no answer)")
 
 
 class ToolChip(Static):
@@ -206,7 +170,22 @@ class CollapsedToolGroup(Vertical):
             event.stop()
 
 
+class ApprovalPill(Static):
+    """Clickable approval action with an explicit colour class."""
+
+    def __init__(self, label: str, pill_id: str, color_class: str, **kwargs: Any) -> None:
+        super().__init__(label, id=pill_id, classes=f"pill {color_class}", **kwargs)
+
+
 class ApprovalBanner(Horizontal):
+    """Visible approval prompt with clickable, colour-coded action pills."""
+
+    PILLS: ClassVar[dict[str, tuple[str, str]]] = {
+        "approve-yes": ("Approve · Y", "pill-yes"),
+        "approve-always": ("Always · A", "pill-always"),
+        "approve-no": ("Reject · N", "pill-no"),
+    }
+
     def __init__(self, **kwargs: Any) -> None:
         super().__init__(**kwargs)
         self.approval_run_id = ""
@@ -214,9 +193,8 @@ class ApprovalBanner(Horizontal):
 
     def compose(self) -> ComposeResult:
         yield self._label
-        yield Button("Approve (Y)", id="approve-yes", variant="success")
-        yield Button("Always (A)", id="approve-always", variant="primary")
-        yield Button("Reject (N)", id="approve-no", variant="error")
+        for pill_id, (label, color_class) in self.PILLS.items():
+            yield ApprovalPill(label, pill_id, color_class)
 
     def show_request(self, run_id: str, description: str) -> None:
         self.approval_run_id = run_id
@@ -227,17 +205,36 @@ class ApprovalBanner(Horizontal):
         self.approval_run_id = ""
         self.remove_class("visible")
 
-    def on_button_pressed(self, event: Button.Pressed) -> None:
+    def decide(self, approved: bool, always: bool, run_id: str = "") -> None:
+        target = run_id or self.approval_run_id
+        self.hide_request()
+        self.post_message(ApprovalDecided(approved, always, target))
+
+    def on_click(self, event: Any) -> None:
         mapping = {
             "approve-yes": (True, False),
             "approve-always": (True, True),
             "approve-no": (False, False),
         }
-        if event.button.id in mapping:
-            approved, always = mapping[event.button.id]
-            run_id = self.approval_run_id
-            self.hide_request()
-            self.post_message(ApprovalDecided(approved, always, run_id))
+        widget = getattr(event, "widget", None)
+        while widget is not None and widget.id not in mapping:
+            widget = widget.parent
+        if widget is not None and widget.id in mapping:
+            approved, always = mapping[widget.id]
+            self.decide(approved, always)
+            event.stop()
+
+
+def shorten_path(path: str, width: int = 34) -> str:
+    text = one_line(path or "", 200)
+    home = os.path.expanduser("~")
+    if home and home not in ("~", "/") and text.startswith(home):
+        text = "~" + text[len(home):]
+    if len(text) > width:
+        head = width // 2 - 2
+        tail = width - head - 1
+        text = text[:head] + "…" + text[-tail:]
+    return text
 
 
 class ContextSidebar(Vertical):
@@ -280,13 +277,13 @@ class ContextSidebar(Vertical):
         self.runtime_widget.update(
             "[b]Runtime / Workspace[/]\n"
             f"{server_dot} Server: {server_text}\n"
-            f"Workspace: {workspace}\n"
+            f"Workspace: {one_line(workspace, 30)}\n"
             f"Active Model: {model}\n"
             f"{stream_dot} SSE stream: {'live' if state.get('stream_ok', server_ok) else 'idle'}"
         )
         branch = state.get("branch") or "—"
         cwd = state.get("cwd") or "—"
-        self.git_widget.update(f"[b]Path[/]\n{cwd}\n[b]Branch[/]\n{branch}")
+        self.git_widget.update(f"[b]Path[/]\n{shorten_path(cwd)}\n[b]Branch[/]\n{one_line(branch, 24)}")
         pending = state.get("pending_approvals") or 0
         self.approvals_widget.update(f"[b]Approvals[/]\nPending: {pending}")
 
@@ -325,6 +322,19 @@ class ChatView(VerticalScroll):
         self.scroll_end(animate=False)
         return group
 
+    def add_command_output(self, command: str = "") -> CommandOutputCard:
+        card = CommandOutputCard(command)
+        self.mount(card)
+        self.scroll_end(animate=False)
+        return card
+
+    def add_markdown_note(self, text: str) -> AssistantTurnBlock:
+        block = AssistantTurnBlock()
+        self.mount(block)
+        block.finish(text)
+        self.scroll_end(animate=False)
+        return block
+
     def clear_all(self) -> None:
         self.remove_children()
 
@@ -335,10 +345,32 @@ class Choice:
     label: str
 
 
-def composer_input(**kwargs: Any) -> Input:
-    return Input(placeholder="Type a message, or /help for commands…", id="composer", **kwargs)
+def composer_input(**kwargs: Any) -> ComposerInput:
+    return ComposerInput(placeholder="Type a message, or /help for commands…", id="composer", **kwargs)
 
 
 def apply_sidebar_width(app_widget: Widget, width: int) -> None:
     for screen in app_widget.screen_stack:
         screen.set_class(width < 95, "narrow")
+
+
+__all__ = [
+    "ApprovalBanner",
+    "ApprovalDecided",
+    "ApprovalPill",
+    "AssistantTurnBlock",
+    "ChatView",
+    "Choice",
+    "CollapsedToolGroup",
+    "CommandOutputCard",
+    "ContextSidebar",
+    "SessionSelected",
+    "SessionTabBar",
+    "SlashAutocomplete",
+    "StatusBar",
+    "ToolChip",
+    "UserTurnCard",
+    "apply_sidebar_width",
+    "composer_input",
+    "shorten_path",
+]

@@ -11,24 +11,24 @@ from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.command import Command
 from textual.containers import Horizontal
+from textual.events import Key
 from textual.widgets import Input
 
 from par.client import ParClient
-from par.stream_clean import clean_text
-from par.tui.screens import PickerScreen, parse_choice_list
+from par.tui.actions import SLASH_HANDLERS, ActionsMixin
+from par.tui.autocomplete import SlashAutocomplete
+from par.tui.events import TERMINAL_EVENTS, EventsMixin
+from par.tui.screens import PickerScreen
 from par.tui.widgets import (
     ApprovalBanner,
     AssistantTurnBlock,
     ChatView,
     CollapsedToolGroup,
     ContextSidebar,
-    SessionSelected,
     SessionTabBar,
     StatusBar,
     composer_input,
 )
-
-TERMINAL_EVENTS = {"turn_complete", "turn_cancelled", "turn_error", "session_busy"}
 
 
 def _git_branch(cwd: str) -> str:
@@ -47,7 +47,7 @@ def _git_branch(cwd: str) -> str:
     return "—"
 
 
-class ParTuiApp(App[int]):
+class ParTuiApp(ActionsMixin, EventsMixin, App[int]):
     CSS_PATH = "styles.tcss"
     TITLE = "par"
 
@@ -56,6 +56,9 @@ class ParTuiApp(App[int]):
         Binding("ctrl+o", "toggle_tools", "Toggle tool outputs", show=False),
         Binding("ctrl+l", "clear_view", "Clear view", show=False),
         Binding("escape", "interrupt_turn", "Interrupt", show=False, priority=True),
+        Binding("ctrl+y", "approve_yes", "Approve", show=False, priority=True),
+        Binding("ctrl+a", "approve_always", "Always approve", show=False, priority=True),
+        Binding("ctrl+n", "approve_no", "Reject", show=False, priority=True),
         Binding("ctrl+q", "quit_app", "Quit", show=False),
     ]
 
@@ -81,6 +84,9 @@ class ParTuiApp(App[int]):
         self.current_group: CollapsedToolGroup | None = None
         self.current_assistant: AssistantTurnBlock | None = None
         self.session_items: list[dict[str, Any]] = []
+        self._pending_shells: list[dict[str, Any]] = []
+        self._step_seen = False
+        self._suppress_autocomplete = False
         self.ui_state: dict[str, Any] = {
             "session_id": session_id,
             "model": self.model,
@@ -101,13 +107,13 @@ class ParTuiApp(App[int]):
             yield ChatView(id="chat-scroll")
             yield ContextSidebar(id="sidebar")
         yield ApprovalBanner(id="approval")
+        yield SlashAutocomplete(id="slash-autocomplete")
         yield composer_input()
         yield StatusBar(id="statusbar")
 
     def on_mount(self) -> None:
         self._render_state()
-        composer = self.query_one("#composer", Input)
-        composer.focus()
+        self.query_one("#composer", Input).focus()
         self._load_context()
         self._load_sessions()
 
@@ -129,6 +135,8 @@ class ParTuiApp(App[int]):
         workspace = ""
         costs: dict[str, Any] = {}
         server_ok = False
+        snapshot: dict[str, Any] = {}
+        models: list[dict[str, Any]] = []
         try:
             payload = self.client.get_workspace(session_id=self.session_id)
             if isinstance(payload, dict):
@@ -144,12 +152,26 @@ class ParTuiApp(App[int]):
             costs = self.client.get_costs(limit=5) or {}
         except Exception:  # noqa: BLE001 - costs are optional
             costs = {}
+        try:
+            snapshot = self.client.get_session(self.session_id) or {}
+        except Exception:  # noqa: BLE001 - title/model optional
+            snapshot = {}
+        if not (self.model or snapshot.get("model")):
+            try:
+                models = list(self.client.list_models() or [])
+            except Exception:  # noqa: BLE001 - models optional
+                models = []
         self.call_from_thread(
-            self._apply_context, workspace, costs, server_ok
+            self._apply_context, workspace, costs, server_ok, snapshot, models
         )
 
     def _apply_context(
-        self, workspace: str, costs: dict[str, Any], server_ok: bool
+        self,
+        workspace: str,
+        costs: dict[str, Any],
+        server_ok: bool,
+        snapshot: dict[str, Any] | None = None,
+        models: list[dict[str, Any]] | None = None,
     ) -> None:
         self.ui_state["workspace"] = workspace or "local · —"
         self.ui_state["server_ok"] = server_ok
@@ -157,6 +179,19 @@ class ParTuiApp(App[int]):
         if usage:
             self.ui_state["tokens"] = usage.get("total_tokens", self.ui_state["tokens"])
             self.ui_state["cost"] = usage.get("total_cost", "—")
+        snapshot = snapshot or {}
+        if snapshot.get("title"):
+            self.ui_state["title"] = str(snapshot["title"])
+        model = self.ui_state.get("model") or snapshot.get("model")
+        if not model and models:
+            first = models[0]
+            if isinstance(first, dict):
+                model = first.get("id") or first.get("name") or first.get("model")
+            elif isinstance(first, str):
+                model = first
+        if model:
+            self.model = str(model)
+            self.ui_state["model"] = self.model
         self._render_state()
 
     @work(thread=True, exclusive=True, group="sessions")
@@ -171,33 +206,137 @@ class ParTuiApp(App[int]):
         self.session_items = sessions
         self.query_one(SessionTabBar).set_sessions(sessions, self.session_id)
 
+    @work(thread=True, exclusive=True, group="context")
+    def _refresh_costs(self) -> None:
+        try:
+            costs = self.client.get_costs(limit=5) or {}
+        except Exception:  # noqa: BLE001 - costs are optional
+            return
+        self.call_from_thread(self._apply_costs, costs)
+
+    def _apply_costs(self, costs: dict[str, Any]) -> None:
+        usage = costs.get("usage") if isinstance(costs.get("usage"), dict) else {}
+        if usage:
+            self.ui_state["tokens"] = usage.get("total_tokens", self.ui_state["tokens"])
+            self.ui_state["cost"] = usage.get("total_cost", "—")
+            self._render_state()
+
     # ------------------------------------------------------------------ input
+    def handle_composer_key(self, event: Key) -> bool:
+        popup = self.query_one(SlashAutocomplete)
+        if popup.is_open:
+            if event.key == "down":
+                popup.move(1)
+                return True
+            if event.key == "up":
+                popup.move(-1)
+                return True
+            if event.key == "tab":
+                self._complete_slash(popup.highlighted_command())
+                return True
+            if event.key == "escape":
+                popup.hide_popup()
+                return True
+            if event.key == "enter":
+                command = popup.highlighted_command()
+                composer = self.query_one("#composer", Input)
+                if command and command != composer.value:
+                    self._complete_slash(command)
+                    return True
+        composer = self.query_one("#composer", Input)
+        if (
+            composer.value == ""
+            and self.ui_state.get("approval_run_id")
+            and event.key in ("y", "a", "n")
+        ):
+            if event.key == "y":
+                self.decide_approval(True, False)
+            elif event.key == "a":
+                self.decide_approval(True, True)
+            else:
+                self.decide_approval(False, False)
+            return True
+        return False
+
+    def on_input_changed(self, event: Input.Changed) -> None:
+        if self._suppress_autocomplete:
+            return
+        popup = self.query_one(SlashAutocomplete)
+        value = event.value
+        if value.startswith("/") and " " not in value and "\n" not in value:
+            popup.show_for(value)
+        else:
+            popup.hide_popup()
+
+    def _complete_slash(self, command: str) -> None:
+        popup = self.query_one(SlashAutocomplete)
+        popup.hide_popup()
+        if not command:
+            return
+        composer = self.query_one("#composer", Input)
+        self._suppress_autocomplete = True
+        try:
+            composer.value = command
+            composer.cursor_position = len(command)
+        finally:
+            self._suppress_autocomplete = False
+
+    def on_option_list_option_selected(self, event: Any) -> None:
+        option_id = getattr(getattr(event, "option", None), "id", "") or ""
+        if option_id:
+            self._complete_slash(str(option_id))
+
     def on_input_submitted(self, event: Input.Submitted) -> None:
         text = event.value.strip()
+        self.query_one(SlashAutocomplete).hide_popup()
         event.input.value = ""
         if not text:
             return
         if text.startswith("/"):
             self._handle_slash(text)
             return
-        event.input.disabled = True
+        if text[0] in "$!" and len(text) > 1:
+            self._handle_local_shell(text[1:].strip())
+            return
         self.start_turn(text)
 
+    # ------------------------------------------------------------ local input
     def _handle_slash(self, text: str) -> None:
         name = text.split()[0].lower()
-        if name in ("/quit", "/exit"):
-            self.exit(0)
-        elif name == "/clear":
-            self.action_clear_view()
-        elif name == "/sessions":
-            self.action_switch_session()
-        elif name == "/model":
-            self.action_switch_model()
-        elif name == "/workspace":
-            self.action_switch_workspace()
+        handler_name = SLASH_HANDLERS.get(name)
+        if handler_name:
+            getattr(self, handler_name)()
         else:
             self.start_turn(text)
 
+    def _handle_local_shell(self, command: str) -> None:
+        if not command:
+            return
+        chat = self.query_one(ChatView)
+        chat.add_user(f"$ {command}")
+        card = chat.add_command_output(command)
+        self._run_local_shell(command, card)
+
+    @work(thread=True, exclusive=False, group="local-shell")
+    def _run_local_shell(self, command: str, card: Any) -> None:
+        try:
+            proc = subprocess.run(
+                command,
+                shell=True,
+                cwd=self.cwd,
+                capture_output=True,
+                text=True,
+                timeout=120,
+                check=False,
+            )
+            ok = proc.returncode == 0
+            output = {"stdout": proc.stdout, "stderr": proc.stderr}
+        except Exception as exc:  # noqa: BLE001 - local shell must not crash the UI
+            ok = False
+            output = {"stdout": "", "stderr": str(exc)}
+        self.call_from_thread(card.set_result, ok, output, "")
+
+    # ------------------------------------------------------------------- turn
     def start_turn(self, prompt: str) -> None:
         if self.turn_running:
             return
@@ -205,6 +344,8 @@ class ParTuiApp(App[int]):
         chat.add_user(prompt)
         self.current_assistant = chat.add_assistant()
         self.current_group = None
+        self._pending_shells = []
+        self._step_seen = False
         self.turn_running = True
         self.interrupt_flag.clear()
         self.worker_done.clear()
@@ -243,115 +384,28 @@ class ParTuiApp(App[int]):
         self.turn_running = False
         self.ui_state["running"] = False
         try:
-            composer = self.query_one("#composer", Input)
-            composer.disabled = False
-            composer.focus()
+            self.query_one("#composer", Input).focus()
         except Exception:  # noqa: BLE001 - shutting down
             self.ui_state["composer_ready"] = False
         self._render_state()
+        self._refresh_costs()
 
     # ----------------------------------------------------------------- events
-    def _apply_event(self, envelope: dict[str, Any]) -> None:
-        name = str(envelope.get("event") or "")
-        data = envelope.get("data") if isinstance(envelope.get("data"), dict) else {}
-        if name == "token":
-            text = str(data.get("text") or "")
-            if text and self.current_assistant is not None:
-                self.current_assistant.append_text(text)
-        elif name in ("tool_start", "tool_call"):
-            tool_name = str(data.get("name") or "tool")
-            if self.current_group is None:
-                self.current_group = self.query_one(ChatView).add_tool_group()
-            self.current_group.add_tool(tool_name, data.get("arguments", data.get("args")))
-        elif name in ("tool_end", "tool_result"):
-            ok = data.get("is_error")
-            ok = True if ok is None and "ok" not in data else bool(data.get("ok"))
-            ok = not bool(data.get("is_error")) if "is_error" in data else bool(data.get("ok", True))
-            if self.current_group is not None:
-                self.current_group.complete_last(
-                    ok, data.get("output", ""), data.get("error", "")
-                )
-            if str(data.get("name") or "").lower() in ("shell", "run_command", "bash"):
-                self.ui_state["shells"] = int(self.ui_state.get("shells", 0)) + 1
-        elif name in ("approval_required", "awaiting_approval"):
-            run_id = str(
-                data.get("run_id")
-                or data.get("approval_run_id")
-                or envelope.get("run_id")
-                or ""
-            )
-            calls = data.get("pending_tool_calls") or []
-            names = [
-                str(call.get("name") or "tool")
-                for call in calls
-                if isinstance(call, dict)
-            ]
-            desc = f"Approve {', '.join(names) or 'tool call'} ({run_id})?"
-            self._resolve_or_show_approval(run_id, desc)
-        elif name == "approval_resolved":
-            self.query_one(ApprovalBanner).hide_request()
-        elif name in TERMINAL_EVENTS or name in ("final_answer", "max_steps"):
-            answer = str(data.get("answer") or "")
-            if self.current_assistant is not None:
-                self.current_assistant.finish(clean_text(answer))
-            if name in TERMINAL_EVENTS:
-                self.ui_state["running"] = False
-                self._render_state()
-        elif name == "step_started":
-            step = data.get("step_number", envelope.get("step_number"))
-            if step is not None:
-                self.ui_state["steps"] = int(step)
-        self._render_state()
-
-    def _resolve_or_show_approval(self, run_id: str, desc: str) -> None:
-        self.query_one(ApprovalBanner).show_request(run_id, desc)
-        self.ui_state["approval_run_id"] = run_id
-        self.ui_state["pending_approvals"] = 1
-        self._render_state()
-
     def on_button_pressed(self, event: Any) -> None:
         button_id = str(getattr(event.button, "id", "") or "")
-        if button_id.startswith("tab-"):
-            tabbar = self.query_one(SessionTabBar)
-            index = int(button_id.rsplit("-", 1)[1])
-            if 0 <= index < len(tabbar._ids):
-                self.switch_session(tabbar._ids[index])
+        if not button_id.startswith("tab-"):
             return
-        mapping = {
-            "approve-yes": (True, False),
-            "approve-always": (True, True),
-            "approve-no": (False, False),
-        }
-        if button_id in mapping:
-            approved, always = mapping[button_id]
-            banner = self.query_one(ApprovalBanner)
-            run_id = banner.approval_run_id or str(
-                self.ui_state.get("approval_run_id") or ""
-            )
-            banner.hide_request()
-            self.ui_state["pending_approvals"] = 0
-            self._render_state()
-            if run_id:
-                self._resolve_approval_worker(run_id, approved, always)
-
-    @work(thread=True, exclusive=False, group="approval")
-    def _resolve_approval_worker(
-        self, run_id: str, approved: bool, always: bool
-    ) -> None:
-        try:
-            self.client.resolve_approval(
-                self.session_id,
-                run_id,
-                approved,
-                reason=None if approved else "Rejected in TUI",
-            )
-            if always:
-                self.ui_state["auto_approve"] = True
-        except Exception as exc:  # noqa: BLE001
-            self.call_from_thread(self._turn_error, str(exc))
+        tabbar = self.query_one(SessionTabBar)
+        index = int(button_id.rsplit("-", 1)[1])
+        if 0 <= index < len(tabbar._ids):
+            self.switch_session(tabbar._ids[index])
 
     # ---------------------------------------------------------------- actions
     def action_interrupt_turn(self) -> None:
+        popup = self.query_one(SlashAutocomplete)
+        if popup.is_open:
+            popup.hide_popup()
+            return
         if len(self.screen_stack) > 1:
             top = self.screen
             if isinstance(top, PickerScreen):
@@ -388,6 +442,15 @@ class ParTuiApp(App[int]):
         self.current_assistant = None
         self.current_group = None
 
+    def action_approve_yes(self) -> None:
+        self.decide_approval(True, False)
+
+    def action_approve_always(self) -> None:
+        self.decide_approval(True, True)
+
+    def action_approve_no(self) -> None:
+        self.decide_approval(False, False)
+
     def action_quit_app(self) -> None:
         self.exit(0)
 
@@ -401,107 +464,6 @@ class ParTuiApp(App[int]):
         yield Command("Toggle Sidebar", "Show or hide the context sidebar", self.action_toggle_sidebar)
         yield Command("Toggle All Tool Outputs", "Expand or collapse tool groups", self.action_toggle_tools)
         yield Command("Clear View", "Clear the chat viewport", self.action_clear_view)
-
-    def on_session_selected(self, message: SessionSelected) -> None:
-        self.switch_session(message.session_id)
-
-    def switch_session(self, session_id: str) -> None:
-        if not session_id or session_id == self.session_id or self.turn_running:
-            return
-        self.session_id = session_id
-        self.ui_state["session_id"] = session_id
-        self.query_one(ChatView).clear_all()
-        self.current_assistant = None
-        self.current_group = None
-        self._load_context()
-        self._load_sessions()
-        self._render_state()
-
-    def action_switch_session(self) -> None:
-        self._load_sessions()
-
-        def handle(result: str | None) -> None:
-            if result:
-                self.switch_session(result)
-
-        sessions = self.session_items or [{"session_id": self.session_id}]
-        choices = parse_choice_list(sessions, "session")
-        self.push_screen(PickerScreen("Switch Session", choices), handle)
-
-    def action_new_session(self) -> None:
-        self._new_session_worker()
-
-    @work(thread=True, exclusive=True, group="new-session")
-    def _new_session_worker(self) -> None:
-        try:
-            created = self.client.create_session()
-            sid = str(created.get("session_id") or created.get("id") or "")
-        except Exception as exc:  # noqa: BLE001
-            self.call_from_thread(self._turn_error, str(exc))
-            return
-        if sid:
-            self.call_from_thread(self.switch_session, sid)
-
-    def action_switch_model(self) -> None:
-        self._model_list_worker()
-
-    @work(thread=True, exclusive=True, group="models")
-    def _model_list_worker(self) -> None:
-        try:
-            models = self.client.list_models()
-        except Exception:  # noqa: BLE001
-            models = []
-        self.call_from_thread(self._show_model_picker, list(models or []))
-
-    def _show_model_picker(self, models: list[dict[str, Any]]) -> None:
-        choices = parse_choice_list(models, "model")
-        if not choices:
-            return
-
-        def handle(result: str | None) -> None:
-            if not result:
-                return
-            self.model = result
-            self.ui_state["model"] = result
-            self._render_state()
-            try:
-                self.client.patch_session(self.session_id, model=result)
-            except Exception:  # noqa: BLE001
-                self.ui_state["model_saved"] = False
-
-        self.push_screen(PickerScreen("Switch Model", choices), handle)
-
-    def action_switch_workspace(self) -> None:
-        self._workspace_worker()
-
-    @work(thread=True, exclusive=True, group="workspace")
-    def _workspace_worker(self) -> None:
-        try:
-            payload = self.client.get_workspace(session_id=self.session_id)
-        except Exception as exc:  # noqa: BLE001
-            self.call_from_thread(self._turn_error, str(exc))
-            return
-        self.call_from_thread(self._show_workspace_picker, payload)
-
-    def _show_workspace_picker(self, payload: dict[str, Any]) -> None:
-        root = str(payload.get("root") or payload.get("display_uri") or "")
-        node = str(payload.get("node") or "")
-        choices = []
-        if root:
-            label = f"local · {root}" if not node else f"ssh://{node} · {root}"
-            choices.append(parse_choice_list(
-                [{"id": root, "label": label}], "workspace"
-            )[0])
-        if not choices:
-            return
-
-        def handle(result: str | None) -> None:
-            if not result:
-                return
-            self.ui_state["workspace"] = f"{'ssh://' + node if node else 'local'} · {result}"
-            self._render_state()
-
-        self.push_screen(PickerScreen("Switch Workspace", choices), handle)
 
 
 def run_tui(

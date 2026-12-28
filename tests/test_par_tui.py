@@ -17,6 +17,7 @@ from par.tui.widgets import (
     ApprovalBanner,
     AssistantTurnBlock,
     CollapsedToolGroup,
+    CommandOutputCard,
     ContextSidebar,
     StatusBar,
     UserTurnCard,
@@ -170,8 +171,10 @@ async def test_tui_mounts_and_renders_streaming_turn():
         assert blocks[0].text_content == "Hello world"
         groups = list(app.query(CollapsedToolGroup))
         assert len(groups) == 1
-        assert groups[0].counts() == {"reads": 1, "edits": 0, "commands": 1}
+        assert groups[0].counts() == {"reads": 1, "edits": 0, "commands": 0}
         assert not groups[0].expanded
+        cards = list(app.query(CommandOutputCard))
+        assert len(cards) == 1 and "a.py" in cards[0].full_output
         status = str(app.query_one(StatusBar).render())
         assert "shells 1" in status
         sidebar_text = " ".join(

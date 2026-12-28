@@ -2,6 +2,13 @@ Screen {
     background: #0d1117;
     color: #e6edf3;
     layout: vertical;
+    scrollbar-background: #0b0f14;
+    scrollbar-color: #2a323d;
+    scrollbar-color-hover: #3b4654;
+    scrollbar-color-active: #4b5870;
+    scrollbar-corner-color: #0b0f14;
+    scrollbar-size-vertical: 1;
+    scrollbar-size-horizontal: 1;
 }
 
 SessionTabBar {
@@ -35,7 +42,6 @@ SessionTabBar Button.active-tab {
     width: 1fr;
     height: 1fr;
     padding: 0 1;
-    scrollbar-size: 1 1;
 }
 
 ContextSidebar {
@@ -60,17 +66,22 @@ UserTurnCard {
     padding: 0 1;
     margin-top: 1;
     margin-bottom: 1;
+    height: auto;
 }
 
 AssistantTurnBlock {
     padding: 0 1;
     margin-bottom: 1;
+    height: auto;
+    background: transparent;
 }
 
 ApprovalBanner {
     background: #3b2d0f;
     color: #f0d78c;
     padding: 0 1;
+    height: auto;
+    min-height: 3;
     display: none;
 }
 
@@ -82,23 +93,82 @@ ApprovalBanner.visible {
 #approval-label {
     width: 1fr;
     height: auto;
+    padding: 0 1;
 }
 
-ApprovalBanner Button {
-    min-width: 12;
+ApprovalPill {
     height: 1;
-    margin-right: 1;
+    padding: 0 1;
+    margin-left: 1;
+    text-style: bold;
+}
+
+ApprovalPill.pill-yes {
+    background: #238636;
+    color: #ffffff;
+}
+
+ApprovalPill.pill-always {
+    background: #1f6feb;
+    color: #ffffff;
+}
+
+ApprovalPill.pill-no {
+    background: #da3633;
+    color: #ffffff;
+}
+
+CommandOutputCard {
+    background: #0f141b;
+    border-left: thick #30363d;
+    padding: 0 1;
+    margin-bottom: 1;
+    height: auto;
+}
+
+CommandOutputCard .command-head {
+    color: #58a6ff;
+    text-style: bold;
+    height: 1;
+}
+
+CommandOutputCard .command-body {
+    color: #e6edf3;
+    height: auto;
+}
+
+CommandOutputCard .command-footer {
+    color: #8b949e;
+    height: 1;
+}
+
+SlashAutocomplete {
+    display: none;
+    height: auto;
+    max-height: 8;
+    border: round #30363d;
+    background: #0f141b;
+    padding: 0 1;
+    margin: 0 1;
+}
+
+SlashAutocomplete.visible {
+    display: block;
 }
 
 #composer {
     height: 3;
-    border: round #30363d;
+    border: none;
+    border-left: thick #3b82f6;
     background: #161b22;
     color: #e6edf3;
+    padding: 0 1;
 }
 
 #composer:focus {
-    border: round #1f6feb;
+    border: none;
+    border-left: thick #58a6ff;
+    background: #1b222c;
 }
 
 StatusBar {
@@ -122,6 +192,11 @@ CollapsedToolGroup .tool-group-header {
     color: #58a6ff;
     text-style: bold;
     height: 1;
+}
+
+CollapsedToolGroup .tool-details {
+    height: auto;
+    margin-left: 2;
 }
 
 CollapsedToolGroup .tool-detail {

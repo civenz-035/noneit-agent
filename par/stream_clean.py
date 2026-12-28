@@ -3,9 +3,18 @@ from __future__ import annotations
 
 import re
 
-_OPEN_MARKERS = ("<｜DSML｜", "<|DSML|")
-_TAG_RE = re.compile(r"</?\s*[|｜]\s*DSML\s*[|｜][^>]*>")
-_CONTAINER_NAMES = ("function_calls", "function_call", "tool_calls", "tool_call")
+_TAG_RE = re.compile(r"<\s*/?\s*[|｜]?\s*/?\s*DSML\s*[|｜][^>]*>", re.IGNORECASE)
+_NAME_RE = re.compile(
+    r"^<\s*(/?)\s*[|｜]?\s*(/?)\s*DSML\s*[|｜]\s*(/?)\s*([A-Za-z_]*)",
+    re.IGNORECASE,
+)
+_UNCLOSED_RE = re.compile(
+    r"<\s*[|｜]\s*DSML\s*[|｜]\s*(?:function_calls?|tool_calls?|invoke|parameter)\b[^>]*",
+    re.IGNORECASE,
+)
+_ROOT_NAMES = ("function_calls", "function_call", "tool_calls", "tool_call")
+_NESTED_NAMES = ("invoke", "parameter")
+_TAIL_NAMES = ("function_calls", "function_call", "tool_calls", "tool_call", "invoke", "parameter")
 
 
 class StreamCleaner:
@@ -30,15 +39,19 @@ class StreamCleaner:
                     out.append(char)
                 index += 1
                 continue
+            match = _TAG_RE.match(data, index)
+            if match:
+                self._in_container = self._update_depth(match.group(0))
+                index = match.end()
+                continue
+            unclosed = _UNCLOSED_RE.match(data, index)
+            if unclosed:
+                self._in_container += 1
+                index = unclosed.end()
+                continue
             if self._is_partial_tag_start(data[index:]):
                 self._hold = data[index:]
                 break
-            match = _TAG_RE.match(data, index)
-            if match:
-                tag = match.group(0)
-                self._in_container = self._update_depth(tag)
-                index = match.end()
-                continue
             if not self._in_container:
                 out.append(char)
             index += 1
@@ -53,33 +66,42 @@ class StreamCleaner:
         return rest
 
     def _update_depth(self, tag: str) -> int:
-        raw = tag.strip().lower()
-        body = raw[1:-1] if raw.startswith("<") and raw.endswith(">") else raw
-        body = body.removeprefix("<")
-        for marker in ("｜dsml｜", "|dsml|", "｜/dsml｜", "|/dsml|", "/dsml"):
-            if body.startswith(marker):
-                body = body[len(marker) :]
-                break
-        closing = raw.startswith(("</", "<｜/dsml", "<|/dsml", "</dsml")) or body.startswith("/")
-        name = body.strip("/ ").split()[0] if body.strip() else ""
-        has_container = any(container in name for container in _CONTAINER_NAMES)
+        found = _NAME_RE.match(tag)
+        if not found:
+            return self._in_container
+        closing = any(part == "/" for part in found.groups()[:3])
+        name = (found.group(4) or "").lower()
+        is_root = any(name == root for root in _ROOT_NAMES)
+        is_nested = any(name == nested for nested in _NESTED_NAMES)
         if closing:
-            if has_container or self._in_container:
+            if is_root or not name:
+                self._in_container = 0
+            elif is_nested or self._in_container:
                 self._in_container = max(0, self._in_container - 1)
             return self._in_container
-        if has_container and not raw.endswith("/>"):
+        if tag.rstrip().endswith("/>"):
+            return self._in_container
+        if is_root or is_nested:
             return self._in_container + 1
         return self._in_container
 
     def _is_partial_tag_start(self, tail: str) -> bool:
-        if len(tail) > 80:
+        if len(tail) > 80 or not tail.startswith("<") or ">" in tail:
             return False
-        for marker in _OPEN_MARKERS:
-            if tail.startswith(marker):
-                return ">" not in tail
-            if marker.startswith(tail):
-                return True
-        return False
+        compact = re.sub(r"\s+", "", tail[1:]).lower().replace("｜", "|")
+        if not compact:
+            return True
+        marker = "|dsml|"
+        if marker.startswith(compact):
+            return True
+        if not compact.startswith(marker):
+            return False
+        after = compact[len(marker) :]
+        if not after:
+            return True
+        if after.startswith("/"):
+            return True
+        return any(name.startswith(after) or after.startswith(name) for name in _TAIL_NAMES)
 
 
 def clean_text(text: str) -> str:
