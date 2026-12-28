@@ -2,7 +2,7 @@
 from datetime import datetime, timezone
 from pathlib import Path
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 import yaml
 
@@ -11,7 +11,6 @@ from app.skills.loader import (
     SkillRegistry,
     _normalize_triggers,
     _split_frontmatter,
-    parse_skill_file,
 )
 from app.skills.state import disabled_skill_ids, set_skill_enabled
 
