@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Room 1 — Unified Preview, Viewport Scaling & Same-Origin SSH File Preview</title>
+<style>
+  :root { --ink:#16181d; --muted:#5b6472; --line:#d8dde6; --accent:#1f6feb; --soft:#f5f7fa; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: var(--ink); background: #fff; }
+  main { max-width: 860px; margin: 0 auto; padding: 36px 28px 56px; }
+  header { border-bottom: 2px solid var(--ink); padding-bottom: 16px; margin-bottom: 26px; }
+  .eyebrow { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 8px; }
+  .meta { font-size: 13px; color: var(--muted); margin: 0; }
+  h2 { font-size: 17px; margin: 28px 0 10px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+  p { margin: 0 0 10px; }
+  ul { margin: 0 0 12px; padding-left: 20px; }
+  li { margin-bottom: 6px; }
+  code { font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--soft); padding: 1px 5px; border-radius: 4px; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--soft); font-weight: 600; }
+  .callout { background: var(--soft); border-left: 4px solid var(--accent); padding: 10px 14px; margin: 14px 0; }
+  .ok { color: #176f3a; font-weight: 600; }
+  .warn { color: #8a5a00; font-weight: 600; }
+  footer { margin-top: 34px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+  @media print {
+    body { font-size: 11pt; }
+    main { max-width: none; padding: 0; }
+    h2 { break-after: avoid; }
+    table, .callout { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="eyebrow">Engineering Handoff Report</p>
+    <h1>Room 1 — Unified Preview, Viewport Scaling &amp; Same-Origin SSH File Preview</h1>
+    <p class="meta">Branch <code>feat/room1-unified-preview</code> · Commit <code>107b004</code> · Base <code>104a12f</code> · 2026-12-28</p>
+  </header>
+
+  <div class="callout">
+    <strong>Outcome:</strong> the stacked empty App preview card is gone when a file/variant preview is active, the viewport presets scale whichever preview stage is visible, SSH file previews are served same-origin, and Inspect attaches to the visible file preview iframe.
+  </div>
+
+  <h2>Changes by file</h2>
+  <table>
+    <thead><tr><th>File</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>app/api/routes/preview_file.py</code> (new)</td><td><code>GET /api/preview/session/{session_id}/file/{path}</code> serves files through the session backend (local folder or SSH node), rewrites root-relative URLs to the same-origin prefix, sets MIME types and <code>Cache-Control: no-store</code>, and blocks traversal and sensitive files.</td></tr>
+      <tr><td><code>app/main.py</code></td><td>Registers the new <code>preview_file</code> router under <code>/api</code>.</td></tr>
+      <tr><td><code>app/tools/builtin/preview_tool.py</code> · <code>builtin/__init__.py</code></td><td><code>open_preview</code> now validates workspace files through the attached backend and sets token-mode preview URLs keyed by the SSH workspace, so it works on SSH sessions.</td></tr>
+      <tr><td><code>web/js/preview.js</code></td><td>Toggles <code>.has-file-preview</code> on <code>#preview-drawer</code>, adds a compact <code>#preview-app-switch</code> button to switch to/start the App Preview, renders variants with <code>allow-scripts allow-same-origin</code>, and strips inline <code>on*</code> handlers and <code>javascript:</code> URLs before rendering.</td></tr>
+      <tr><td><code>web/js/preview_app.js</code></td><td>Toggles <code>.has-live-app-url</code> from <code>syncViewportState()</code>, listens for <code>par:preview-proposal-change</code>, and maps the viewport module's transform state into the inspector provider state.</td></tr>
+      <tr><td><code>web/js/preview_viewport.js</code></td><td>Resolves the active stage dynamically (live app frame when a live URL runs, otherwise the visible <code>#preview-iframe</code>). Zero-size containers reset geometry and stay at 100% rather than clamping to 25%. Adds <code>getTransformState()</code>.</td></tr>
+      <tr><td><code>web/js/inspector.js</code></td><td><code>resolvePreviewTarget</code> falls back to <code>#preview-iframe</code> when no live app URL is running.</td></tr>
+      <tr><td><code>web/css/ux_pack1.css</code></td><td>Hides the empty card, viewport and project bar while a file preview is active without a live app URL; <code>.show-app-preview</code> swaps to the app stage; flex-centres and clips the file preview iframe container.</td></tr>
+      <tr><td><code>tests/test_unified_preview.py</code> (new)</td><td>5 regression tests: local and SSH preview route behaviour, SSH <code>open_preview</code>, CSS/JS contracts, and Node harness checks for viewport targeting, zero-size guard and inspector fallback.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Verification</h2>
+  <ul>
+    <li><span class="ok">Passed</span> — <code>node scripts/run_py.js -m pytest -q</code>: 627 passed, 1 warning (Starlette <code>httpx</code> deprecation, pre-existing).</li>
+    <li><span class="ok">Passed</span> — <code>npm test</code>: Python suite + 75 desktop tests, 0 failures.</li>
+    <li><span class="ok">Passed</span> — <code>npm run build</code>: version sync and desktop source check.</li>
+    <li><span class="ok">Passed</span> — Browser check of <code>/ui/</code> at 390 px and 1280 px: zero console/page errors, no horizontal overflow, no clipped or overlapping text.</li>
+  </ul>
+
+  <h2>Open / not verified</h2>
+  <ul>
+    <li>Manual visual check of the preview drawer with a live proposal loaded was not run; layout and scaling logic are covered by the Node harness and CSS contract tests.</li>
+    <li>Assumed: the prompt's <code>#preview-frame</code> and <code>#preview-panel</code> refer to this repository's <code>#preview-iframe</code> and <code>#preview-drawer</code>.</li>
+  </ul>
+
+  <footer>
+    NoneIT Agent · Room 1 handoff · Handoff notes: <code>.tmp/handoffs/08a-unified-preview-ssh.md</code>
+  </footer>
+</main>
+</body>
+</html>
