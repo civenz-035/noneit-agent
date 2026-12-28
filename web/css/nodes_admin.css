@@ -283,6 +283,130 @@
   margin: 2px 0 8px;
 }
 
+.nodes-toolbar-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.nodes-summary {
+  margin: 2px 0 8px;
+}
+
+.nodes-manager[hidden] {
+  display: none;
+}
+
+.nodes-manager {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 8px 0 14px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2, var(--surface));
+}
+
+.nodes-manager-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.nodes-manager-head p {
+  margin: 2px 0 0;
+}
+
+.nodes-manager-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.nodes-search {
+  flex: 1 1 200px;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.nodes-import-btn {
+  position: relative;
+  cursor: pointer;
+}
+
+.nodes-manager-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.nodes-select-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.nodes-manager-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nodes-manage-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.nodes-manage-row-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.nodes-manage-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.nodes-reach {
+  font-size: 12px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.nodes-reach.is-ok {
+  color: #22c55e;
+  background: rgba(34, 197, 94, 0.12);
+}
+
+.nodes-reach.is-fail {
+  color: #ef4444;
+  background: rgba(239, 68, 68, 0.12);
+}
+
+.nodes-reach.is-unknown {
+  color: var(--muted);
+  background: rgba(148, 163, 184, 0.12);
+}
+
 @media (max-width: 640px) {
   .nodes-form-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -294,6 +418,15 @@
   }
 
   .nodes-row-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .nodes-manage-row {
+    flex-wrap: wrap;
+  }
+
+  .nodes-manage-row-actions {
     width: 100%;
     justify-content: flex-end;
   }
