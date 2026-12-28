@@ -245,7 +245,7 @@ async def test_tui_escape_interrupts_running_turn():
         def iter_events(self, sid, after=0, follow=True, stop_event=None):
             yield {"event": "token", "data": {"text": "partial"}}
             entered.set()
-            for _ in range(100):
+            for _ in range(3000):
                 if stop_event is not None and stop_event.is_set():
                     yield {"event": "turn_cancelled", "data": {}}
                     return
