@@ -9,6 +9,17 @@
   display: none;
 }
 
+/* Calm info pill for graceful fallbacks (e.g. browser voice), never red. */
+.status.info {
+  color: var(--info);
+  border-color: color-mix(in srgb, var(--info) 35%, var(--border-soft));
+  max-width: min(42vw, 240px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  transition: opacity 0.25s ease;
+}
+
 .voice-settings-head {
   display: flex;
   align-items: flex-start;
