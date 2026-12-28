@@ -1,7 +1,6 @@
 """Shared multi-client session API: history snapshots, turn submit, cancel, SSE."""
 from __future__ import annotations
 
-import json
 import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -175,7 +174,6 @@ async def shared_options() -> Dict[str, Any]:
     from app.core.work_modes import (
         MODE_LABELS,
         WORK_MODES,
-        mode_from_approval_policy,
     )
     from app.core.workers import AUTO_WORKER, WORKERS, default_worker
     from app.core.work_modes import default_mode

@@ -846,9 +846,40 @@
               </div>
               <div class="settings-group nodes-admin" id="nodes-admin">
                 <div class="nodes-toolbar">
-                  <button id="nodes-add-btn" class="chip-btn btn-primary" type="button" data-i18n="+ เพิ่มเซิร์ฟเวอร์">+ เพิ่มเซิร์ฟเวอร์</button>
+                  <div class="nodes-toolbar-actions">
+                    <button id="nodes-add-btn" class="chip-btn btn-primary" type="button" data-i18n="+ เพิ่มเซิร์ฟเวอร์">+ เพิ่มเซิร์ฟเวอร์</button>
+                    <button id="nodes-manage-btn" class="chip-btn" type="button" aria-expanded="false" aria-controls="nodes-manager" data-i18n="จัดการรายการเซิร์ฟเวอร์">จัดการรายการเซิร์ฟเวอร์</button>
+                  </div>
                   <button id="nodes-refresh-btn" class="icon-btn ghost" type="button" data-i18n-title="รีเฟรช" title="รีเฟรช">↻</button>
                 </div>
+                <p id="nodes-summary" class="nodes-summary muted tiny" role="status"></p>
+                <section id="nodes-manager" class="nodes-manager" aria-label="Manage server list" hidden>
+                  <div class="nodes-manager-head">
+                    <div>
+                      <strong data-i18n="จัดการรายการเซิร์ฟเวอร์">จัดการรายการเซิร์ฟเวอร์</strong>
+                      <p class="muted tiny" data-i18n="ค้นหา ทดสอบการเชื่อมต่อ คัดลอกคำสั่ง SSH นำเข้า/ส่งออก และลบหลายเซิร์ฟเวอร์พร้อมกัน">ค้นหา ทดสอบการเชื่อมต่อ คัดลอกคำสั่ง SSH นำเข้า/ส่งออก และลบหลายเซิร์ฟเวอร์พร้อมกัน</p>
+                    </div>
+                    <button id="nodes-manager-close" class="icon-btn ghost" type="button" data-i18n-aria-label="ปิด" aria-label="ปิด" title="ปิด">✕</button>
+                  </div>
+                  <div class="nodes-manager-tools">
+                    <input id="nodes-search" class="nodes-search" type="search" placeholder="ค้นหาเซิร์ฟเวอร์..." data-i18n-placeholder="ค้นหาเซิร์ฟเวอร์..." autocomplete="off" />
+                    <button id="nodes-test-all-btn" class="chip-btn tiny-btn" type="button" data-i18n="ทดสอบทั้งหมด">ทดสอบทั้งหมด</button>
+                    <button id="nodes-export-btn" class="chip-btn tiny-btn" type="button" data-i18n="ส่งออก JSON">ส่งออก JSON</button>
+                    <label class="chip-btn tiny-btn nodes-import-btn">
+                      <span data-i18n="นำเข้า JSON">นำเข้า JSON</span>
+                      <input id="nodes-import-file" type="file" accept="application/json,.json" hidden />
+                    </label>
+                  </div>
+                  <div class="nodes-manager-actions">
+                    <label class="nodes-select-all">
+                      <input id="nodes-select-all" type="checkbox" />
+                      <span data-i18n="เลือกทั้งหมด">เลือกทั้งหมด</span>
+                    </label>
+                    <button id="nodes-delete-selected-btn" class="chip-btn ghost tiny-btn is-danger" type="button" disabled data-i18n="ลบที่เลือก">ลบที่เลือก</button>
+                  </div>
+                  <div id="nodes-manager-list" class="nodes-manager-list"></div>
+                  <p id="nodes-manager-status" class="nodes-status muted tiny" role="status"></p>
+                </section>
                 <div id="nodes-list" class="nodes-list">
                   <p class="empty" data-i18n="กำลังโหลด...">กำลังโหลด...</p>
                 </div>
@@ -1263,6 +1294,7 @@
     <script src="/ui/js/terminal.js"></script>
     <script src="/ui/js/workspace_picker_helpers.js"></script>
     <script src="/ui/js/workspace_picker.js"></script>
+    <script src="/ui/js/settings_nodes_manage.js"></script>
     <script src="/ui/js/settings_custom_nodes.js"></script>
     <script src="/ui/js/review.js"></script>
     <script type="module" src="/ui/js/voice.js"></script>

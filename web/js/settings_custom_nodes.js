@@ -61,17 +61,36 @@
     main.appendChild(el("div", "nodes-row-sub muted tiny", bits.join(" · ")));
     row.appendChild(main);
 
-    if (node.editable) {
+    if (node.editable || node.host) {
       const actions = el("div", "nodes-row-actions");
-      const editBtn = el("button", "chip-btn tiny-btn", t("แก้ไข"));
-      const delBtn = el("button", "chip-btn ghost tiny-btn is-danger", t("ลบ"));
-      editBtn.type = delBtn.type = "button";
-      editBtn.addEventListener("click", () => openForm(node));
-      delBtn.addEventListener("click", () => deleteNode(node));
-      actions.append(editBtn, delBtn);
+      if (node.host && !node.is_self && window.PARNodeListManager && window.PARNodeListManager.copySshCommand) {
+        const copyBtn = el("button", "chip-btn ghost tiny-btn", t("คัดลอกคำสั่ง SSH"));
+        copyBtn.type = "button";
+        copyBtn.addEventListener("click", () => window.PARNodeListManager.copySshCommand(node));
+        actions.appendChild(copyBtn);
+      }
+      if (node.editable) {
+        const editBtn = el("button", "chip-btn tiny-btn", t("แก้ไข"));
+        const delBtn = el("button", "chip-btn ghost tiny-btn is-danger", t("ลบ"));
+        editBtn.type = delBtn.type = "button";
+        editBtn.addEventListener("click", () => openForm(node));
+        delBtn.addEventListener("click", () => deleteNode(node));
+        actions.append(editBtn, delBtn);
+      }
       row.appendChild(actions);
     }
     return row;
+  }
+
+  function renderSummary() {
+    const summary = $("#nodes-summary");
+    if (!summary) return;
+    const custom = state.nodes.filter((n) => n.editable).length;
+    const discovered = state.nodes.filter((n) => n.source === "ssh_config").length;
+    summary.textContent = t("เซิร์ฟเวอร์ที่กำหนดเอง {custom} · ค้นพบ {discovered} · เครื่องนี้", {
+      custom,
+      discovered,
+    });
   }
 
   function renderList() {
@@ -79,6 +98,7 @@
     if (!list) return;
     list.replaceChildren();
     if (state.loading) return void list.appendChild(el("p", "empty", t("กำลังโหลด...")));
+    renderSummary();
     if (!state.nodes.length) return void list.appendChild(el("p", "empty", t("ยังไม่มีเซิร์ฟเวอร์ที่ตั้งค่าไว้")));
     for (const node of state.nodes) list.appendChild(renderNodeRow(node));
   }
@@ -324,6 +344,11 @@
   function bind() {
     if (state.bound) return;
     state.bound = true;
+    window.PARNodeListManager?.init({
+      fetchJson: state.fetchJson,
+      reloadMain: loadNodes,
+      openEdit: (node) => openForm(node),
+    });
     $("#nodes-add-btn")?.addEventListener("click", () => openForm(null));
     $("#nodes-refresh-btn")?.addEventListener("click", () => loadNodes());
     $("#node-form")?.addEventListener("submit", saveNode);
