@@ -25,6 +25,7 @@ from par.chat import run_chat
 from par.client import ApiError, ParClient
 from par.config import ConfigError, load_config
 from par.render import Renderer
+from par.term_io import configure_utf8_streams
 
 
 def _add_common(parser: argparse.ArgumentParser, *, suppress: bool) -> None:
@@ -56,6 +57,20 @@ def _add_chat_options(parser: argparse.ArgumentParser, *, suppress: bool) -> Non
         const="",
         default=argparse.SUPPRESS if suppress else None,
         help="Resume a session, or pick one when no id is given",
+    )
+    parser.add_argument(
+        "--no-tui",
+        dest="no_tui",
+        action="store_true",
+        default=argparse.SUPPRESS if suppress else False,
+        help="Use the plain-line REPL instead of the full-screen TUI",
+    )
+    parser.add_argument(
+        "--legacy-repl",
+        dest="no_tui",
+        action="store_true",
+        default=argparse.SUPPRESS if suppress else False,
+        help="Alias for --no-tui",
     )
 
 
@@ -134,6 +149,54 @@ def _approval_callback(
         return decision
 
     return on_approval
+
+
+def _should_launch_tui(
+    args: argparse.Namespace, *, json_output: bool, plain: bool
+) -> bool:
+    if json_output or plain:
+        return False
+    if bool(getattr(args, "no_tui", False)):
+        return False
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        return False
+    try:
+        import textual  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
+def _run_tui_command(
+    client: ParClient,
+    config: Any,
+    args: argparse.Namespace,
+    renderer: Renderer,
+) -> int:
+    from par.tui.app import run_tui
+
+    try:
+        session_id = getattr(args, "session", None)
+        if session_id:
+            sid, _snapshot, _created = session_ops.ensure_session(
+                client, session_id, model=config.model
+            )
+        else:
+            sessions = client.list_sessions()
+            if sessions:
+                first = sessions[0]
+                sid = str(first.get("session_id") or first.get("id") or "")
+            else:
+                sid, _snapshot, _created = session_ops.ensure_session(
+                    client,
+                    session_ops.generate_session_id(),
+                    new=True,
+                    model=config.model,
+                )
+    except ApiError as exc:
+        renderer.error(str(exc))
+        return 1
+    return run_tui(client, sid, model=config.model, server_url=config.url)
 
 
 def _run_send(
@@ -303,6 +366,7 @@ def _run_attach(
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    configure_utf8_streams()
     parser = build_parser()
     try:
         args = parser.parse_args(list(argv) if argv is not None else None)
@@ -347,6 +411,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         if command == "approve":
             return _run_approve(client, args, renderer, config.model)
         if command == "chat":
+            if _should_launch_tui(args, json_output=json_output, plain=plain_flag):
+                return _run_tui_command(client, config, args, renderer)
             return run_chat(
                 client,
                 renderer,

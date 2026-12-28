@@ -6,6 +6,7 @@ import sys
 import uuid
 from typing import Any, Callable, Optional
 
+from par import picker
 from par.approvals import (
     DECISION_ALWAYS,
     DECISION_PENDING,
@@ -119,24 +120,15 @@ def choose_resume_session(
     )
     if len(ordered) == 1 or not interactive:
         return str(ordered[0].get("session_id") or ordered[0].get("id") or "")
-    renderer.line(renderer.bold("Choose a session:"))
-    for index, item in enumerate(ordered, start=1):
-        sid = item.get("session_id") or item.get("id") or ""
-        marker = " *" if item.get("active_turn") else ""
-        count = item.get("message_count")
-        suffix = f" · {count} msgs" if count is not None else ""
-        renderer.line(f"  {index}. {sid}{suffix}{marker}")
-    while True:
-        try:
-            raw = input_fn("Session number [1]: ").strip()
-        except (EOFError, KeyboardInterrupt):
-            return str(ordered[0].get("session_id") or ordered[0].get("id") or "")
-        if not raw:
-            return str(ordered[0].get("session_id") or ordered[0].get("id") or "")
-        if raw.isdigit() and 1 <= int(raw) <= len(ordered):
-            picked = ordered[int(raw) - 1]
-            return str(picked.get("session_id") or picked.get("id") or "")
-        renderer.notice("Enter a number from the list.")
+    picked = picker.pick_session(
+        client,
+        renderer,
+        ordered,
+        input_fn=input_fn,
+    )
+    if picked is picker.CANCEL:
+        return str(ordered[0].get("session_id") or ordered[0].get("id") or "")
+    return str(picked.get("session_id") or picked.get("id") or "")
 
 
 def _stream_once(

@@ -1,48 +1,53 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-28 04:30 · commit `26d118c` (master)
-> **Dirty files:** 1 · **Last commit:** fix(release): settings initial pane/auto-fetch, version parity, /ui no-cache, session title
-> **Tests:** 537 passed, 1 skipped
+> **Updated:** 2026-12-27 23:38 · commit `d2e6ff0` (feat/par-cli-ux)
+> **Dirty files:** 0 · **Last commit:** feat(par): textual TUI full-screen mode with DSML sanitization
+> **Tests:** 575 passed
 <!-- HANDOFF:FACTS:END -->
 
 ## Current Status
 
-`master` is the single release branch (`v0.6.0`, synced with `origin/master`).
+Branch `feat/par-cli-ux` is 7 commits ahead of `master` (`cc0816a`) and pushed to `origin`. `master` stays the release branch (`v0.6.0`, synced with `origin/master`).
 
-- **Settings & Polish** — fixed blank initial Settings pane, auto-fetch on Plugin/Skills/Vault/Usage tabs with in-flight guard, focus management (zero `aria-hidden` warnings), `Appearance` heading spacing, balanced Usage stat grid (4-across desktop / 2×2 mobile), and live `v0.6.0` version badge parity across desktop and mobile.
-- **Backend & Caching** — `/ui/` static assets now serve `Cache-Control: no-cache` for ETag/304 revalidation; `POST /api/shared/sessions` now persists a submitted non-empty trimmed `title` as `custom_title`.
-- **Version Parity** — all 7 manifests synced to `0.6.0` (`VERSION`, `package.json`, `desktop/package.json`, `mobile/package.json`, `pyproject.toml`, `par/__init__.py`, `tools/ui-comments/package.json`).
-- **Module Size** — all modified/new code, style, and test files strictly under 600 lines (max: `web/js/app.js` 584, `web/css/settings_extra.css` 547, `app/api/routes/shared_sessions.py` 527).
-- **Hygiene** — `.vscode/`, `.env*`, `/PRIVATE_OPS.md`, `*.node.env` (except `!*.node.env.example`), `docs/`, and local `scripts/deploy.{ps1,sh}` ignored; privacy audit clean.
+- **par CLI Phase 1** (`par/render.py`, `par/spinner.py`, `par/slash_commands.py`, `par/cli.py`) — UTF-8 streams, Thai combining clusters kept attached, TTY markdown rendering, spinner TTY guard, header hint line, footer elapsed time, slash commands.
+- **par CLI Phase 2** — `/cost`, session/model/workspace pickers, piped stdin prompt, model list; `/cost` auth errors surface server reason and status without branching on status codes (`par/slash_commands.py`).
+- **par CLI Phase 3 TUI** (`par/tui/app.py`, `widgets.py`, `screens.py`, `styles.tcss`, `par/stream_clean.py`, `par/render_helpers.py`, `tests/test_par_tui.py`) — full-screen Textual TUI: session tabs, streaming chat, grouped tool calls, approval banner, context sidebar, status bar, Ctrl+P palette, Esc interrupt, pickers; DSML tool markup stripped from streamed text; `--no-tui` / `--legacy-repl` keep the old REPL; `pyproject.toml` adds `textual>=0.80.0`.
+- **Module size** — every `par/` file and test file under 600 lines (largest: `par/render.py` 552, `par/tui/app.py` 519).
+- **Release v0.6.0** (already on `master`) — Settings tabs polish, version parity, `/ui/` `no-cache`, session title persistence.
 
 ## Verification
 
-- `node scripts/run_py.js -m pytest -q` — 537 passed, 1 skipped, 2 warnings (includes `tests/test_release_polish.py`).
-- `npm run build` & `node --check` — version sync OK (all 7 targets `0.6.0`), compileall OK, JS syntax OK.
-- Desktop — 21 source files checked, 75 passed, 0 failed.
-- Mobile — `tsc --noEmit` exit 0, Jest 55 passed (5 suites).
-- Local browser UI — desktop (`1280x800`) + mobile (`390x844`), `100dvh` invariant OK, `NoneIT v0.6.0` on both viewports, initial Settings pane renders immediately, all tabs auto-fetch cleanly, `Cache-Control: no-cache` confirmed, 0 console errors, 0 `aria-hidden` warnings, 0 failed requests.
+- `.venv/bin/python scripts/handoff.py --write --tests` — 575 passed, 0 dirty files (run this session on `d2e6ff0`).
+- `.venv/bin/python -m ruff check par tests/test_par_tui.py tests/test_par_tty_ux.py tests/test_par_phase2.py` — all checks passed.
+- `.venv/bin/python -m pytest tests/test_par_tty_ux.py tests/test_par_phase2.py tests/test_par_tui.py -q` — 37 passed.
+- Earlier on this branch: `node scripts/run_py.js -m pytest -q` 575 passed; desktop `npm test` 75 passed; `npm run build` passed.
+- Not verified: a live TUI session against a real server or in a real terminal (covered only by Textual Pilot tests with a fake client).
+- Not run this session: mobile typecheck/Jest, live browser UI check, production deploy.
 
 ## Do First
 
-1. Deploy `v0.6.0` via `./deploy/deploy_lightsail.sh` and confirm service active, `/api/health` 200, live `/ui/` 0 console errors.
-2. Monitor shared SSE routes, new Settings tabs, and mobile live session list on production.
-3. Review the preserved `pre-verify-ship-local` stash if any old local tweaks are still needed.
+1. Open a PR for `feat/par-cli-ux` into `master` and review the diff (`par/tui/app.py`, `par/cli.py`).
+2. Run the TUI by hand against a dev server (`python -m par` on a TTY) and fix anything the Pilot tests missed.
+3. Run `./deploy/deploy_lightsail.sh` on `master` for `v0.6.0` and confirm `/api/health` 200 and live `/ui/` 0 console errors.
 
 ## Issues / Limits
 
+- `textual` was installed into `.venv` by pip and declared in `pyproject.toml`, not `requirements.txt`; `requirements.txt` was left untouched.
+- Workspace picking in the TUI is display-level — no server workspace-switch endpoint exists.
 - Local untracked `handoff-report.md` and ignored `scripts/deploy.{ps1,sh}` remain on the workstation only.
-- `origin/clean/backend-and-web` is already merged into `master` (`git branch -r --no-merged master` is empty).
 
 ## Backlog
 
 - Android build pipeline (`versionCode` 600 set in `mobile/app.json`).
 - WhatsApp gateway integration test on live server.
+- TUI: wire workspace picking to a real endpoint once one exists.
 
 ## Changelog
 
-- 2026-12-28 fix(release): fix Settings initial pane/auto-fetch, version badge parity, `no-cache` on `/ui/`, and `POST /api/shared/sessions` title
-- 2026-12-27 feat(settings): add Plugin, Skills, Vault, Usage, Appearance tabs and regroup layout (`0be5ada`)
-- 2026-12-27 fix(workspace): restore Windows SSH shell channel contract and add workspace view menu (`c082902`)
-- 2026-12-27 chore(release): bump v0.6.0 and android versionCode 600 (`01d9961`)
+- 2026-12-27 feat(par): textual TUI full-screen mode with DSML sanitization (`d2e6ff0`)
+- 2026-12-27 refactor(par): `/cost` renders all API errors generally, auth errors show reason and status (`84f6015`, `7f0cfe0`)
+- 2026-12-27 feat(par): phase 2 CLI UX — `/cost`, pickers, piped stdin, model list (`f326b3d`)
+- 2026-12-27 feat(par): terminal UX phase 1 — UTF-8, Thai clusters, spinner, TTY markdown, slash commands (`bd6a728`, `99467cc`, `9cba0c5`)
+- 2026-12-28 fix(release): Settings initial pane/auto-fetch, version badge parity, `no-cache` on `/ui/`, session title (`26d118c`)
+- 2026-12-27 feat(settings): Plugin, Skills, Vault, Usage, Appearance tabs (`0be5ada`)

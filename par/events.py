@@ -1,6 +1,7 @@
 """Canonical shared-session event handling, ported from the web client."""
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -30,6 +31,25 @@ class TurnTracker:
     error: str | None = None
     saw_end: bool = False
     events: list = field(default_factory=list)
+    started_at: float = field(default_factory=time.monotonic)
+
+
+def _elapsed_seconds(data: dict[str, Any], track: TurnTracker) -> float:
+    for key in ("elapsed_ms", "duration_ms"):
+        raw = data.get(key)
+        if raw is not None and not isinstance(raw, bool):
+            try:
+                return max(0.0, float(raw) / 1000.0)
+            except (TypeError, ValueError):
+                pass
+    for key in ("elapsed", "duration"):
+        raw = data.get(key)
+        if raw is not None and not isinstance(raw, bool):
+            try:
+                return max(0.0, float(raw))
+            except (TypeError, ValueError):
+                pass
+    return max(0.0, time.monotonic() - track.started_at)
 
 
 def _event_name(envelope: dict[str, Any]) -> str:
@@ -209,8 +229,9 @@ def handle_event(
             data.get("steps", envelope.get("step_number", 0)),
         )
         tokens = _token_count(data)
+        elapsed = _elapsed_seconds(data, track)
         if stop_reason not in ("command",) and model != "command":
-            renderer.footer(model, steps, tokens)
+            renderer.footer(model, steps, tokens, elapsed=elapsed)
         track.terminal = True
         track.outcome = "awaiting_approval" if awaiting else "complete"
         track.exit_code = EXIT_OK

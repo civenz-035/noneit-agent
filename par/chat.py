@@ -10,6 +10,7 @@ try:
 except ImportError:  # pragma: no cover - Windows without readline
     readline = None  # type: ignore[assignment]
 
+from par import __version__, picker, slash_commands
 from par import sessions as session_ops
 from par.approvals import (
     DECISION_ALWAYS,
@@ -123,8 +124,19 @@ def run_chat(
     approval_cb = _approval_handler(client, state, renderer, prompt_stream=stream)
 
     if not json_output:
-        where = f" · {server_url}" if server_url else ""
-        renderer.status(f"session {sid}{where}")
+        if renderer.plain:
+            where = f" · {server_url}" if server_url else ""
+            renderer.status(f"session {sid}{where}")
+        else:
+            title = str(snapshot.get("custom_title") or snapshot.get("title") or "")
+            renderer.header(
+                version=__version__,
+                server=server_url,
+                session_id=sid,
+                title=title,
+                model=str(model or snapshot.get("model") or ""),
+                workspace=slash_commands.workspace_summary(client, sid),
+            )
         if not created and (snapshot.get("messages") or []):
             renderer.history(snapshot.get("messages") or [])
         if snapshot.get("active_turn"):
@@ -195,18 +207,24 @@ def run_chat(
             if not prompt_text and not attachment_ids:
                 renderer.notice("Nothing to send.")
                 continue
-            tracker = session_ops.run_prompt(
-                client,
-                current_sid,
-                prompt_text,
-                renderer,
-                model=model,
-                attachment_ids=attachment_ids,
-                verbose=verbose,
-                show_user=True,
-                on_approval=approval_cb,
-                on_event=event_cb,
-            )
+            spinner_active = interactive and not json_output and not renderer.plain
+            if spinner_active:
+                renderer.start_spinner("thinking…")
+            try:
+                tracker = session_ops.run_prompt(
+                    client,
+                    current_sid,
+                    prompt_text,
+                    renderer,
+                    model=model,
+                    attachment_ids=attachment_ids,
+                    verbose=verbose,
+                    show_user=True,
+                    on_approval=approval_cb,
+                    on_event=event_cb,
+                )
+            finally:
+                renderer.stop_spinner()
             if tracker.awaiting_approval and tracker.exit_code:
                 continue
         except ApiError as exc:
@@ -440,6 +458,26 @@ def _cmd_model(ctx: _CommandContext) -> CommandResult:
                 )
             return True, False, 0
         target = ctx.rest.split()[0]
+        if target == "-l" or target == "--list":
+            picked = picker.pick_model(
+                ctx.client,
+                ctx.renderer,
+                current=str(ctx.state.get("model") or ""),
+                input_fn=ctx.input_fn,
+            )
+            if picked is picker.CANCEL:
+                ctx.renderer.notice("No models listed by the server.")
+                return True, False, 0
+            name = str(picked.get("id") or picked.get("name") or "")
+            if not name:
+                ctx.renderer.notice("Model list did not include ids.")
+                return True, False, 0
+            ctx.client.patch_session(sid, model=name)
+            if ctx.json_output:
+                session_ops.print_json({"model": name})
+            else:
+                ctx.renderer.status(f"model {name}")
+            return True, False, 0
         snapshot = ctx.client.patch_session(sid, model=target)
         if ctx.json_output:
             session_ops.print_json({"model": snapshot.get("model") or target})
@@ -465,6 +503,7 @@ COMMAND_HANDLERS: dict[str, CommandHandler] = {
     "/reject": _cmd_reject,
     "/model": _cmd_model,
 }
+slash_commands.register(COMMAND_HANDLERS)
 
 
 def _handle_command(
