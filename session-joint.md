@@ -1,18 +1,20 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-28 16:57 · commit `1935142` (master)
-> **Dirty files:** 1 · **Last commit:** fix(mobile): strip /ui|/mobile|/connect from remote URL and allow iOS ATS HTTP
-> **Tests:** (run `python scripts/handoff.py --write --tests` to update)
+> **Updated:** 2026-12-28 22:46 · commit `82bceba` (master)
+> **Dirty files:** 1 · **Last commit:** Merge branch 'feat/mlai-ux-phase1' into master
+> **Tests:** 606 passed, 1 skipped
 <!-- HANDOFF:FACTS:END -->
 
 ## Current Status
 
-**UX Phase 2A** (`feat/mlai-ux-phase2`, branched from `master` `cd41643`) adds:
-- Backend `app/api/routes/settings_agent.py` — `GET/POST /api/settings/agent` for default work mode, default worker and worker-router model (validated, normalized, clears overrides on empty, hot-reload via settings overlay). Fallbacks live in `app/core/work_modes.default_mode()`, `app/core/workers.default_worker()`; `/api/shared/options` and session defaults now use them.
-- Config/docs: `DEFAULT_WORK_MODE`, `DEFAULT_WORKER`, `WORKER_ROUTER_MODEL` in `app/config.py`, `app/settings_store.py` catalog, overview allowlist, `.env.example`, `README.md`.
-- Frontend: `web/js/settings_agent_ux.js` shared renderer + 600 ms debounced `createAutoSaver`; `web/js/providers_standard.js` extracted from `providers_ui.js` with auto-save (no manual Save button); `web/css/agent_settings.css`. The shared renderer mounts inside the existing Settings → Agent pane as "Chat Defaults" (the modal already had an `agent` tab).
-- Tests: `tests/test_ux_pack2_agent.py` (10 tests, temp settings store isolation, Node debounce check).
+`master` at merge `82bceba` (after `f9a005c` sub-600 guardrail + `768d942` UX Phase 1) is the final 0.6.0 ship candidate:
+- **UX Phase 1** (`768d942`): Fit/Phone/Tablet/Desktop preview viewport with Scale% badge (`web/js/preview_viewport.js`, `web/css/ux_pack1.css`), <=560px single-row mobile topbar, rich bilingual `+` menus, `files_ops.js` split into `files_ops_dialogs.js`.
+- **UX Phase 2** (`dc93a76`): `GET/POST /api/settings/agent` for default work mode/worker + worker-router model, Settings auto-save (600 ms debounced), `providers_standard.js` split from `providers_ui.js`.
+- **TUI Workspace Switching** (`5b09af8`): live local & SSH session workspace binding via `/workspace` (`par/workspace_api.py`, `par/tui/actions.py`).
+- **Mobile Connectivity** (`ff3bf9f`): Android `usesCleartextTraffic` via `expo-build-properties` + remote URL query/hash stripping.
+- **Repo-wide `< 600`-line modularization** (`f9a005c`): `shared_turn.py` and test suites split; **0 violations** across all 408 tracked `.py`/`.js`/`.ts`/`.tsx`/`.css` files (excluding `web/js/locales/en.js`).
+- Tests: `tests/test_ux_pack1.py`, `tests/test_ux_pack2_agent.py`, `tests/test_par_tui_workspace.py`, `tests/test_session_workspace_turns.py`, `tests/test_voice_channel_notes.py`, `tests/test_voice_channel_regressions.py`.
 
 Previous status: `feat/par-cli-ux` (`554574b`) is merged into `master` (`v0.6.0`), along with the mobile remote-URL connection fix.
 
@@ -22,26 +24,25 @@ Previous status: `feat/par-cli-ux` (`554574b`) is merged into `master` (`v0.6.0`
 
 ## Verification
 
-- `python -m pytest -q` — 592 passed, 1 warning (on `feat/mlai-ux-phase2`, 2026-12-28); baseline on `master` `cd41643` was 582 passed.
-- Browser (`/ui/` via preview): Settings → Agent shows "Chat Defaults"; typing and clearing the router model auto-saved (API returned `worker_router_model: ""`); zero page/console errors; accessibility scan clean after adding labels and fixing heading order.
-- `node --check` on `settings_agent_ux.js`, `providers_standard.js`, `providers_ui.js` — clean.
-- `node scripts/run_py.js -m pytest -q` — 581 passed, 1 skipped (on `feat/par-cli-ux` `554574b`).
-- `ruff check par` — all checks passed; `textual` installed in `.venv`.
+- `node scripts/run_py.js .tmp/check_lines.py` — 408 tracked files checked, `VIOLATIONS_GE_600: []`.
+- `node scripts/run_py.js -m pytest -q` — 606 passed, 1 skipped (master `82bceba`, 2026-12-28).
+- `ruff check par` — all checks passed.
 - `npm --prefix desktop run check && npm --prefix desktop test` — 21 files checked, 75 passed.
-- `npm --prefix mobile run typecheck && npm --prefix mobile test -- --ci` — tsc clean, 5 suites / 56 passed (after URL fix).
-- Every changed file under `par/`, `mobile/`, and `tests/` stays under 600 lines.
+- `npm --prefix mobile run typecheck && npm --prefix mobile test -- --ci` — tsc clean, 5 suites / 57 passed.
+- `cd mobile && npx expo export --platform web` — exported `dist`.
+- `npm run version:check` — all targets match `0.6.0`.
 
 ## Do First
 
-1. Rebuild/re-export mobile (`cd mobile && npx expo export --platform web` if serving `/mobile/`, or new EAS build) and confirm remote URL connect on a real phone.
-2. Add Android cleartext HTTP config (via `expo-build-properties` when ready) if connecting over plain `http://` Tailscale/LAN from a standalone APK.
-3. Run the TUI by hand against a dev server (`python -m par` on a TTY) and fix anything the Pilot tests missed.
+1. Rebuild standalone mobile apps (EAS) so the `expo-build-properties` cleartext config lands in the APK; confirm remote URL connect on a real phone.
+2. Run the TUI by hand against a dev server (`python -m par` on a TTY) and verify live `/workspace` switching for local and SSH sessions.
+3. Run `./deploy/deploy_lightsail.sh` on `dice-lab` and verify `/api/health` reports the pushed `git_sha`, `/mobile/` serves the fresh export, and `noneit-agent.service` stays active.
 
 ## Issues / Limits
 
 - `textual` is declared in `pyproject.toml`, not `requirements.txt`.
-- Android standalone APKs block plain `http://` by default until `usesCleartextTraffic` is added via config plugin.
-- Workspace picking in the TUI is display-level — no server workspace-switch endpoint exists.
+- Android standalone APKs built before `ff3bf9f` still block plain `http://`; rebuild to pick up `usesCleartextTraffic` via `expo-build-properties`.
+- Repo-wide `< 600`-line compliance: 0 violations across all 408 tracked code/CSS files (only `web/js/locales/en.js` is exempt as the flat i18n dictionary).
 - Local untracked `handoff-report.md` and ignored `scripts/deploy.{ps1,sh}` remain on the workstation only.
 
 ## Backlog
@@ -52,6 +53,12 @@ Previous status: `feat/par-cli-ux` (`554574b`) is merged into `master` (`v0.6.0`
 
 ## Changelog
 
+- 2026-12-28 final ship: merged `f9a005c` + `768d942` into `master`:
+  - UX Phase 1 (`768d942`): Fit/Phone/Tablet/Desktop preview + Scale% badge, <=560px single-row mobile topbar, rich bilingual `+` menus, `files_ops.js` split.
+  - UX Phase 2 (`dc93a76`): `/api/settings/agent` Default Mode/Worker + Settings auto-save + `providers_standard.js` split.
+  - TUI Workspace Switching (`5b09af8`): live local & SSH session workspace binding via `/workspace`.
+  - Mobile Connectivity (`ff3bf9f`): Android `usesCleartextTraffic` via `expo-build-properties` + URL query/hash stripping.
+  - Repo-wide `< 600`-line modularization (`f9a005c`): `shared_turn.py` & test suite splits -> 0 violations across all 400+ files.
 - 2026-12-28 fix(mobile): strip `/ui`, `/mobile/*`, `/connect` from remote URL; allow iOS ATS HTTP
 - 2026-12-28 merge: `feat/par-cli-ux` (`554574b`) into `master` (TUI approvals, output cards, markdown, autocomplete, local shell, DSML stripping)
 - 2026-12-27 feat(par): textual TUI full-screen mode with DSML sanitization (`d2e6ff0`)
