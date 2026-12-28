@@ -20,6 +20,16 @@ describe('normalizeBaseUrl', () => {
     expect(normalizeBaseUrl('example.com/agent/')).toBe('https://example.com/agent');
   });
 
+  it('strips browser UI and mobile shell paths pasted from the address bar', () => {
+    expect(normalizeBaseUrl('http://100.64.1.2:8000/ui/')).toBe('http://100.64.1.2:8000');
+    expect(normalizeBaseUrl('https://agent.example.com/ui')).toBe('https://agent.example.com');
+    expect(normalizeBaseUrl('https://agent.example.com/mobile/')).toBe('https://agent.example.com');
+    expect(normalizeBaseUrl('https://agent.example.com/mobile/connect')).toBe('https://agent.example.com');
+    expect(normalizeBaseUrl('https://agent.example.com/connect')).toBe('https://agent.example.com');
+    expect(normalizeBaseUrl('https://example.com/agent/ui/')).toBe('https://example.com/agent');
+    expect(normalizeBaseUrl('https://example.com/agent/mobile/chat/abc')).toBe('https://example.com/agent');
+  });
+
   it('rejects empty or malformed input', () => {
     expect(() => normalizeBaseUrl('')).toThrow('Enter your server address.');
     expect(() => normalizeBaseUrl('not a host')).toThrow();

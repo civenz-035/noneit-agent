@@ -10,7 +10,13 @@
     "ios": {
       "icon": "./assets/images/icon.png",
       "bundleIdentifier": "ai.noneit.agent",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": true,
+          "NSAllowsLocalNetworking": true
+        }
+      }
     },
     "android": {
       "package": "ai.noneit.agent",

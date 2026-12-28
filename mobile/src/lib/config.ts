@@ -1,4 +1,5 @@
 const SCHEME_RE = /^https?:\/\//i;
+const APP_SHELL_PATH_RE = /\/(?:ui|mobile(?:\/.*)?|connect)$/i;
 const HOST_RE =
   /^(localhost|\[[0-9a-f:]+\]|(\d{1,3}\.){3}\d{1,3}|[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*)(:\d{1,5})?$/i;
 
@@ -41,7 +42,8 @@ export function normalizeBaseUrl(raw: string): string {
 
   const slash = rest.indexOf('/');
   const hostPort = slash === -1 ? rest : rest.slice(0, slash);
-  const path = slash === -1 ? '' : rest.slice(slash).replace(/\/+$/, '');
+  let path = slash === -1 ? '' : rest.slice(slash).replace(/\/+$/, '');
+  path = path.replace(APP_SHELL_PATH_RE, '');
   if (!HOST_RE.test(hostPort)) {
     throw new Error('That does not look like a server address, for example http://100.64.1.2:8000');
   }
