@@ -302,10 +302,15 @@ class ParTuiApp(ActionsMixin, EventsMixin, App[int]):
 
     # ------------------------------------------------------------ local input
     def _handle_slash(self, text: str) -> None:
-        name = text.split()[0].lower()
+        parts = text.split(maxsplit=1)
+        name = parts[0].lower()
+        arg = parts[1].strip() if len(parts) > 1 else ""
         handler_name = SLASH_HANDLERS.get(name)
         if handler_name:
-            getattr(self, handler_name)()
+            if name == "/workspace":
+                self.cmd_workspace(arg)
+            else:
+                getattr(self, handler_name)()
         else:
             self.start_turn(text)
 

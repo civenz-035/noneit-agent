@@ -14,6 +14,8 @@ from urllib.parse import quote
 import httpx
 from typing_extensions import Self
 
+from par.workspace_api import WorkspaceApiMixin
+
 API_PREFIX = "/api/shared"
 AUTH_HINTS = {
     401: ("The server rejected the token. Check PAR_API_TOKEN or --token.", "unauthorized"),
@@ -164,7 +166,7 @@ def parse_sse_lines(lines: Iterable[str]) -> Iterator[dict[str, Any]]:
             yield frame
 
 
-class ParClient:
+class ParClient(WorkspaceApiMixin):
     """Thin synchronous client over the shared session API."""
 
     def __init__(
