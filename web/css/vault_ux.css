@@ -1,0 +1,243 @@
+/* Interactive Vault secret manager (settings pane). */
+
+.vault-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3, 12px);
+  margin-bottom: var(--space-3, 12px);
+}
+
+.vault-search-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.vault-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--border, #2a2a2a);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--surface-2, #1a1a1a);
+  color: var(--text, #ececec);
+  font: inherit;
+  font-size: var(--text-base, 13.5px);
+}
+
+.vault-input::placeholder {
+  color: var(--faint, #8f8f8f);
+}
+
+.vault-input:focus-visible {
+  outline: 2px solid var(--accent, #e6e6e6);
+  outline-offset: 1px;
+}
+
+.vault-count {
+  flex: none;
+  color: var(--muted, #9a9a9a);
+  font-size: var(--text-xs, 12px);
+  white-space: nowrap;
+}
+
+.vault-add-form {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(140px, 1.4fr) minmax(140px, 1.4fr) auto;
+  gap: var(--space-2, 8px);
+  align-items: center;
+  padding: var(--space-3, 12px);
+  margin-bottom: var(--space-3, 12px);
+  border: 1px solid var(--border, #2a2a2a);
+  border-radius: var(--radius, 12px);
+  background: color-mix(in srgb, var(--surface, #151515) 75%, transparent);
+}
+
+.vault-key-input,
+.vault-placeholder,
+.vault-key {
+  font-family: var(--font-mono, Consolas, monospace);
+}
+
+.vault-add-btn {
+  white-space: nowrap;
+}
+
+.vault-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 8px);
+}
+
+.vault-card {
+  padding: var(--space-3, 12px);
+  border: 1px solid var(--border, #2a2a2a);
+  border-radius: var(--radius, 12px);
+  background: var(--surface, #151515);
+}
+
+.vault-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2, 8px);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-2, 8px);
+}
+
+.vault-key {
+  font-size: var(--text-md, 15px);
+  font-weight: 600;
+  color: var(--text-strong, #f6f6f6);
+  overflow-wrap: anywhere;
+}
+
+.vault-hint {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--surface-2, #1a1a1a);
+  color: var(--muted, #9a9a9a);
+  font-size: var(--text-xs, 12px);
+  white-space: nowrap;
+}
+
+.vault-placeholder-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 8px);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-2, 8px);
+}
+
+.vault-placeholder {
+  flex: 1;
+  min-width: 140px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-soft, #1f1f1f);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--surface-2, #1a1a1a);
+  color: var(--code-text, #d6d6d6);
+  font-size: var(--text-sm, 12px);
+  overflow-wrap: anywhere;
+}
+
+.vault-desc {
+  margin: 0 0 var(--space-1, 4px);
+  color: var(--text-soft, #dcdcdc);
+  font-size: var(--text-base, 13.5px);
+  overflow-wrap: anywhere;
+}
+
+.vault-desc.is-empty {
+  color: var(--faint, #8f8f8f);
+  font-style: italic;
+}
+
+.vault-meta {
+  margin: 0 0 var(--space-2, 8px);
+  color: var(--muted, #9a9a9a);
+  font-size: var(--text-xs, 12px);
+}
+
+.vault-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 8px);
+  flex-wrap: wrap;
+}
+
+.vault-actions .vault-mobile-insert {
+  display: none;
+}
+
+.vault-danger-btn {
+  color: var(--danger-strong, #ff6b6b) !important;
+  border-color: color-mix(in srgb, var(--danger-strong, #ff6b6b) 45%, var(--border, #2a2a2a)) !important;
+}
+
+.vault-danger-btn:disabled,
+.vault-add-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.vault-inline-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 8px);
+  padding-top: var(--space-2, 8px);
+  border-top: 1px solid var(--border-soft, #1f1f1f);
+}
+
+.vault-inline-actions {
+  display: flex;
+  gap: var(--space-2, 8px);
+  flex-wrap: wrap;
+}
+
+.vault-inline-error {
+  margin: 0;
+  color: var(--danger-strong, #ff6b6b);
+  font-size: var(--text-xs, 12px);
+}
+
+.vault-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 8px);
+  padding: var(--space-2, 8px);
+  border: 1px solid color-mix(in srgb, var(--danger-strong, #ff6b6b) 40%, var(--border, #2a2a2a));
+  border-radius: var(--radius-sm, 8px);
+  background: color-mix(in srgb, var(--danger-strong, #ff6b6b) 8%, transparent);
+}
+
+.vault-confirm-text {
+  color: var(--text-soft, #dcdcdc);
+  font-size: var(--text-sm, 12px);
+}
+
+.vault-empty {
+  margin: 0;
+  padding: var(--space-4, 16px);
+  border: 1px dashed var(--border, #2a2a2a);
+  border-radius: var(--radius, 12px);
+  color: var(--muted, #9a9a9a);
+  text-align: center;
+  font-size: var(--text-sm, 12px);
+}
+
+.vault-status {
+  color: var(--muted, #9a9a9a);
+  font-size: var(--text-xs, 12px);
+  overflow-wrap: anywhere;
+}
+
+.vault-status.is-ok {
+  color: var(--ok, #8fbf8f);
+}
+
+.vault-status.is-error {
+  color: var(--danger-strong, #ff6b6b);
+}
+
+@media (max-width: 720px) {
+  .vault-add-form {
+    grid-template-columns: 1fr;
+  }
+
+  .vault-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .vault-actions .vault-mobile-insert {
+    display: inline-flex;
+  }
+
+  .vault-placeholder-row .btn-primary {
+    display: none;
+  }
+
+  .vault-card {
+    padding: var(--space-2, 8px);
+  }
+}

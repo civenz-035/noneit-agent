@@ -215,46 +215,40 @@
     return "$" + (Number.isFinite(num) ? num.toFixed(4) : "0.0000");
   }
 
+  let vaultUiPromise = null;
+
+  function ensureVaultUi() {
+    if (window.PARVaultUI) return Promise.resolve(window.PARVaultUI);
+    if (!vaultUiPromise) {
+      vaultUiPromise = new Promise((resolve, reject) => {
+        if (!document.getElementById("vault-ux-css")) {
+          const link = document.createElement("link");
+          link.id = "vault-ux-css";
+          link.rel = "stylesheet";
+          link.href = "/ui/css/vault_ux.css";
+          document.head.appendChild(link);
+        }
+        const script = document.createElement("script");
+        script.id = "vault-ui-script";
+        script.src = "/ui/js/vault_ui.js";
+        script.onload = () => {
+          if (window.PARVaultUI) resolve(window.PARVaultUI);
+          else reject(new Error("Vault UI failed to initialise"));
+        };
+        script.onerror = () => reject(new Error("Vault UI script failed to load"));
+        document.head.appendChild(script);
+      });
+    }
+    return vaultUiPromise;
+  }
+
   async function loadVault() {
-    const box = document.getElementById("vault-list");
-    if (!box) return;
-    box.replaceChildren(emptyRow("กำลังโหลด..."));
     try {
-      const data = await apiJson("/api/settings/overview");
-      const secrets = (data.items || []).filter((item) => item.secret);
-      const rows = [];
-      const inputs = [];
-      for (const item of secrets) {
-        const card = node("div", "settings-card");
-        const head = node("div", "settings-card-head");
-        head.appendChild(node("span", "settings-card-title", item.env));
-        const secretState = item.secret_state || {};
-        const isSet = Boolean(secretState.set);
-        head.appendChild(chip(
-          isSet ? secretState.preview || tr("ตั้งค่าแล้ว", "Configured") : tr("ยังไม่ได้ตั้งค่า", "Not set"),
-          isSet ? "settings-chip-ok" : ""
-        ));
-        card.appendChild(head);
-        if (item.help) card.appendChild(node("p", "settings-card-desc", item.help));
-        const input = document.createElement("input");
-        input.type = "password";
-        input.autocomplete = "off";
-        input.className = "settings-secret-input";
-        input.placeholder = tr("ใส่ค่าใหม่เพื่อบันทึกทับ", "Enter a new value to replace");
-        input.dataset.env = item.env;
-        input.addEventListener("input", () => {
-          const save = document.getElementById("vault-save-btn");
-          if (save) save.disabled = false;
-        });
-        inputs.push(input);
-        card.appendChild(input);
-        rows.push(card);
-      }
-      if (!rows.length) rows.push(emptyRow("ไม่มี Secrets ในเซิร์ฟเวอร์นี้"));
-      box.replaceChildren(...rows);
-      window.__parVaultInputs = inputs;
+      const ui = await ensureVaultUi();
+      await ui.load();
     } catch (error) {
-      box.replaceChildren(node("p", "tiny settings-error", error.message));
+      const box = document.getElementById("vault-list");
+      if (box) box.replaceChildren(node("p", "tiny settings-error", error.message));
     }
   }
 
