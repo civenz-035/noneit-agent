@@ -1,6 +1,8 @@
 /* Auto-scaling preview viewport: Fit / Phone / Tablet / Desktop presets + live scale badge.
  * Classic script loaded before preview_app.js.
- * Exposes window.PARPreviewViewport = { init, setDevice, setScaleMode, fit, getState, destroy, PRESETS, DEVICES }.
+ * Scales the active preview stage: the live app frame when running, otherwise
+ * the same-origin file/variant preview iframe when it is showing.
+ * Exposes window.PARPreviewViewport = { init, setDevice, setScaleMode, fit, getState, getTransformState, destroy, PRESETS, DEVICES }.
  */
 (() => {
   "use strict";
@@ -20,6 +22,7 @@
   let observer = null;
   let raf = 0;
   let bound = false;
+  let activeViewport = null;
   let state = { mode: "fit", device: "mobile", width: 0, height: 0, scale: 1 };
 
   function clamp(value, min, max) {
@@ -56,11 +59,50 @@
     });
   }
 
+  function resolveTarget() {
+    if (!config) return null;
+    const drawer = document.getElementById("preview-drawer");
+    const fileOnly =
+      drawer &&
+      drawer.classList.contains("has-file-preview") &&
+      !drawer.classList.contains("has-live-app-url") &&
+      !drawer.classList.contains("show-app-preview");
+    if (fileOnly) {
+      const content = document.getElementById("preview-content");
+      const viewport = content ? content.querySelector(".iframe-container") : null;
+      const frame = document.getElementById("preview-iframe");
+      if (content && !content.hidden && viewport && frame) {
+        return { viewportEl: viewport, frameEl: frame };
+      }
+    }
+    return { viewportEl: config.viewportEl, frameEl: config.frameEl };
+  }
+
+  function resetFrame(viewport, frame) {
+    frame.style.removeProperty("width");
+    frame.style.removeProperty("height");
+    frame.style.removeProperty("transform");
+    if (viewport) viewport.classList.remove("is-fit", "is-scaled");
+    state.device = "mobile";
+    state.width = 0;
+    state.height = 0;
+    state.scale = 1;
+  }
+
   function applyGeometry() {
-    if (!config || !config.viewportEl || !config.frameEl) return;
-    const viewport = config.viewportEl;
-    const frame = config.frameEl;
+    const target = resolveTarget();
+    if (!target || !target.viewportEl || !target.frameEl) return;
+    const viewport = target.viewportEl;
+    const frame = target.frameEl;
+    if (activeViewport && activeViewport !== viewport) {
+      activeViewport.classList.remove("is-fit", "is-scaled");
+    }
+    activeViewport = viewport;
     const box = viewport.getBoundingClientRect();
+    if (box.width <= 0 || box.height <= 0) {
+      resetFrame(viewport, frame);
+      return;
+    }
     const availWidth = Math.max(0, box.width - GUTTER);
     const availHeight = Math.max(0, box.height - GUTTER);
 
@@ -128,6 +170,25 @@
     return { ...state };
   }
 
+  function getTransformState() {
+    const target = resolveTarget();
+    const viewport = target ? target.viewportEl : null;
+    const frame = target ? target.frameEl : null;
+    const deviceKey = state.device || "mobile";
+    const device = DEVICES[deviceKey] || DEVICES.desktop;
+    const box = frame ? frame.getBoundingClientRect() : null;
+    return {
+      device: deviceKey,
+      mode: state.mode || "fit",
+      deviceWidth: state.width || device.width || (box ? box.width : 0),
+      deviceHeight: state.height || device.height || (box ? box.height : 0),
+      scale: state.scale != null ? state.scale : 1,
+      viewportRect: viewport ? viewport.getBoundingClientRect() : null,
+      frameRect: box,
+      transformOrigin: "top center",
+    };
+  }
+
   function bindGlobal() {
     if (bound) return;
     bound = true;
@@ -141,6 +202,7 @@
         setScaleMode(mode);
       }
     });
+    document.addEventListener("par:preview-proposal-change", scheduleFit);
   }
 
   function init(options = {}) {
@@ -155,9 +217,11 @@
     if (!state.mode || state.mode === "fit") state.device = "mobile";
     bindGlobal();
     if (observer) observer.disconnect();
-    if (config.viewportEl && typeof ResizeObserver === "function") {
+    if (typeof ResizeObserver === "function") {
       observer = new ResizeObserver(scheduleFit);
-      observer.observe(config.viewportEl);
+      if (config.viewportEl) observer.observe(config.viewportEl);
+      const fileViewport = $("#preview-content .iframe-container");
+      if (fileViewport) observer.observe(fileViewport);
     }
     fit();
     return { ...state };
@@ -172,6 +236,10 @@
       cancelAnimationFrame(raf);
       raf = 0;
     }
+    if (activeViewport) {
+      activeViewport.classList.remove("is-fit", "is-scaled");
+      activeViewport = null;
+    }
     config = null;
   }
 
@@ -181,6 +249,7 @@
     setScaleMode,
     fit,
     getState,
+    getTransformState,
     destroy,
     PRESETS,
     DEVICES,

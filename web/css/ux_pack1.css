@@ -237,3 +237,53 @@
     min-width: min(280px, calc(100vw - 24px));
   }
 }
+/* ---------- unified preview: file preview vs app preview ---------- */
+
+.preview-drawer .preview-app-switch {
+  display: none;
+  width: auto;
+  padding: 0 8px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.preview-drawer.has-file-preview:not(.has-live-app-url) .preview-app-switch {
+  display: inline-flex;
+}
+
+.preview-drawer.has-file-preview:not(.has-live-app-url):not(.show-app-preview) #preview-app {
+  flex: 0 0 auto;
+}
+
+.preview-drawer.has-file-preview:not(.has-live-app-url):not(.show-app-preview) #preview-app-viewport,
+.preview-drawer.has-file-preview:not(.has-live-app-url):not(.show-app-preview) #preview-app-empty,
+.preview-drawer.has-file-preview:not(.has-live-app-url):not(.show-app-preview) .preview-project-bar {
+  display: none;
+}
+
+.preview-drawer.has-file-preview:not(.has-live-app-url).show-app-preview .preview-body {
+  display: none;
+}
+
+.preview-drawer.has-file-preview:not(.has-live-app-url).show-app-preview #preview-app {
+  flex: 1;
+}
+
+.preview-drawer.has-file-preview:not(.has-live-app-url).show-app-preview .preview-body,
+.preview-drawer:not(.has-file-preview) .preview-body {
+  flex: 1;
+  min-height: 0;
+}
+
+#preview-content .iframe-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+#preview-content .iframe-container #preview-iframe {
+  flex: none;
+  max-width: 100%;
+  transform-origin: top center;
+}
