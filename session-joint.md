@@ -1,14 +1,15 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-29 01:08 · commit `f5d3d4c` (master)
-> **Dirty files:** 1 · **Last commit:** test(vault): guard POSIX 0o600 mode check on Windows NTFS
-> **Tests:** 617 passed, 1 skipped
+> **Updated:** 2026-12-29 01:16 · commit `6ef8f06` (master)
+> **Dirty files:** 1 · **Last commit:** feat(ci): add deterministic git_ship_gate.py and /verify-ship workflows
+> **Tests:** 621 passed, 1 skipped
 <!-- HANDOFF:FACTS:END -->
 
 ## Current Status
 
 `master` at `f5d3d4c` (after merging `9875639` Skills Studio + `eedeb66` Vault Manager, CSS split `2b8b4f0`, ruff cleanup `87e4dbc`, and Windows NTFS test guard `f5d3d4c`) is ready to deploy as `v0.6.0`:
+- **Deterministic `/verify-ship` Gatekeeper** (`6ef8f06`): `scripts/git_ship_gate.py` (190 lines) + mirrored `.opencode/commands/verify-ship.md` and `.agents/workflows/verify-ship.md` (89 lines each) + `tests/test_git_ship_gate.py` (77 lines); enforces Windows `nul` cleanup, forbidden-file/secret radar, `< 600` lines ceiling, version parity, `ruff`, and full cross-stack suites.
 - **Interactive Skills Studio** (`9875639`): Create/Edit/Delete/Import-Export `SKILL.md`, On/Off toggle in `skills_state.json`, `/<skill-id>` slash invocation, Ask-Agent helper, Standard Settings EN i18n fix, and inline Voice Settings `< Back` pane (`web/css/voice_settings.css` split out in `2b8b4f0`).
 - **Encrypted Vault Secret Manager** (`eedeb66`): Fernet-encrypted `/api/vault` CRUD, key rotation, metadata notes, `${VAULT:KEY}` placeholder insertion/copy, zero plaintext leak (`tests/test_vault_crud_ux.py`).
 - **UX Phase 1** (`768d942`): Fit/Phone/Tablet/Desktop preview viewport with Scale% badge (`web/js/preview_viewport.js`, `web/css/ux_pack1.css`), <=560px single-row mobile topbar, rich bilingual `+` menus, `files_ops.js` split into `files_ops_dialogs.js`.
@@ -25,12 +26,7 @@ Previous status: `feat/par-cli-ux` (`554574b`) is merged into `master` (`v0.6.0`
 
 ## Verification
 
-- Repo-wide `< 600`-line gate — 421 tracked files checked, `VIOLATIONS_GE_600: []`.
-- `node scripts/run_py.js -m pytest -q` — 617 passed, 1 skipped, 2 warnings (master `f5d3d4c`, 2026-12-29).
-- `ruff check par app/skills app/core/vault.py app/api/routes/skills.py app/api/routes/vault.py` — all checks passed.
-- `npm --prefix desktop run check && npm --prefix desktop test` — 21 files checked, 75 passed.
-- `npm --prefix mobile run typecheck && npm --prefix mobile test -- --ci` — tsc clean, 5 suites / 57 passed.
-- `npm run version:check` — all 7 targets match `0.6.0`.
+- `node scripts/run_py.js scripts/git_ship_gate.py --full` — PASS (564 tracked files clean, 423 code/CSS files `< 600` lines, `version:check` `0.6.0`, `ruff` clean, `pytest` 621 passed / 1 skipped, desktop 75/75, mobile tsc clean + 5 suites / 57 passed).
 
 ## Do First
 
@@ -53,6 +49,7 @@ Previous status: `feat/par-cli-ux` (`554574b`) is merged into `master` (`v0.6.0`
 
 ## Changelog
 
+- 2026-12-29 feat(ci): add deterministic `scripts/git_ship_gate.py` + mirrored `/verify-ship` workflows (`6ef8f06`) with unit tests (`tests/test_git_ship_gate.py`); dogfooded `--full` (621 passed, 1 skipped).
 - 2026-12-29 feat(skills+vault): merged `feat/skills-manager-ux` (`9875639`) + `feat/vault-manager-ux` (`eedeb66`) into `master` (`f5d3d4c`):
   - Interactive Skills Studio (`9875639`): Create/Edit/Delete/Import-Export `SKILL.md`, On/Off toggle in `skills_state.json`, `/<skill-id>` slash invocation, Ask-Agent helper, Standard Settings EN i18n fix, and inline Voice Settings `< Back` pane.
   - Encrypted Vault Secret Manager (`eedeb66`): Fernet-encrypted `/api/vault` CRUD, key rotation, metadata notes, `${VAULT:KEY}` placeholder insertion/copy, zero plaintext leak.
