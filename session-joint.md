@@ -1,20 +1,21 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-28 22:46 · commit `82bceba` (master)
-> **Dirty files:** 1 · **Last commit:** Merge branch 'feat/mlai-ux-phase1' into master
-> **Tests:** 606 passed, 1 skipped
+> **Updated:** 2026-12-29 01:08 · commit `f5d3d4c` (master)
+> **Dirty files:** 1 · **Last commit:** test(vault): guard POSIX 0o600 mode check on Windows NTFS
+> **Tests:** 617 passed, 1 skipped
 <!-- HANDOFF:FACTS:END -->
 
 ## Current Status
 
-`master` at merge `82bceba` (after `f9a005c` sub-600 guardrail + `768d942` UX Phase 1) is the final 0.6.0 ship candidate:
+`master` at `f5d3d4c` (after merging `9875639` Skills Studio + `eedeb66` Vault Manager, CSS split `2b8b4f0`, ruff cleanup `87e4dbc`, and Windows NTFS test guard `f5d3d4c`) is ready to deploy as `v0.6.0`:
+- **Interactive Skills Studio** (`9875639`): Create/Edit/Delete/Import-Export `SKILL.md`, On/Off toggle in `skills_state.json`, `/<skill-id>` slash invocation, Ask-Agent helper, Standard Settings EN i18n fix, and inline Voice Settings `< Back` pane (`web/css/voice_settings.css` split out in `2b8b4f0`).
+- **Encrypted Vault Secret Manager** (`eedeb66`): Fernet-encrypted `/api/vault` CRUD, key rotation, metadata notes, `${VAULT:KEY}` placeholder insertion/copy, zero plaintext leak (`tests/test_vault_crud_ux.py`).
 - **UX Phase 1** (`768d942`): Fit/Phone/Tablet/Desktop preview viewport with Scale% badge (`web/js/preview_viewport.js`, `web/css/ux_pack1.css`), <=560px single-row mobile topbar, rich bilingual `+` menus, `files_ops.js` split into `files_ops_dialogs.js`.
 - **UX Phase 2** (`dc93a76`): `GET/POST /api/settings/agent` for default work mode/worker + worker-router model, Settings auto-save (600 ms debounced), `providers_standard.js` split from `providers_ui.js`.
 - **TUI Workspace Switching** (`5b09af8`): live local & SSH session workspace binding via `/workspace` (`par/workspace_api.py`, `par/tui/actions.py`).
 - **Mobile Connectivity** (`ff3bf9f`): Android `usesCleartextTraffic` via `expo-build-properties` + remote URL query/hash stripping.
-- **Repo-wide `< 600`-line modularization** (`f9a005c`): `shared_turn.py` and test suites split; **0 violations** across all 408 tracked `.py`/`.js`/`.ts`/`.tsx`/`.css` files (excluding `web/js/locales/en.js`).
-- Tests: `tests/test_ux_pack1.py`, `tests/test_ux_pack2_agent.py`, `tests/test_par_tui_workspace.py`, `tests/test_session_workspace_turns.py`, `tests/test_voice_channel_notes.py`, `tests/test_voice_channel_regressions.py`.
+- **Repo-wide `< 600`-line modularization**: **0 violations** across all 421 tracked `.py`/`.js`/`.ts`/`.tsx`/`.css` files (excluding `web/js/locales/en.js`).
 
 Previous status: `feat/par-cli-ux` (`554574b`) is merged into `master` (`v0.6.0`), along with the mobile remote-URL connection fix.
 
@@ -24,25 +25,24 @@ Previous status: `feat/par-cli-ux` (`554574b`) is merged into `master` (`v0.6.0`
 
 ## Verification
 
-- `node scripts/run_py.js .tmp/check_lines.py` — 408 tracked files checked, `VIOLATIONS_GE_600: []`.
-- `node scripts/run_py.js -m pytest -q` — 606 passed, 1 skipped (master `82bceba`, 2026-12-28).
-- `ruff check par` — all checks passed.
+- Repo-wide `< 600`-line gate — 421 tracked files checked, `VIOLATIONS_GE_600: []`.
+- `node scripts/run_py.js -m pytest -q` — 617 passed, 1 skipped, 2 warnings (master `f5d3d4c`, 2026-12-29).
+- `ruff check par app/skills app/core/vault.py app/api/routes/skills.py app/api/routes/vault.py` — all checks passed.
 - `npm --prefix desktop run check && npm --prefix desktop test` — 21 files checked, 75 passed.
 - `npm --prefix mobile run typecheck && npm --prefix mobile test -- --ci` — tsc clean, 5 suites / 57 passed.
-- `cd mobile && npx expo export --platform web` — exported `dist`.
-- `npm run version:check` — all targets match `0.6.0`.
+- `npm run version:check` — all 7 targets match `0.6.0`.
 
 ## Do First
 
-1. Rebuild standalone mobile apps (EAS) so the `expo-build-properties` cleartext config lands in the APK; confirm remote URL connect on a real phone.
-2. Run the TUI by hand against a dev server (`python -m par` on a TTY) and verify live `/workspace` switching for local and SSH sessions.
-3. Run `./deploy/deploy_lightsail.sh` on `dice-lab` and verify `/api/health` reports the pushed `git_sha`, `/mobile/` serves the fresh export, and `noneit-agent.service` stays active.
+1. Run `./deploy/deploy_lightsail.sh` on `dice-lab` and verify `noneit-agent.service` stays `active (running)`, `GET /api/health` reports `status: "ok"`, `version: "0.6.0"`, and the new `git_sha`, and `/ui/` returns `200 OK`.
+2. Smoke-test Skills Studio (`/api/skills`) and Vault Manager (`/api/vault`) against the live server.
+3. Rebuild standalone mobile apps (EAS) so the `expo-build-properties` cleartext config lands in the APK; confirm remote URL connect on a real phone.
 
 ## Issues / Limits
 
 - `textual` is declared in `pyproject.toml`, not `requirements.txt`.
 - Android standalone APKs built before `ff3bf9f` still block plain `http://`; rebuild to pick up `usesCleartextTraffic` via `expo-build-properties`.
-- Repo-wide `< 600`-line compliance: 0 violations across all 408 tracked code/CSS files (only `web/js/locales/en.js` is exempt as the flat i18n dictionary).
+- Repo-wide `< 600`-line compliance: 0 violations across all 421 tracked code/CSS files (only `web/js/locales/en.js` is exempt as the flat i18n dictionary).
 - Local untracked `handoff-report.md` and ignored `scripts/deploy.{ps1,sh}` remain on the workstation only.
 
 ## Backlog
@@ -53,6 +53,10 @@ Previous status: `feat/par-cli-ux` (`554574b`) is merged into `master` (`v0.6.0`
 
 ## Changelog
 
+- 2026-12-29 feat(skills+vault): merged `feat/skills-manager-ux` (`9875639`) + `feat/vault-manager-ux` (`eedeb66`) into `master` (`f5d3d4c`):
+  - Interactive Skills Studio (`9875639`): Create/Edit/Delete/Import-Export `SKILL.md`, On/Off toggle in `skills_state.json`, `/<skill-id>` slash invocation, Ask-Agent helper, Standard Settings EN i18n fix, and inline Voice Settings `< Back` pane.
+  - Encrypted Vault Secret Manager (`eedeb66`): Fernet-encrypted `/api/vault` CRUD, key rotation, metadata notes, `${VAULT:KEY}` placeholder insertion/copy, zero plaintext leak.
+  - Split `web/css/voice_settings.css` (`2b8b4f0`) to keep `settings_extra.css` < 600 lines; removed 2 unused imports in `app/skills/store.py` (`87e4dbc`); guarded POSIX `0o600` stat assertion on Windows NTFS (`f5d3d4c`).
 - 2026-12-28 final ship: merged `f9a005c` + `768d942` into `master`:
   - UX Phase 1 (`768d942`): Fit/Phone/Tablet/Desktop preview + Scale% badge, <=560px single-row mobile topbar, rich bilingual `+` menus, `files_ops.js` split.
   - UX Phase 2 (`dc93a76`): `/api/settings/agent` Default Mode/Worker + Settings auto-save + `providers_standard.js` split.
