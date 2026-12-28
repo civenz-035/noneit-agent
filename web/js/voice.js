@@ -40,6 +40,7 @@ export {
 const NO_SPEECH_MS = 10000;
 const ERROR_RESET_MS = 5000;
 const LIVE_RESUME_MS = 250;
+const FALLBACK_NOTICE_MS = 4500;
 
 class VoiceController extends EventTarget {
   constructor() {
@@ -83,6 +84,8 @@ class VoiceController extends EventTarget {
     this.label = null;
     this.onTranscript = null;
     this.onNotice = null;
+    this.noticeTimer = null;
+    this.noticeRestore = null;
   }
 
   // ------------------------------------------------------------- lifecycle
@@ -258,8 +261,53 @@ class VoiceController extends EventTarget {
     if (this.label) this.label.textContent = label;
   }
 
-  notify(message) {
+  notify(message, options = {}) {
+    if (options && options.kind === "info") {
+      this.showFallbackNotice(message, options.autoDismissMs || FALLBACK_NOTICE_MS);
+      return;
+    }
     if (typeof this.onNotice === "function") this.onNotice(message);
+  }
+
+  /** Calm, auto-dismissing pill for graceful switches such as browser voice. */
+  showFallbackNotice(fullMessage, duration) {
+    const status = document.querySelector("#status");
+    if (!status) return;
+    if (!this.noticeRestore) {
+      this.noticeRestore = {
+        textContent: status.textContent,
+        className: status.className,
+        title: status.getAttribute("title"),
+      };
+    }
+    const lang =
+      window.PARI18n && typeof window.PARI18n.getLang === "function"
+        ? window.PARI18n.getLang()
+        : document.documentElement.lang || "th";
+    const isEnglish = String(lang).toLowerCase().startsWith("en");
+    const label = isEnglish ? "Using browser voice" : "ใช้เสียงเบราว์เซอร์";
+    const tooltip = isEnglish
+      ? "Server audio unavailable — switched to browser voice automatically"
+      : "สลับมาใช้ระบบเสียงของเบราว์เซอร์อัตโนมัติ";
+    window.clearTimeout(this.noticeTimer);
+    status.textContent = label;
+    status.classList.add("info");
+    status.title = tooltip;
+    status.setAttribute("aria-live", "polite");
+    this.noticeTimer = window.setTimeout(() => {
+      this.noticeTimer = null;
+      const restore = this.noticeRestore;
+      this.noticeRestore = null;
+      if (!status.classList.contains("info") || status.textContent !== label) return;
+      if (restore) {
+        status.textContent = restore.textContent;
+        status.className = restore.className;
+        if (restore.title === null) status.removeAttribute("title");
+        else status.title = restore.title;
+      } else {
+        status.classList.remove("info");
+      }
+    }, duration);
   }
 
   isActive() {

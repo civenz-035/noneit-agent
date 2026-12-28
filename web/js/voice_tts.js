@@ -57,7 +57,9 @@ export class TtsMethods {
           this.finishSpeech(text);
           return;
         }
-        this.notify(t("เสียงจากเซิร์ฟเวอร์ใช้ไม่ได้ — ใช้เสียงเบราว์เซอร์แทน"));
+        this.notify(t("เสียงจากเซิร์ฟเวอร์ใช้ไม่ได้ — ใช้เสียงเบราว์เซอร์แทน"), {
+          kind: "info",
+        });
         if (this.supportedTts) this.speakBrowser(text);
         else this.finishSpeech(text);
       });
