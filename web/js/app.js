@@ -36,6 +36,7 @@ import {
 } from "./sessions.js";
 import {
   hasToolList,
+  closeChannelModal,
   closePromptModal,
   closeSettingsModal,
   closeVoiceModal,
@@ -44,6 +45,7 @@ import {
   loadPromptFiles,
   loadTools,
   loadVoiceSettings,
+  openChannelModal,
   openPromptModal,
   openSettingsModal,
   openVoiceModal,
@@ -356,6 +358,7 @@ function bind() {
     if (event.key !== "Escape") return;
     closePromptModal();
     closeSettingsModal();
+    closeChannelModal();
     closeVoiceModal();
     closeMenus();
     closeApprovals();
@@ -436,6 +439,11 @@ function bind() {
   $("#voice-back").addEventListener("click", () => {
     closeVoiceModal();
     $("#voice-settings-open")?.focus({ preventScroll: true });
+  });
+  $("#whatsapp-open").addEventListener("click", openChannelModal);
+  $("#channel-back").addEventListener("click", () => {
+    closeChannelModal();
+    $("#whatsapp-open")?.focus({ preventScroll: true });
   });
   $("#voice-rate").addEventListener("input", updateVoiceLabels);
   $("#voice-rate").addEventListener("change", (event) => {
