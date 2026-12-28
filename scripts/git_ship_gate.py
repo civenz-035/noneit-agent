@@ -155,8 +155,11 @@ def run_gate(repo_root: Path, full: bool = False) -> int:
     # d) Version parity & fast lint
     if not run_step("version:check", ["node", "scripts/version_sync.js", "--check"], repo_root):
         return 1
-    if not run_step("ruff check par", ["ruff", "check", "par"], repo_root):
-        return 1
+    if shutil.which("ruff"):
+        if not run_step("ruff check par", ["ruff", "check", "par"], repo_root):
+            return 1
+    else:
+        print("[gate] SKIP ruff check par (ruff not installed)")
 
     # e) Full cross-stack suites
     if full:
