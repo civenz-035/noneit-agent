@@ -91,7 +91,9 @@ def create_default_registry(
     registry.register(WebSearchTool())
     registry.register(FetchPageTool())
     registry.register(ProposeUIVariantsTool())
-    registry.register(OpenPreviewTool(workspace_root=root))
+    registry.register(
+        OpenPreviewTool(workspace_root=root, workspace_backend=workspace_backend)
+    )
     resolved_ssot = resolve_ssot_dir(ssot_dir)
     if (resolved_ssot / "bootstrap" / "nodes").is_dir():
         registry.register(RemoteNodesTool(ssot_dir=resolved_ssot))

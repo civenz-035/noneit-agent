@@ -20,6 +20,7 @@ from app.api.routes import (
     shared_events,
     shared_sessions,
     attachments,
+    preview_file,
     ui_proposals,
     updates as updates_routes,
     vault,
@@ -101,6 +102,7 @@ app.include_router(workspace_nodes_admin.router, prefix="/api")
 app.include_router(workspace_ops.router, prefix="/api")
 app.include_router(workspace_attach.router, prefix="/api")
 app.include_router(attachments.router, prefix="/api")
+app.include_router(preview_file.router, prefix="/api")
 app.include_router(workspace_preview.router, prefix="/api")
 app.include_router(workspace_preview_fix.router, prefix="/api")
 app.include_router(workspace_preview_projects.router, prefix="/api")

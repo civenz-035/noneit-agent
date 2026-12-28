@@ -78,6 +78,8 @@
       viewport.dataset.device = state.device;
       viewport.dataset.scale = String(state.scale);
     }
+    const drawer = $("#preview-drawer");
+    if (drawer) drawer.classList.toggle("has-live-app-url", Boolean(state.appUrl));
   }
 
   function initViewport() {
@@ -99,24 +101,19 @@
 
   // Exported for the Phase 3 inspect layer.
   function getViewportTransformState() {
-    const viewport = $("#preview-app-viewport");
-    const frame = $("#preview-app-frame");
     const api = viewportApi();
-    const vs = api && api.getState ? api.getState() : null;
-    const deviceKey = (vs && vs.device) || state.device;
-    const device = DEVICES[deviceKey] || DEVICES.desktop;
-    const box = frame ? frame.getBoundingClientRect() : null;
+    const base = api && api.getTransformState ? api.getTransformState() : {};
     return {
-      device: deviceKey,
-      mode: (vs && vs.mode) || state.viewportMode || "fit",
-      deviceWidth: (vs && vs.width) || device.width || (box ? box.width : 0),
-      deviceHeight: (vs && vs.height) || device.height || (box ? box.height : 0),
-      scale: vs && vs.scale != null ? vs.scale : state.scale,
+      device: base.device,
+      mode: base.mode,
+      deviceWidth: base.deviceWidth || 0,
+      deviceHeight: base.deviceHeight || 0,
+      scale: base.scale != null ? base.scale : state.scale,
+      viewportRect: base.viewportRect || null,
+      frameRect: base.frameRect || null,
+      transformOrigin: base.transformOrigin || "top center",
       inspect: state.inspect,
       fullscreen: state.fullscreen,
-      viewportRect: viewport ? viewport.getBoundingClientRect() : null,
-      frameRect: box,
-      transformOrigin: "top center",
     };
   }
 
@@ -555,6 +552,10 @@
     // Workspace switched elsewhere (files.js "open folder"): rediscover.
     document.addEventListener("par:workspaceroot", () => {
       discover();
+    });
+    document.addEventListener("par:preview-proposal-change", () => {
+      syncPanelSolo();
+      requestAnimationFrame(fitDevice);
     });
   }
 

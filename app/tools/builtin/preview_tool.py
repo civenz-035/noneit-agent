@@ -1,12 +1,14 @@
 """Builtin tool for pushing a workspace HTML file or local URL to the Web UI Preview panel."""
+import posixpath
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 from urllib.parse import urlparse
 
 from pydantic import BaseModel, Field
 
-from app.api.routes.workspace_preview import set_preview_override
+from app.api.routes.workspace_preview import _static_url, set_preview_override
 from app.config import get_settings
+from app.workspace.preview_projects import backend_workspace_key
 from app.security.policy import RiskLevel
 from app.tools.base import BaseTool
 
@@ -46,13 +48,54 @@ class OpenPreviewTool(BaseTool):
     args_schema = OpenPreviewArgs
     risk_level = RiskLevel.READ_ONLY
 
-    def __init__(self, workspace_root: Optional[Path] = None) -> None:
+    def __init__(
+        self,
+        workspace_root: Optional[Path] = None,
+        workspace_backend: Optional[Any] = None,
+    ) -> None:
         self._workspace_root = workspace_root
+        self._workspace_backend = workspace_backend
+
+    async def _run_remote(self, raw: str, title: Optional[str]) -> Optional[str]:
+        backend = self._workspace_backend
+        if backend is None or getattr(backend, "kind", "local") == "local":
+            return None
+        key = backend_workspace_key(backend)
+        if _is_http_url(raw):
+            display = (title or "").strip() or urlparse(raw).netloc
+            entry = set_preview_override(key, name=display, url=raw, source="agent")
+            return (
+                f"Opened '{entry['name']}' in the Web UI Preview panel ({entry['url']}). "
+                "The user can view it directly in the Preview tab."
+            )
+        if "://" in raw:
+            return "Error: only http:// and https:// URLs or workspace-relative file paths are supported."
+        cleaned = raw.replace("\\", "/").lstrip("/")
+        rel = posixpath.normpath(cleaned) if cleaned else ""
+        if not rel or rel in (".", "..") or rel.startswith("../") or Path(raw).is_absolute():
+            return "Error: target file path must be relative to the workspace root."
+        try:
+            st = await backend.stat(rel)
+        except Exception:
+            st = None
+        if st is None or not st.exists or not st.is_file:
+            return f"Error: file '{rel}' does not exist in the workspace."
+        display = (title or "").strip() or posixpath.basename(rel)
+        url = _static_url(key, rel, token_mode=True)
+        entry = set_preview_override(key, name=display, url=url, path=rel, source="agent")
+        return (
+            f"Opened '{entry['name']}' ({rel}) in the Web UI Preview panel. "
+            "The user can view it directly in the Preview tab."
+        )
 
     async def run(self, target: str, title: Optional[str] = None) -> str:
         raw = target.strip()
         if not raw:
             return "Error: target is required."
+
+        remote_result = await self._run_remote(raw, title)
+        if remote_result is not None:
+            return remote_result
 
         root = (
             self._workspace_root

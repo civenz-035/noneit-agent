@@ -68,12 +68,14 @@
 
   // ------------------------------------------------------------ iframe
 
-  // User code is read-only: strip any script tags it carries. Only the
-  // Tailwind CDN script we inject runs, inside the sandboxed iframe.
+  // User code is read-only: strip scripts, inline handlers and javascript:
+  // URLs so the same-origin preview cannot reach the app.
   function sanitizeCode(code) {
     return String(code || "")
       .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "")
-      .replace(/<script\b[^>]*\/?>/gi, "");
+      .replace(/<script\b[^>]*\/?>/gi, "")
+      .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+      .replace(/javascript:/gi, "");
   }
 
   function renderInIframe(codeContent, theme) {
@@ -82,8 +84,9 @@
     const dark = theme !== "light";
     const bg = dark ? "#0b0b0b" : "#ffffff";
     const fg = dark ? "#ececec" : "#1c1c1e";
-    // sandbox="allow-scripts" without allow-same-origin gives the iframe an
-    // opaque origin: its scripts (Tailwind CDN) run, but cannot reach the app.
+    // Variant scripts are stripped by sanitizeCode, leaving only our injected
+    // Tailwind script; allow-same-origin lets PARInspector read this document.
+    iframe.setAttribute("sandbox", "allow-scripts allow-same-origin");
     iframe.srcdoc = `<!DOCTYPE html>
 <html data-theme="${dark ? "dark" : "light"}">
 <head>
@@ -221,6 +224,46 @@ ${sanitizeCode(codeContent)}
     }
   }
 
+  function syncFilePreviewState(active) {
+    const drawer = $("#preview-drawer");
+    if (drawer) {
+      drawer.classList.toggle("has-file-preview", active);
+      if (!active) drawer.classList.remove("show-app-preview");
+    }
+    document.dispatchEvent(
+      new CustomEvent("par:preview-proposal-change", { detail: { active } })
+    );
+    scheduleViewportFit();
+  }
+
+  function scheduleViewportFit() {
+    const api = window.PARPreviewViewport;
+    if (api && typeof api.fit === "function") requestAnimationFrame(() => api.fit());
+  }
+
+  function ensureAppSwitcher() {
+    const bar = $("#preview-app .preview-app-bar");
+    if (!bar || $("#preview-app-switch")) return;
+    const btn = document.createElement("button");
+    btn.id = "preview-app-switch";
+    btn.type = "button";
+    btn.className = "preview-app-btn preview-app-switch";
+    btn.textContent = "App";
+    btn.title = t("App preview");
+    btn.setAttribute("aria-expanded", "false");
+    btn.addEventListener("click", () => {
+      const drawer = $("#preview-drawer");
+      if (!drawer) return;
+      const open = drawer.classList.toggle("show-app-preview");
+      btn.setAttribute("aria-expanded", String(open));
+      btn.textContent = open ? t("ปิด") : "App";
+      scheduleViewportFit();
+    });
+    const name = $("#preview-app-name");
+    if (name && name.parentNode) name.parentNode.insertBefore(btn, name.nextSibling);
+    else bar.appendChild(btn);
+  }
+
   function renderState() {
     const empty = $("#preview-empty");
     const content = $("#preview-content");
@@ -233,12 +276,14 @@ ${sanitizeCode(codeContent)}
       if (content) content.hidden = true;
       if (target) target.textContent = "—";
       if (clear) clear.hidden = true;
+      syncFilePreviewState(false);
       updateFeedbackState();
       return;
     }
 
     if (empty) empty.hidden = true;
     if (content) content.hidden = false;
+    syncFilePreviewState(true);
     if (target) {
       target.textContent = t("เป้าหมาย: {path}", {
         path: preview.proposal.target_file_path || "—",
@@ -392,6 +437,7 @@ ${sanitizeCode(codeContent)}
   window.PARPreview = {
     init() {
       bind();
+      ensureAppSwitcher();
       renderState();
       startPolling();
       poll();

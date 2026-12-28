@@ -505,11 +505,20 @@
     providers[id] = provider;
   }
 
+  function resolvePreviewTarget(provider) {
+    const iframe = provider.getIframe ? provider.getIframe() : null;
+    if (!iframe || iframe.id !== "preview-app-iframe") return iframe;
+    if (provider.getUrl && provider.getUrl()) return iframe;
+    const content = document.getElementById("preview-content");
+    const frame = document.getElementById("preview-iframe");
+    return content && !content.hidden && frame ? frame : iframe;
+  }
+
   function start(id) {
     const provider = providers[id];
     if (!provider) return false;
     if (state.active) stop();
-    const iframe = provider.getIframe ? provider.getIframe() : null;
+    const iframe = id === "preview" ? resolvePreviewTarget(provider) : provider.getIframe ? provider.getIframe() : null;
     const doc = getSameOriginDoc(iframe);
     if (!doc) {
       toast(t("ตรวจสอบได้เฉพาะหน้า same-origin หรือ localhost ที่ผ่าน proxy"), "error");
