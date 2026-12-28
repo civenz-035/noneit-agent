@@ -113,7 +113,7 @@
                   class: "std-env",
                   text: `${item.env}${item.restart ? " (restart)" : ""}`,
                 }),
-                h("span", { class: "std-help", text: item.help }),
+                h("span", { class: "std-help", text: item.help, "data-i18n": item.help }),
               ]),
               control,
             ]);
@@ -121,7 +121,7 @@
 
           cards.push(
             h("div", { class: "std-group-card" }, [
-              h("h4", { class: "std-group-title", text: groupName }),
+              h("h4", { class: "std-group-title", text: groupName, "data-i18n": groupName }),
               ...rows,
             ])
           );
@@ -148,6 +148,9 @@
             text: "Settings marked (restart) apply after restarting the app.",
           })
         );
+        if (window.PARI18n && typeof window.PARI18n.apply === "function") {
+          window.PARI18n.apply(pane);
+        }
       }
 
       return { loadOverview, renderOverview };

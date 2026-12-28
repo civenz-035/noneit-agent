@@ -234,21 +234,25 @@ export function updateVoiceLabels() {
   }
 }
 
+function setChannelsView(view) {
+  const home = $("#channels-home");
+  const voiceView = $("#voice-settings-view");
+  if (!home || !voiceView) return;
+  const showVoice = view === "voice";
+  home.hidden = showVoice;
+  voiceView.hidden = !showVoice;
+}
+
 export function openVoiceModal() {
   closeMenus();
-  closeSettingsModal();
-  const modal = $("#voice-modal");
-  if (!modal) return;
-  modal.hidden = false;
-  document.body.classList.add("modal-open");
+  openSettingsModal("channels");
+  setChannelsView("voice");
   loadVoiceSettings();
+  $("#voice-back")?.focus({ preventScroll: true });
 }
 
 export function closeVoiceModal() {
-  const modal = $("#voice-modal");
-  if (!modal || modal.hidden) return;
-  modal.hidden = true;
-  document.body.classList.remove("modal-open");
+  setChannelsView("home");
 }
 
 export async function loadVoiceSettings() {
@@ -338,6 +342,7 @@ export function selectSettingsTab(tabId, { showDetail = true } = {}) {
   for (const pane of document.querySelectorAll("[data-settings-pane]")) {
     pane.hidden = pane.dataset.settingsPane !== tabId;
   }
+  if (tabId === "channels") setChannelsView("home");
   document.querySelector(".settings-modal-card")?.classList.toggle("is-detail", showDetail);
   if (tabId === "skills") {
     loadSkillsStudio();

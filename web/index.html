@@ -477,77 +477,6 @@
       </div>
     </div>
 
-    <div class="modal" id="voice-modal" hidden>
-      <div class="modal-card voice-modal-card" role="dialog" aria-modal="true" aria-labelledby="voice-modal-title">
-        <div class="modal-head">
-          <div>
-            <h2 id="voice-modal-title" data-i18n="ตั้งค่าเสียง (Voice)">ตั้งค่าเสียง (Voice)</h2>
-            <p class="muted tiny" data-i18n="ปรับรูปแบบเสียง ความเร็ว โทนเสียงทุ้ม-แหลม และคำเรียก">ปรับรูปแบบเสียง ความเร็ว โทนเสียงทุ้ม-แหลม และคำเรียก</p>
-          </div>
-          <button id="voice-close" class="icon-btn ghost" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
-        </div>
-        <div class="voice-panel">
-          <label class="switch">
-            <input id="voice-enabled" type="checkbox" checked />
-            <span data-i18n="เปิดโหมดเสียง (Voice)">เปิดโหมดเสียง (Voice)</span>
-          </label>
-          <div class="voice-grid">
-            <label class="field">
-              <span data-i18n="เสียงพูด">เสียงพูด</span>
-              <select id="voice-gender">
-                <option value="female" data-i18n="ผู้หญิง">ผู้หญิง</option>
-                <option value="male" data-i18n="ผู้ชาย">ผู้ชาย</option>
-              </select>
-            </label>
-            <label class="field">
-              <span data-i18n="เสียงบนเว็บ">เสียงบนเว็บ</span>
-              <select id="voice-engine">
-                <option value="browser" data-i18n="เบราว์เซอร์">เบราว์เซอร์</option>
-                <option value="server" data-i18n="เซิร์ฟเวอร์">เซิร์ฟเวอร์</option>
-              </select>
-            </label>
-            <label class="field">
-              <span data-i18n="ตอบกลับ WhatsApp">ตอบกลับ WhatsApp</span>
-              <select id="voice-whatsapp-reply">
-                <option value="text" data-i18n="ข้อความ">ข้อความ</option>
-                <option value="voice" data-i18n="เสียง">เสียง</option>
-                <option value="both" data-i18n="ทั้งคู่">ทั้งคู่</option>
-              </select>
-            </label>
-            <label class="field">
-              <span data-i18n="คำเรียก (คั่นด้วย ,)">คำเรียก (คั่นด้วย ,)</span>
-              <input id="voice-wake-word" class="wide" type="text" value="cupid, คิวปิด" placeholder="cupid, คิวปิด" />
-            </label>
-          </div>
-          <label class="range-field">
-            <div class="range-head">
-              <span data-i18n="ความเร็วเสียงพูด">ความเร็วเสียงพูด</span>
-              <span id="voice-rate-val" class="muted tiny">1.00x</span>
-            </div>
-            <input id="voice-rate" type="range" min="0.6" max="1.6" step="0.05" value="1" />
-          </label>
-          <label class="range-field">
-            <div class="range-head">
-              <span data-i18n="โทนเสียง (ทุ้มต่ำ ↔ แหลมใส)">โทนเสียง (ทุ้มต่ำ ↔ แหลมใส)</span>
-              <span id="voice-pitch-val" class="muted tiny" data-i18n="1.00x · ปกติ">1.00x · ปกติ</span>
-            </div>
-            <input id="voice-pitch" type="range" min="0.65" max="1.35" step="0.05" value="1" />
-          </label>
-          <label class="switch">
-            <input id="voice-wake-enabled" type="checkbox" />
-            <span data-i18n="เปิดโหมดรอคำเรียก (Wake word)">เปิดโหมดรอคำเรียก (Wake word)</span>
-          </label>
-        </div>
-        <div class="modal-foot">
-          <span id="voice-meta" class="muted tiny" data-i18n="บันทึกอัตโนมัติ">บันทึกอัตโนมัติ</span>
-          <div class="modal-actions">
-            <button id="voice-reset-btn" class="chip-btn" type="button" data-i18n="ค่าเริ่มต้น">ค่าเริ่มต้น</button>
-            <button id="voice-test-btn" class="chip-btn btn-primary" type="button" data-i18n="🔊 ทดสอบเสียง">🔊 ทดสอบเสียง</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
     <div class="modal" id="settings-modal" hidden>
       <div class="modal-card settings-modal-card" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
         <div class="modal-head settings-modal-head">
@@ -842,19 +771,92 @@
             </section>
 
             <section class="settings-pane" data-settings-pane="channels" role="tabpanel" hidden>
-              <div>
-                <h3 class="settings-section-title" data-i18n="เสียงและช่องทางเชื่อมต่อ">เสียงและช่องทางเชื่อมต่อ</h3>
-                <p class="settings-section-desc" data-i18n="ตั้งค่าการพูด/ฟังเสียง และสถานะการเชื่อมต่อ WhatsApp">ตั้งค่าการพูด/ฟังเสียง และสถานะการเชื่อมต่อ WhatsApp</p>
+              <div id="channels-home">
+                <div>
+                  <h3 class="settings-section-title" data-i18n="เสียงและช่องทางเชื่อมต่อ">เสียงและช่องทางเชื่อมต่อ</h3>
+                  <p class="settings-section-desc" data-i18n="ตั้งค่าการพูด/ฟังเสียง และสถานะการเชื่อมต่อ WhatsApp">ตั้งค่าการพูด/ฟังเสียง และสถานะการเชื่อมต่อ WhatsApp</p>
+                </div>
+                <div class="settings-group">
+                  <button id="voice-settings-open" class="settings-action-btn" type="button">
+                    <span data-i18n="ตั้งค่าเสียง (Voice)">ตั้งค่าเสียง (Voice)</span>
+                    <span aria-hidden="true">→</span>
+                  </button>
+                  <button id="whatsapp-open" class="settings-action-btn" type="button">
+                    <span data-i18n="สถานะ WhatsApp / QR">สถานะ WhatsApp / QR</span>
+                    <span aria-hidden="true">→</span>
+                  </button>
+                </div>
               </div>
-              <div class="settings-group">
-                <button id="voice-settings-open" class="settings-action-btn" type="button">
-                  <span data-i18n="ตั้งค่าเสียง (Voice)">ตั้งค่าเสียง (Voice)</span>
-                  <span aria-hidden="true">→</span>
-                </button>
-                <button id="whatsapp-open" class="settings-action-btn" type="button">
-                  <span data-i18n="สถานะ WhatsApp / QR">สถานะ WhatsApp / QR</span>
-                  <span aria-hidden="true">→</span>
-                </button>
+              <div id="voice-settings-view" class="voice-settings-view" hidden>
+                <div class="voice-settings-head">
+                  <button id="voice-back" class="voice-back-btn" type="button" aria-label="ย้อนกลับ" data-i18n-aria-label="ย้อนกลับ">
+                    <span aria-hidden="true">‹</span>
+                    <span data-i18n="ย้อนกลับ">ย้อนกลับ</span>
+                  </button>
+                  <div>
+                    <h3 class="settings-section-title" data-i18n="ตั้งค่าเสียง (Voice)">ตั้งค่าเสียง (Voice)</h3>
+                    <p class="settings-section-desc" data-i18n="ปรับรูปแบบเสียง ความเร็ว โทนเสียงทุ้ม-แหลม และคำเรียก">ปรับรูปแบบเสียง ความเร็ว โทนเสียงทุ้ม-แหลม และคำเรียก</p>
+                  </div>
+                </div>
+                <div class="settings-group voice-panel">
+                  <label class="switch">
+                    <input id="voice-enabled" type="checkbox" checked />
+                    <span data-i18n="เปิดโหมดเสียง (Voice)">เปิดโหมดเสียง (Voice)</span>
+                  </label>
+                  <div class="voice-grid">
+                    <label class="field">
+                      <span data-i18n="เสียงพูด">เสียงพูด</span>
+                      <select id="voice-gender">
+                        <option value="female" data-i18n="ผู้หญิง">ผู้หญิง</option>
+                        <option value="male" data-i18n="ผู้ชาย">ผู้ชาย</option>
+                      </select>
+                    </label>
+                    <label class="field">
+                      <span data-i18n="เสียงบนเว็บ">เสียงบนเว็บ</span>
+                      <select id="voice-engine">
+                        <option value="browser" data-i18n="เบราว์เซอร์">เบราว์เซอร์</option>
+                        <option value="server" data-i18n="เซิร์ฟเวอร์">เซิร์ฟเวอร์</option>
+                      </select>
+                    </label>
+                    <label class="field">
+                      <span data-i18n="ตอบกลับ WhatsApp">ตอบกลับ WhatsApp</span>
+                      <select id="voice-whatsapp-reply">
+                        <option value="text" data-i18n="ข้อความ">ข้อความ</option>
+                        <option value="voice" data-i18n="เสียง">เสียง</option>
+                        <option value="both" data-i18n="ทั้งคู่">ทั้งคู่</option>
+                      </select>
+                    </label>
+                    <label class="field">
+                      <span data-i18n="คำเรียก (คั่นด้วย ,)">คำเรียก (คั่นด้วย ,)</span>
+                      <input id="voice-wake-word" class="wide" type="text" value="cupid, คิวปิด" placeholder="cupid, คิวปิด" />
+                    </label>
+                  </div>
+                  <label class="range-field">
+                    <div class="range-head">
+                      <span data-i18n="ความเร็วเสียงพูด">ความเร็วเสียงพูด</span>
+                      <span id="voice-rate-val" class="muted tiny">1.00x</span>
+                    </div>
+                    <input id="voice-rate" type="range" min="0.6" max="1.6" step="0.05" value="1" />
+                  </label>
+                  <label class="range-field">
+                    <div class="range-head">
+                      <span data-i18n="โทนเสียง (ทุ้มต่ำ ↔ แหลมใส)">โทนเสียง (ทุ้มต่ำ ↔ แหลมใส)</span>
+                      <span id="voice-pitch-val" class="muted tiny" data-i18n="1.00x · ปกติ">1.00x · ปกติ</span>
+                    </div>
+                    <input id="voice-pitch" type="range" min="0.65" max="1.35" step="0.05" value="1" />
+                  </label>
+                  <label class="switch">
+                    <input id="voice-wake-enabled" type="checkbox" />
+                    <span data-i18n="เปิดโหมดรอคำเรียก (Wake word)">เปิดโหมดรอคำเรียก (Wake word)</span>
+                  </label>
+                </div>
+                <div class="voice-settings-foot">
+                  <span id="voice-meta" class="muted tiny" data-i18n="บันทึกอัตโนมัติ">บันทึกอัตโนมัติ</span>
+                  <div class="modal-actions">
+                    <button id="voice-reset-btn" class="chip-btn" type="button" data-i18n="ค่าเริ่มต้น">ค่าเริ่มต้น</button>
+                    <button id="voice-test-btn" class="chip-btn btn-primary" type="button" data-i18n="🔊 ทดสอบเสียง">🔊 ทดสอบเสียง</button>
+                  </div>
+                </div>
               </div>
             </section>
 

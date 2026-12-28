@@ -433,9 +433,9 @@ function bind() {
     voice.setWakeConfig({ enabled: event.target.checked });
   });
   $("#voice-settings-open").addEventListener("click", openVoiceModal);
-  $("#voice-close").addEventListener("click", closeVoiceModal);
-  $("#voice-modal").addEventListener("click", (event) => {
-    if (event.target === $("#voice-modal")) closeVoiceModal();
+  $("#voice-back").addEventListener("click", () => {
+    closeVoiceModal();
+    $("#voice-settings-open")?.focus({ preventScroll: true });
   });
   $("#voice-rate").addEventListener("input", updateVoiceLabels);
   $("#voice-rate").addEventListener("change", (event) => {
