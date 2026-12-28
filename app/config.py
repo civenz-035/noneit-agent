@@ -131,6 +131,8 @@ class AppSettings:
     scheduler_db_path: Path = Path("data/scheduler.db")
     thinking_mode: str = "off"  # off | low | medium | high (sent as reasoning_effort)
     approval_mode: str = "ask"  # ask | auto_write | autopilot
+    default_mode: str = ""  # plan | brief | guided | auto (empty = derived from approval_mode)
+    default_worker: str = ""  # auto | general | researcher | coder | ... (empty = auto)
     worker_router_model: str = ""
     vision_model: str = ""
     attachments_dir: Path = Path("data/attachments")
@@ -180,6 +182,8 @@ class AppSettings:
             model_timeout_sec=float(os.getenv("MODEL_TIMEOUT_SEC", "300")),
             thinking_mode=os.getenv("THINKING_MODE", "off").strip().lower(),
             approval_mode=(os.getenv("APPROVAL_MODE", "ask").strip().lower() or "ask"),
+            default_mode=os.getenv("DEFAULT_WORK_MODE", "").strip().lower(),
+            default_worker=os.getenv("DEFAULT_WORKER", "").strip().lower(),
             worker_router_model=os.getenv("WORKER_ROUTER_MODEL", "").strip(),
             vision_model=os.getenv("VISION_MODEL", "").strip(),
             attachments_dir=Path(os.getenv("ATTACHMENTS_DIR", "data/attachments")),
