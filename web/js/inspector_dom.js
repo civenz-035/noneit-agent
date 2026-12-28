@@ -245,9 +245,16 @@
     const iframe = state.iframe;
     const info = (state.provider && state.provider.getState && state.provider.getState()) || {};
     const iframeRect = info.frameRect || info.iframeRect || iframe.getBoundingClientRect();
+    const deviceWidth = Number(info.deviceWidth) || 0;
+    const deviceHeight = Number(info.deviceHeight) || 0;
     const rawScale = info.scale != null ? info.scale : info.scaleFactor;
-    const scale = Number(rawScale) > 0 ? Number(rawScale) : 1;
-    return { iframeRect, scale };
+    let scale = Number(rawScale);
+    if (!(scale > 0)) {
+      const widthScale = deviceWidth > 0 && iframeRect ? iframeRect.width / deviceWidth : 0;
+      const heightScale = deviceHeight > 0 && iframeRect ? iframeRect.height / deviceHeight : 0;
+      scale = widthScale > 0 ? widthScale : heightScale > 0 ? heightScale : 1;
+    }
+    return { iframeRect, scale, deviceWidth, deviceHeight };
   }
 
   function screenRectFor(el) {

@@ -33,65 +33,63 @@
 
   // ------------------------------------------------------------ menu
 
+  function makeMenuItem(item, onPick) {
+    const meta = TABS[item.id];
+    if (!meta) return null;
+    const node = document.createElement("button");
+    node.type = "button";
+    node.className = "workspace-menu-item";
+    node.setAttribute("role", "menuitem");
+    node.dataset.tab = item.id;
+
+    const icon = document.createElement("span");
+    icon.className = "ux-menu-icon workspace-menu-icon";
+    icon.setAttribute("aria-hidden", "true");
+    icon.innerHTML = ICONS[meta.icon] || "";
+
+    const text = document.createElement("span");
+    text.className = "ux-menu-text";
+    const label = document.createElement("span");
+    label.className = "ux-menu-title workspace-menu-label";
+    label.dataset.i18n = item.label;
+    label.textContent = t(item.label);
+    const sub = document.createElement("span");
+    sub.className = "ux-menu-sub";
+    if (item.sub) sub.dataset.i18n = item.sub;
+    sub.textContent = item.sub ? t(item.sub) : "";
+    text.append(label, sub);
+
+    const badge = document.createElement("span");
+    badge.className = "ux-menu-kbd workspace-menu-kbd";
+    badge.textContent = item.shortcut;
+
+    node.append(icon, text, badge);
+    node.addEventListener("click", onPick);
+    return node;
+  }
+
   function renderMenu() {
     const menu = $("#workspace-menu");
-    if (!menu) return;
-    menu.replaceChildren();
-    for (const item of MENU_ITEMS) {
-      const meta = TABS[item.id];
-      if (!meta) continue;
-      const node = document.createElement("button");
-      node.type = "button";
-      node.className = "workspace-menu-item";
-      node.setAttribute("role", "menuitem");
-      node.dataset.tab = item.id;
-
-      const icon = document.createElement("span");
-      icon.className = "workspace-menu-icon";
-      icon.innerHTML = ICONS[meta.icon] || "";
-      const label = document.createElement("span");
-      label.className = "workspace-menu-label";
-      label.textContent = t(item.label);
-      node.append(icon, label);
-      const badge = document.createElement("span");
-      badge.className = "workspace-menu-kbd";
-      badge.textContent = item.shortcut;
-      node.appendChild(badge);
-      node.addEventListener("click", () => {
-        closeMenu();
-        openTab(item.id);
-      });
-      menu.appendChild(node);
+    if (menu) {
+      menu.replaceChildren();
+      for (const item of MENU_ITEMS) {
+        const node = makeMenuItem(item, () => {
+          closeMenu();
+          openTab(item.id);
+        });
+        if (node) menu.appendChild(node);
+      }
     }
 
     const moreMenu = $("#view-tab-more-menu");
     if (!moreMenu) return;
     moreMenu.replaceChildren();
     for (const item of MENU_ITEMS) {
-      const meta = TABS[item.id];
-      if (!meta) continue;
-      const node = document.createElement("button");
-      node.type = "button";
-      node.className = "workspace-menu-item";
-      node.setAttribute("role", "menuitem");
-      node.dataset.tab = item.id;
-
-      const icon = document.createElement("span");
-      icon.className = "workspace-menu-icon";
-      icon.innerHTML = ICONS[meta.icon] || "";
-      const label = document.createElement("span");
-      label.className = "workspace-menu-label";
-      label.textContent = t(item.label);
-      node.append(icon, label);
-      const badge = document.createElement("span");
-      badge.className = "workspace-menu-kbd";
-      badge.textContent = item.shortcut;
-      node.appendChild(badge);
-      node.addEventListener("click", () => {
+      const node = makeMenuItem(item, () => {
         closeMoreMenu();
         openTab(item.id);
       });
-      moreMenu.appendChild(node);
+      if (node) moreMenu.appendChild(node);
     }
   }
 
