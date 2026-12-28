@@ -38,6 +38,7 @@
     <link rel="stylesheet" href="/ui/css/noneit_theme.css?v=8" />
     <link rel="stylesheet" href="/ui/css/noneit_surfaces.css?v=8" />
     <link rel="stylesheet" href="/ui/css/composer_mode.css?v=2" />
+    <link rel="stylesheet" href="/ui/css/ux_pack1.css" />
     <script src="/ui/js/locales/en.js"></script>
     <script src="/ui/js/i18n.js?v=2"></script>
     <script src="/ui/js/theme.js"></script>
@@ -208,15 +209,33 @@
                   +
                 </button>
                 <div id="attach-menu" class="dropdown up attach-menu" hidden>
-                  <button id="attach-file" class="dropdown-action" type="button" data-i18n="แนบไฟล์จาก workspace">
-                    แนบไฟล์จาก workspace
+                  <button id="attach-file" class="dropdown-action attach-item" type="button" role="menuitem">
+                    <span class="ux-menu-icon" aria-hidden="true">📄</span>
+                    <span class="ux-menu-text">
+                      <span class="ux-menu-title" data-i18n="แนบไฟล์จาก workspace">แนบไฟล์จาก workspace</span>
+                      <span class="ux-menu-sub" data-i18n="เลือกไฟล์ในโปรเจกต์เพื่อแนบเป็น context">เลือกไฟล์ในโปรเจกต์เพื่อแนบเป็น context</span>
+                      <span class="sr-only" lang="th">แนบไฟล์จาก workspace</span>
+                    </span>
+                    <span class="ux-menu-kbd" aria-hidden="true">1</span>
                   </button>
                   <hr class="dropdown-sep" />
-                  <button id="attach-open-folder" class="dropdown-action" type="button" data-i18n="📂 เปิดโฟลเดอร์เป็น workspace…">
-                    📂 เปิดโฟลเดอร์เป็น workspace…
+                  <button id="attach-open-folder" class="dropdown-action attach-item" type="button" role="menuitem">
+                    <span class="ux-menu-icon" aria-hidden="true">📂</span>
+                    <span class="ux-menu-text">
+                      <span class="ux-menu-title" data-i18n="📂 เปิดโฟลเดอร์เป็น workspace…">📂 เปิดโฟลเดอร์เป็น workspace…</span>
+                      <span class="ux-menu-sub" data-i18n="เปิดโฟลเดอร์ในเครื่องเป็น workspace ของเซสชันนี้">เปิดโฟลเดอร์ในเครื่องเป็น workspace ของเซสชันนี้</span>
+                      <span class="sr-only" lang="th">📂 เปิดโฟลเดอร์เป็น workspace…</span>
+                    </span>
+                    <span class="ux-menu-kbd" aria-hidden="true">2</span>
                   </button>
-                  <button id="attach-open-file" class="dropdown-action" type="button" data-i18n="📄 เปิดไฟล์…">
-                    📄 เปิดไฟล์…
+                  <button id="attach-open-file" class="dropdown-action attach-item" type="button" role="menuitem">
+                    <span class="ux-menu-icon" aria-hidden="true">📎</span>
+                    <span class="ux-menu-text">
+                      <span class="ux-menu-title" data-i18n="📄 เปิดไฟล์…">📄 เปิดไฟล์…</span>
+                      <span class="ux-menu-sub" data-i18n="แนบไฟล์เดียวจากเครื่องเป็น context">แนบไฟล์เดียวจากเครื่องเป็น context</span>
+                      <span class="sr-only" lang="th">📄 เปิดไฟล์…</span>
+                    </span>
+                    <span class="ux-menu-kbd" aria-hidden="true">3</span>
                   </button>
                   <p class="dropdown-note" data-i18n="ไฟล์จะถูกส่งเป็น context ของข้อความถัดไป (สูงสุด 64KB)">ไฟล์จะถูกส่งเป็น context ของข้อความถัดไป (สูงสุด 64KB)</p>
                 </div>
@@ -945,6 +964,7 @@
     <script src="/ui/js/composer_mode.js"></script>
     <script src="/ui/js/composer.js"></script>
     <script src="/ui/js/editor.js"></script>
+    <script src="/ui/js/files_ops_dialogs.js"></script>
     <script src="/ui/js/files_ops.js"></script>
     <script src="/ui/js/files.js"></script>
     <script src="/ui/js/files_layout.js"></script>
@@ -953,6 +973,7 @@
     <script src="/ui/js/inspector_dom.js"></script>
     <script src="/ui/js/inspector.js"></script>
     <script src="/ui/js/preview_projects.js"></script>
+    <script src="/ui/js/preview_viewport.js"></script>
     <script src="/ui/js/preview_app.js"></script>
     <script src="/ui/js/channels.js"></script>
     <script src="/ui/js/scheduler.js"></script>
@@ -989,15 +1010,19 @@
                   <button id="preview-inspect" class="preview-app-btn" type="button" aria-pressed="false" data-i18n-title="ชี้คอมเมนต์หน้า Preview" title="ชี้คอมเมนต์หน้า Preview">⌖</button>
                   <button id="preview-fullscreen" class="preview-app-btn" type="button" aria-pressed="false" data-i18n-title="เต็มจอ" title="Fullscreen">⛶</button>
                   <span class="preview-app-sep" aria-hidden="true"></span>
-                  <button id="preview-device-mobile" class="preview-app-btn preview-device-btn" type="button" aria-pressed="true" data-i18n-title="มือถือ 390×844" title="Mobile 390×844">
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>
-                  </button>
-                  <button id="preview-device-tablet" class="preview-app-btn preview-device-btn" type="button" aria-pressed="false" data-i18n-title="แท็บเล็ต 820×1180" title="Tablet 820×1180">
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4.5" y="3" width="15" height="18" rx="2"/><path d="M11 18h2"/></svg>
-                  </button>
-                  <button id="preview-device-desktop" class="preview-app-btn preview-device-btn" type="button" aria-pressed="false" data-i18n-title="เดสก์ท็อป 1280×800" title="Desktop 1280×800">
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2.5" y="4" width="19" height="12.5" rx="2"/><path d="M9 20.5h6M12 16.5v4"/></svg>
-                  </button>
+                  <span id="preview-viewport-presets" class="preview-viewport-presets" role="group" data-i18n-aria-label="ขนาดหน้าจอพรีวิว" aria-label="ขนาดหน้าจอพรีวิว">
+                    <button id="preview-device-fit" class="preview-app-btn preview-device-btn" type="button" data-viewport-mode="fit" aria-pressed="true" data-i18n-title="พอดีหน้าจอ" title="Fit">⤢</button>
+                    <button id="preview-device-mobile" class="preview-app-btn preview-device-btn" type="button" data-viewport-mode="mobile" aria-pressed="false" data-i18n-title="มือถือ 390×844" title="Mobile 390×844">
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>
+                    </button>
+                    <button id="preview-device-tablet" class="preview-app-btn preview-device-btn" type="button" data-viewport-mode="tablet" aria-pressed="false" data-i18n-title="แท็บเล็ต 820×1180" title="Tablet 820×1180">
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4.5" y="3" width="15" height="18" rx="2"/><path d="M11 18h2"/></svg>
+                    </button>
+                    <button id="preview-device-desktop" class="preview-app-btn preview-device-btn" type="button" data-viewport-mode="desktop" aria-pressed="false" data-i18n-title="เดสก์ท็อป 1280×800" title="Desktop 1280×800">
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2.5" y="4" width="19" height="12.5" rx="2"/><path d="M9 20.5h6M12 16.5v4"/></svg>
+                    </button>
+                  </span>
+                  <span id="preview-scale-badge" class="preview-scale-badge" aria-live="polite">100%</span>
                   <span class="preview-app-sep" aria-hidden="true"></span>
                   <button id="preview-reload" class="preview-app-btn" type="button" data-i18n-title="โหลดใหม่" title="Reload">
                     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 5v6h-6"/></svg>

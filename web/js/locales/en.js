@@ -695,4 +695,13 @@ window.PAR_LOCALES.en = {
   "การใช้งานล่าสุด": "Recent usage",
   "ยังไม่มีการใช้งาน": "No usage yet",
   "โทเค็น": "tokens",
+  "พอดีหน้าจอ": "Fit to screen",
+  "ขนาดหน้าจอพรีวิว": "Preview viewport size",
+  "เลือกไฟล์ในโปรเจกต์เพื่อแนบเป็น context": "Pick a file in the project to attach as context",
+  "เปิดโฟลเดอร์ในเครื่องเป็น workspace ของเซสชันนี้": "Open a local folder as this session's workspace",
+  "แนบไฟล์เดียวจากเครื่องเป็น context": "Attach a single file from your device as context",
+  "ตรวจรีวิว UI และคอมเมนต์บนหน้า": "Review the UI and comment on the page",
+  "เปิดเว็บในเบราว์เซอร์ของ workspace": "Open a site in the workspace browser",
+  "เปิดเทอร์มินัลในโปรเจกต์": "Open a terminal in the project",
+  "เปิดไฟล์และโฟลเดอร์ใน workspace": "Open files and folders in the workspace",
 };

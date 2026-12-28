@@ -37,10 +37,10 @@
     terminal: { icon: "terminal", label: "เทอร์มินัล", kind: "panel" },
   };
   const MENU_ITEMS = [
-    { id: "review", label: "Review", shortcut: "CTRL ALT R" },
-    { id: "browser", label: "Browser", shortcut: "CTRL ALT B" },
-    { id: "terminal", label: "Terminal", shortcut: "CTRL ALT T" },
-    { id: "files", label: "Open file", shortcut: "CTRL ALT P" },
+    { id: "review", label: "Review", sub: "ตรวจรีวิว UI และคอมเมนต์บนหน้า", shortcut: "CTRL ALT R" },
+    { id: "browser", label: "Browser", sub: "เปิดเว็บในเบราว์เซอร์ของ workspace", shortcut: "CTRL ALT B" },
+    { id: "terminal", label: "Terminal", sub: "เปิดเทอร์มินัลในโปรเจกต์", shortcut: "CTRL ALT T" },
+    { id: "files", label: "Open file", sub: "เปิดไฟล์และโฟลเดอร์ใน workspace", shortcut: "CTRL ALT P" },
   ];
   const SHORTCUTS = { r: "review", b: "browser", t: "terminal", p: "files" };
   const DEFAULT_TABS = ["preview", "files", "review", "approvals"];

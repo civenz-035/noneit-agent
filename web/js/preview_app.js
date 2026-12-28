@@ -15,6 +15,7 @@
 
   const state = {
     device: "mobile",
+    viewportMode: "fit",
     inspect: false,
     fullscreen: false,
     appUrl: null,
@@ -55,23 +56,19 @@
 
   // ------------------------------------------------------------ layout
 
-  function fitDevice() {
-    const viewport = $("#preview-app-viewport");
-    const frame = $("#preview-app-frame");
-    if (!viewport || !frame || state.status !== "ready") return;
+  function viewportApi() {
+    return window.PARPreviewViewport || null;
+  }
 
-    const device = DEVICES[state.device];
-    const box = viewport.getBoundingClientRect();
-    const scale = Math.min(
-      1,
-      (box.width - 24) / device.width,
-      (box.height - 24) / device.height
-    );
-    viewport.classList.add("is-scaled");
-    frame.style.width = `${device.width}px`;
-    frame.style.height = `${device.height}px`;
-    frame.style.transform = `scale(${scale})`;
-    state.scale = scale;
+  function fitDevice() {
+    const api = viewportApi();
+    if (!api) return;
+    const vp = api.getState ? api.getState() : null;
+    if (vp) {
+      state.scale = vp.scale;
+      state.device = vp.device || state.device;
+    }
+    api.fit();
     syncViewportState();
   }
 
@@ -83,17 +80,38 @@
     }
   }
 
+  function initViewport() {
+    const api = viewportApi();
+    if (!api || typeof api.init !== "function") return;
+    api.init({
+      viewportEl: $("#preview-app-viewport"),
+      frameEl: $("#preview-app-frame"),
+      mode: state.viewportMode || "fit",
+      device: state.device,
+      onChange(vp) {
+        state.device = vp.device || state.device;
+        state.viewportMode = vp.mode || state.viewportMode;
+        state.scale = vp.scale;
+        syncViewportState();
+      },
+    });
+  }
+
   // Exported for the Phase 3 inspect layer.
   function getViewportTransformState() {
     const viewport = $("#preview-app-viewport");
     const frame = $("#preview-app-frame");
-    const device = DEVICES[state.device];
+    const api = viewportApi();
+    const vs = api && api.getState ? api.getState() : null;
+    const deviceKey = (vs && vs.device) || state.device;
+    const device = DEVICES[deviceKey] || DEVICES.desktop;
     const box = frame ? frame.getBoundingClientRect() : null;
     return {
-      device: state.device,
-      deviceWidth: device.width || (box ? box.width : 0),
-      deviceHeight: device.height || (box ? box.height : 0),
-      scale: state.scale,
+      device: deviceKey,
+      mode: (vs && vs.mode) || state.viewportMode || "fit",
+      deviceWidth: (vs && vs.width) || device.width || (box ? box.width : 0),
+      deviceHeight: (vs && vs.height) || device.height || (box ? box.height : 0),
+      scale: vs && vs.scale != null ? vs.scale : state.scale,
       inspect: state.inspect,
       fullscreen: state.fullscreen,
       viewportRect: viewport ? viewport.getBoundingClientRect() : null,
@@ -105,10 +123,9 @@
   function setDevice(device) {
     if (!DEVICES[device]) return;
     state.device = device;
-    ["mobile", "tablet", "desktop"].forEach((name) => {
-      const btn = $(`#preview-device-${name}`);
-      if (btn) btn.setAttribute("aria-pressed", String(name === device));
-    });
+    if (state.viewportMode && state.viewportMode !== "fit") state.viewportMode = device;
+    const api = viewportApi();
+    if (api && typeof api.setDevice === "function") api.setDevice(device);
     fitDevice();
   }
 
@@ -476,11 +493,8 @@
   // ------------------------------------------------------------ bind
 
   function destroy() {
-    if (state.observer) {
-      state.observer.disconnect();
-      state.observer = null;
-    }
-    window.removeEventListener("resize", fitDevice);
+    const api = viewportApi();
+    if (api && typeof api.destroy === "function") api.destroy();
     if (window.PARInspector && window.PARInspector.isActive() && window.PARInspector.activeId() === "preview") {
       window.PARInspector.stop();
     }
@@ -515,18 +529,8 @@
   }
 
   function bind() {
-    if (state.observer) state.observer.disconnect();
-    const viewport = $("#preview-app-viewport");
-    if (viewport && typeof ResizeObserver === "function") {
-      state.observer = new ResizeObserver(() => fitDevice());
-      state.observer.observe(viewport);
-    }
-    window.removeEventListener("resize", fitDevice);
-    window.addEventListener("resize", fitDevice);
+    initViewport();
 
-    $("#preview-device-mobile")?.addEventListener("click", () => setDevice("mobile"));
-    $("#preview-device-tablet")?.addEventListener("click", () => setDevice("tablet"));
-    $("#preview-device-desktop")?.addEventListener("click", () => setDevice("desktop"));
     $("#preview-reload")?.addEventListener("click", reload);
     $("#preview-fullscreen")?.addEventListener("click", () => toggleFullscreen());
     $("#preview-inspect")?.addEventListener("click", () => {

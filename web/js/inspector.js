@@ -534,6 +534,7 @@
     iframe.addEventListener("load", onIframeLoad);
     window.addEventListener("resize", onParentChange);
     window.addEventListener("scroll", onParentChange, true);
+    document.addEventListener("par:preview-viewport-change", onParentChange);
     document.addEventListener("keydown", onParentKeydown, true);
     return true;
   }
@@ -556,6 +557,7 @@
     if (state.iframe) state.iframe.removeEventListener("load", onIframeLoad);
     window.removeEventListener("resize", onParentChange);
     window.removeEventListener("scroll", onParentChange, true);
+    document.removeEventListener("par:preview-viewport-change", onParentChange);
     document.removeEventListener("keydown", onParentKeydown, true);
     hideHighlight();
     closePopover();
