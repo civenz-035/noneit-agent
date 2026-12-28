@@ -1,8 +1,8 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-29 01:16 · commit `6ef8f06` (master)
-> **Dirty files:** 1 · **Last commit:** feat(ci): add deterministic git_ship_gate.py and /verify-ship workflows
+> **Updated:** 2026-12-29 01:55 · commit `9881c76` (master)
+> **Dirty files:** 1 · **Last commit:** Merge branch 'feat/skills-manager-ux' (c3b51d1) into master
 > **Tests:** 621 passed, 1 skipped
 <!-- HANDOFF:FACTS:END -->
 
@@ -49,6 +49,7 @@ Previous status: `feat/par-cli-ux` (`554574b`) is merged into `master` (`v0.6.0`
 
 ## Changelog
 
+- 2026-12-29 merge: `feat/skills-manager-ux` (`c3b51d1`) into `master` (`9881c76`) — moved WhatsApp channel panel inside Settings with back button; resolved 1-line selector conflict into `web/css/voice_settings.css`.
 - 2026-12-29 feat(ci): add deterministic `scripts/git_ship_gate.py` + mirrored `/verify-ship` workflows (`6ef8f06`) with unit tests (`tests/test_git_ship_gate.py`); dogfooded `--full` (621 passed, 1 skipped).
 - 2026-12-29 feat(skills+vault): merged `feat/skills-manager-ux` (`9875639`) + `feat/vault-manager-ux` (`eedeb66`) into `master` (`f5d3d4c`):
   - Interactive Skills Studio (`9875639`): Create/Edit/Delete/Import-Export `SKILL.md`, On/Off toggle in `skills_state.json`, `/<skill-id>` slash invocation, Ask-Agent helper, Standard Settings EN i18n fix, and inline Voice Settings `< Back` pane.
