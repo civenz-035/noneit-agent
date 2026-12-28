@@ -22,6 +22,7 @@ from app.api.routes import (
     attachments,
     ui_proposals,
     updates as updates_routes,
+    vault,
     voice,
     workspace,
     workspace_attach,
@@ -112,6 +113,7 @@ app.include_router(settings_routes.router, prefix="/api")
 app.include_router(settings_providers.router, prefix="/api")
 app.include_router(settings_agent.router, prefix="/api")
 app.include_router(updates_routes.router, prefix="/api")
+app.include_router(vault.router, prefix="/api")
 app.include_router(voice.router, prefix="/api")
 app.include_router(scheduler.router, prefix="/api")
 app.include_router(ui_proposals.router, prefix="/api/agent/ui", tags=["ui-proposals"])
