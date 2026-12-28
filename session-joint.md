@@ -1,14 +1,17 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-29 01:55 · commit `9881c76` (master)
-> **Dirty files:** 1 · **Last commit:** Merge branch 'feat/skills-manager-ux' (c3b51d1) into master
-> **Tests:** 621 passed, 1 skipped
+> **Updated:** 2026-12-29 04:50 · commit `2fbf944` (master)
+> **Dirty files:** 1 · **Last commit:** Merge branch 'feat/mlai-ux-phase2' (SSH server list manager) into master
+> **Tests:** 639 passed, 1 skipped
 <!-- HANDOFF:FACTS:END -->
 
 ## Current Status
 
-`master` at `f5d3d4c` (after merging `9875639` Skills Studio + `eedeb66` Vault Manager, CSS split `2b8b4f0`, ruff cleanup `87e4dbc`, and Windows NTFS test guard `f5d3d4c`) is ready to deploy as `v0.6.0`:
+`master` at `2fbf944` (after merging Unified Preview + SSH Inspect `59faee1`, Calm Browser-Voice Pill `fa9e893`, and SSH Server List Manager `2fbf944`) is ready to deploy as `v0.6.0`:
+- **Unified Preview & Same-Origin SSH Preview** (`107b004`, `aff797a`): unified file/app preview scaling, same-origin SSH file preview route (`app/api/routes/preview_file.py`), widened TUI cancel test window (`tests/test_par_tui.py`); stray `reports/room1-unified-preview.html` removed on merge.
+- **Calm Browser-Voice Fallback Pill** (`91ba91d`): polished browser-voice fallback pill and added regression tests (`tests/test_voice_fallback_pill.py`).
+- **SSH Server List Manager** (`801508e`, `8031ad3`): search, TCP connectivity test, copy SSH command, JSON import/export, bulk delete (`web/js/settings_nodes_manage.js`, `tests/test_ssh_server_list_ui.py`).
 - **Deterministic `/verify-ship` Gatekeeper** (`6ef8f06`): `scripts/git_ship_gate.py` (190 lines) + mirrored `.opencode/commands/verify-ship.md` and `.agents/workflows/verify-ship.md` (89 lines each) + `tests/test_git_ship_gate.py` (77 lines); enforces Windows `nul` cleanup, forbidden-file/secret radar, `< 600` lines ceiling, version parity, `ruff`, and full cross-stack suites.
 - **Interactive Skills Studio** (`9875639`): Create/Edit/Delete/Import-Export `SKILL.md`, On/Off toggle in `skills_state.json`, `/<skill-id>` slash invocation, Ask-Agent helper, Standard Settings EN i18n fix, and inline Voice Settings `< Back` pane (`web/css/voice_settings.css` split out in `2b8b4f0`).
 - **Encrypted Vault Secret Manager** (`eedeb66`): Fernet-encrypted `/api/vault` CRUD, key rotation, metadata notes, `${VAULT:KEY}` placeholder insertion/copy, zero plaintext leak (`tests/test_vault_crud_ux.py`).
@@ -26,7 +29,7 @@ Previous status: `feat/par-cli-ux` (`554574b`) is merged into `master` (`v0.6.0`
 
 ## Verification
 
-- `node scripts/run_py.js scripts/git_ship_gate.py --full` — PASS (564 tracked files clean, 423 code/CSS files `< 600` lines, `version:check` `0.6.0`, `ruff` clean, `pytest` 621 passed / 1 skipped, desktop 75/75, mobile tsc clean + 5 suites / 57 passed).
+- `node scripts/run_py.js scripts/git_ship_gate.py --full` — PASS (569 tracked files clean, 428 code/CSS files `< 600` lines, `version:check` `0.6.0`, `ruff` clean, `pytest` 639 passed / 1 skipped, desktop 75/75, mobile tsc clean + 5 suites / 57 passed).
 
 ## Do First
 
@@ -49,6 +52,9 @@ Previous status: `feat/par-cli-ux` (`554574b`) is merged into `master` (`v0.6.0`
 
 ## Changelog
 
+- 2026-12-29 merge: `feat/mlai-ux-phase2` (`8031ad3`) into `master` (`2fbf944`) — SSH Server List Manager (search, TCP test, copy SSH, import/export, bulk delete); resolved adjacent-line conflict in `web/js/locales/en.js` keeping both sets of keys.
+- 2026-12-29 merge: `fix/voice-banner-and-branch-hygiene` (`91ba91d`) into `master` (`fa9e893`) — Calm Browser-Voice Pill polish and regression tests.
+- 2026-12-29 merge: `feat/room1-unified-preview` (`107b004`, `aff797a`) into `master` (`59faee1`) — Unified Preview + same-origin SSH Inspect and widened TUI cancel test window; removed stray `reports/room1-unified-preview.html`.
 - 2026-12-29 merge: `feat/skills-manager-ux` (`c3b51d1`) into `master` (`9881c76`) — moved WhatsApp channel panel inside Settings with back button; resolved 1-line selector conflict into `web/css/voice_settings.css`.
 - 2026-12-29 feat(ci): add deterministic `scripts/git_ship_gate.py` + mirrored `/verify-ship` workflows (`6ef8f06`) with unit tests (`tests/test_git_ship_gate.py`); dogfooded `--full` (621 passed, 1 skipped).
 - 2026-12-29 feat(skills+vault): merged `feat/skills-manager-ux` (`9875639`) + `feat/vault-manager-ux` (`eedeb66`) into `master` (`f5d3d4c`):
