@@ -25,9 +25,10 @@ function isPrivateHost(hostPort: string): boolean {
  * clean base URL. Private/Tailscale addresses default to http, public names to https.
  */
 export function normalizeBaseUrl(raw: string): string {
-  let value = raw.trim();
+  const trimmed = raw.trim();
+  if (!trimmed) throw new Error('Enter your server address.');
+  let value = trimmed.replace(/[?#].*$/, '').replace(/\/+$/, '');
   if (!value) throw new Error('Enter your server address.');
-  value = value.replace(/\/+$/, '');
 
   let scheme: string;
   let rest: string;

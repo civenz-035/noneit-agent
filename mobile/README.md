@@ -9,6 +9,8 @@ Expo / React Native client สำหรับเชื่อมต่อกั�
 - **Config:** `app.json`
 
 > โปรเจกต์นี้ใช้ Continuous Native Generation (ไม่มีโฟลเดอร์ `ios/` และ `android/` ใน repo) ให้ตั้งค่า native ผ่าน `app.json` และ config plugins เท่านั้น
+>
+> **Android HTTP (LAN/Tailscale):** `app.json` เปิด `usesCleartextTraffic` ผ่าน `expo-build-properties` เพื่อให้เชื่อมต่อ server `http://` ในวง LAN หรือ Tailscale ได้ ต้อง build ตัวติดตั้งใหม่หลังแก้ `app.json`
 
 ---
 
@@ -49,6 +51,8 @@ npx expo export --platform web
 จะได้โฟลเดอร์ `mobile/dist/` (base path `/mobile`, gitignored) และ FastAPI ใน `app/main.py` จะเสิร์ฟให้อัตโนมัติที่ `http://<host>:<port>/mobile/`
 
 > ถ้าเรียก `/api` ข้าม origin จาก Expo web dev server ให้ตั้งค่า `CORS_ALLOW_ORIGINS` ใน `.env` ของ backend (native iOS/Android ไม่ใช้ CORS)
+
+> ช่อง server address จะตัด `?query` และ `#hash` ที่ติดมาจาก address bar ทิ้งอัตโนมัติ (เช่น `/ui/?token=...` กลายเป็น base URL ของ server)
 
 ---
 
