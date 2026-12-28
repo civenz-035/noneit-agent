@@ -307,6 +307,28 @@ export function applyApprovalSettings(data) {
 
 let lastSettingsTrigger = null;
 
+function loadSkillsStudio() {
+  const start = () => {
+    if (window.PARSkills && typeof window.PARSkills.load === "function") {
+      window.PARSkills.load();
+    }
+  };
+  if (window.PARSkills) {
+    start();
+    return;
+  }
+  const existing = document.querySelector("script[data-par-skills-js]");
+  if (existing) {
+    existing.addEventListener("load", start, { once: true });
+    return;
+  }
+  const script = document.createElement("script");
+  script.src = "/ui/js/skills.js";
+  script.dataset.parSkillsJs = "1";
+  script.addEventListener("load", start, { once: true });
+  document.body.appendChild(script);
+}
+
 export function selectSettingsTab(tabId, { showDetail = true } = {}) {
   for (const tab of document.querySelectorAll("[data-settings-tab]")) {
     const active = tab.dataset.settingsTab === tabId;
@@ -317,6 +339,10 @@ export function selectSettingsTab(tabId, { showDetail = true } = {}) {
     pane.hidden = pane.dataset.settingsPane !== tabId;
   }
   document.querySelector(".settings-modal-card")?.classList.toggle("is-detail", showDetail);
+  if (tabId === "skills") {
+    loadSkillsStudio();
+    return;
+  }
   document.dispatchEvent(new CustomEvent("par:settingstab", { detail: { tabId, tab: tabId } }));
   if (window.PARSettingsExtra && typeof window.PARSettingsExtra.load === "function") {
     window.PARSettingsExtra.load(tabId);

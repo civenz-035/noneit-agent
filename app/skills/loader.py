@@ -1,4 +1,5 @@
 """SKILL.md loader and progressive-disclosure registry (M12)."""
+import re
 from pathlib import Path
 from typing import Any, List, Optional
 
@@ -6,11 +7,15 @@ from pydantic import BaseModel, Field
 import yaml
 
 from app.config import get_settings
+from app.skills.state import disabled_skill_ids
+
+_SLASH_SKILL_RE = re.compile(r"(?<![\w/])/([a-z0-9][a-z0-9_-]{0,63})(?![\w-])")
 
 
 class SkillMetadata(BaseModel):
     """Lightweight skill metadata injected into context for progressive disclosure."""
 
+    id: str = ""
     name: str
     description: str
     triggers: List[str] = Field(default_factory=list)
@@ -54,6 +59,16 @@ def _normalize_triggers(raw_triggers: Any) -> List[str]:
     return []
 
 
+def skill_id_from_path(skill_path: Path) -> str:
+    """Stable skill id derived from the containing folder (or file stem)."""
+    raw = (
+        skill_path.parent.name
+        if skill_path.name.lower() == "skill.md"
+        else skill_path.stem
+    )
+    return raw.strip().lower()
+
+
 def parse_skill_file(skill_path: Path) -> SkillDocument:
     """Parse a SKILL.md file into metadata + full instruction body."""
     raw_text = skill_path.read_text(encoding="utf-8")
@@ -69,9 +84,13 @@ def parse_skill_file(skill_path: Path) -> SkillDocument:
     if not description:
         first_line = next((ln.strip("# ").strip() for ln in body.splitlines() if ln.strip()), "")
         description = first_line or f"Skill '{name}'"
-    triggers = _normalize_triggers(meta.get("triggers"))
+    raw_triggers = meta.get("triggers")
+    if raw_triggers is None:
+        raw_triggers = meta.get("keywords")
+    triggers = _normalize_triggers(raw_triggers)
 
     return SkillDocument(
+        id=skill_id_from_path(skill_path),
         name=name,
         description=description,
         triggers=triggers,
@@ -83,24 +102,46 @@ def parse_skill_file(skill_path: Path) -> SkillDocument:
 class SkillRegistry:
     """Discovers SKILL.md files and serves metadata first, full content on demand."""
 
-    def __init__(self, skills_dir: Optional[Path] = None) -> None:
+    def __init__(
+        self,
+        skills_dir: Optional[Path] = None,
+        state_path: Optional[Path] = None,
+    ) -> None:
         self.skills_dir = (
             Path(skills_dir).resolve()
             if skills_dir is not None
             else get_settings().skills_dir
         )
+        self.state_path = Path(state_path).resolve() if state_path is not None else None
 
-    def discover(self) -> List[SkillDocument]:
+    def _disabled(self) -> set:
+        if self.state_path is not None:
+            import json
+
+            try:
+                data = json.loads(self.state_path.read_text(encoding="utf-8"))
+                return {str(i).lower() for i in data.get("disabled", [])}
+            except (OSError, ValueError, AttributeError):
+                return set()
+        return disabled_skill_ids()
+
+    def discover(self, include_disabled: bool = False) -> List[SkillDocument]:
         """Scan skills_dir for SKILL.md files and return sorted SkillDocuments."""
         if not self.skills_dir.exists() or not self.skills_dir.is_dir():
             return []
 
+        disabled = set() if include_disabled else self._disabled()
         docs: List[SkillDocument] = []
         seen_names: set = set()
         for candidate in sorted(self.skills_dir.rglob("SKILL.md")):
+            rel_parts = candidate.relative_to(self.skills_dir).parts[:-1]
+            if any(part.startswith(".") for part in rel_parts):
+                continue
             try:
                 doc = parse_skill_file(candidate)
             except Exception:
+                continue
+            if doc.id in disabled:
                 continue
             key = doc.name.lower()
             if key in seen_names:
@@ -110,37 +151,51 @@ class SkillRegistry:
         docs.sort(key=lambda d: d.name.lower())
         return docs
 
-    def list_skills(self) -> List[SkillMetadata]:
+    def list_skills(self, include_disabled: bool = False) -> List[SkillMetadata]:
         """Return lightweight metadata (name, description, triggers, path) only."""
         return [
             SkillMetadata(
+                id=doc.id,
                 name=doc.name,
                 description=doc.description,
                 triggers=doc.triggers,
                 path=doc.path,
             )
-            for doc in self.discover()
+            for doc in self.discover(include_disabled=include_disabled)
         ]
 
-    def get_skill(self, name: str) -> Optional[SkillDocument]:
-        """Load the full SkillDocument by name (case-insensitive)."""
+    def get_skill(
+        self, name: str, include_disabled: bool = False
+    ) -> Optional[SkillDocument]:
+        """Load the full SkillDocument by id or name (case-insensitive)."""
         target = (name or "").strip().lower()
         if not target:
             return None
-        for doc in self.discover():
-            if doc.name.lower() == target:
+        for doc in self.discover(include_disabled=include_disabled):
+            if doc.name.lower() == target or doc.id == target:
                 return doc
         return None
 
+    @staticmethod
+    def explicit_skill_ids(prompt: str) -> set:
+        """Extract /<skill-id> slash tokens from a user prompt."""
+        lowered = (prompt or "").lower()
+        return {match.lower() for match in _SLASH_SKILL_RE.findall(lowered)}
+
     def match_skills(self, prompt: str) -> List[SkillMetadata]:
-        """Return skills whose name or triggers match the user prompt."""
+        """Return skills matched by name, trigger keyword, or explicit /<id>."""
         lowered = (prompt or "").lower()
         if not lowered.strip():
             return []
+        explicit = self.explicit_skill_ids(lowered)
         matched: List[SkillMetadata] = []
         for skill in self.list_skills():
-            candidates = [skill.name.lower()] + [t.lower() for t in skill.triggers]
-            if any(token and token in lowered for token in candidates):
+            slug = re.sub(r"[^a-z0-9_-]+", "-", skill.name.lower()).strip("-")
+            is_explicit = skill.id.lower() in explicit or slug in explicit
+            candidates = [skill.name.lower(), skill.id.lower()] + [
+                t.lower() for t in skill.triggers
+            ]
+            if is_explicit or any(token and token in lowered for token in candidates):
                 matched.append(skill)
         return matched
 
@@ -152,6 +207,7 @@ class SkillRegistry:
         if not skills or max_chars <= 0:
             return ""
 
+        explicit_ids = self.explicit_skill_ids(prompt or "")
         matched_names = {s.name.lower() for s in self.match_skills(prompt or "")}
         # Put trigger-matched skills first so they are never truncated out.
         ordered = sorted(
@@ -169,4 +225,13 @@ class SkillRegistry:
             lines.append(line)
             total_chars += len(line) + 1
 
-        return "\n".join(lines) if len(lines) > 1 else ""
+        if len(lines) <= 1:
+            return ""
+
+        for doc in self.discover():
+            if doc.id not in explicit_ids:
+                continue
+            lines.append(
+                f"\n### Explicitly requested skill: /{doc.id}\n{doc.body}"
+            )
+        return "\n".join(lines)
