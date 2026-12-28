@@ -237,10 +237,26 @@ export function updateVoiceLabels() {
 function setChannelsView(view) {
   const home = $("#channels-home");
   const voiceView = $("#voice-settings-view");
-  if (!home || !voiceView) return;
+  const channelView = $("#channel-settings-view");
+  if (!home || !voiceView || !channelView) return;
   const showVoice = view === "voice";
-  home.hidden = showVoice;
+  const showChannel = view === "channel";
+  home.hidden = showVoice || showChannel;
   voiceView.hidden = !showVoice;
+  channelView.hidden = !showChannel;
+  if (!showChannel) window.PARChannels?.close?.();
+}
+
+export function openChannelModal() {
+  closeMenus();
+  openSettingsModal("channels");
+  setChannelsView("channel");
+  window.PARChannels?.open?.();
+  $("#channel-back")?.focus({ preventScroll: true });
+}
+
+export function closeChannelModal() {
+  setChannelsView("home");
 }
 
 export function openVoiceModal() {

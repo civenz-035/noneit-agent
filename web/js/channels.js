@@ -1,4 +1,4 @@
-/* WhatsApp Gateway (Baileys) status, QR viewer, and test-send modal. */
+/* WhatsApp Gateway (Baileys) status, QR viewer, and test-send panel. */
 (() => {
   // api() from core.js (an ES module) is injected by app.js via init() so
   // requests carry the bearer token; the default fallback is a plain fetch.
@@ -6,12 +6,9 @@
   const t = (text, vars) => (window.PARI18n ? window.PARI18n.t(text, vars) : text);
 
   const openBtn = document.getElementById("whatsapp-open");
-  const modal = document.getElementById("whatsapp-modal");
-  const closeBtn = document.getElementById("wa-close");
+  const view = document.getElementById("channel-settings-view");
   const refreshBtn = document.getElementById("wa-refresh");
   const resetBtn = document.getElementById("wa-reset");
-  const settingsMenu = document.getElementById("settings-menu");
-  const settingsBtn = document.getElementById("settings-btn");
 
   const badgeEl = document.getElementById("wa-badge");
   const phoneEl = document.getElementById("wa-phone");
@@ -31,9 +28,9 @@
     },
   };
 
-  if (!openBtn || !modal) return;
+  if (!openBtn || !view) return;
 
-  // Baileys rotates the QR every ~20s, so keep polling while the modal is open.
+  // Baileys rotates the QR every ~20s, so keep polling while the view is open.
   const POLL_MS = 5000;
   let pollTimer = null;
   let inFlight = false;
@@ -118,23 +115,15 @@
     }
   }
 
-  function openModal() {
-    if (settingsMenu) settingsMenu.hidden = true;
-    const settingsModal = document.getElementById("settings-modal");
-    if (settingsModal && !settingsModal.hidden) document.getElementById("settings-close")?.click();
-    if (settingsBtn) settingsBtn.setAttribute("aria-expanded", "false");
-    modal.hidden = false;
+  window.PARChannels.open = () => {
     refreshStatus();
     startPolling();
-  }
-
-  function closeModal() {
-    modal.hidden = true;
+  };
+  window.PARChannels.close = () => {
     stopPolling();
-  }
+    errorEl.textContent = "";
+  };
 
-  openBtn.addEventListener("click", openModal);
-  closeBtn?.addEventListener("click", closeModal);
   refreshBtn?.addEventListener("click", () => refreshStatus());
   resetBtn?.addEventListener("click", async () => {
     badgeEl.textContent = t("กำลังสร้าง QR ใหม่...");
@@ -154,10 +143,6 @@
       errorEl.textContent = String(err);
     }
   });
-  modal.addEventListener("click", (ev) => {
-    if (ev.target === modal) closeModal();
-  });
-
   testForm?.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const to = (toInput?.value || "").trim();
@@ -189,6 +174,6 @@
 
   // Retranslate the status badge after a language switch.
   document.addEventListener("par:langchange", () => {
-    if (!modal.hidden) refreshStatus({ silent: true });
+    if (!view.hidden) refreshStatus({ silent: true });
   });
 })();

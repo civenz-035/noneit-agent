@@ -594,7 +594,8 @@ body.modal-open > .drawer {
   }
 }
 
-.voice-settings-view .voice-panel {
+.voice-settings-view .voice-panel,
+.voice-settings-view .wa-panel {
   padding: 14px;
 }
 

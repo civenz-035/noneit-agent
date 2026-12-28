@@ -433,50 +433,6 @@
       </div>
     </div>
 
-    <div class="modal" id="whatsapp-modal" hidden>
-      <div class="modal-card wa-modal-card" role="dialog" aria-modal="true" aria-labelledby="wa-title">
-        <div class="modal-head">
-          <div>
-            <h2 id="wa-title">WhatsApp Gateway (Baileys)</h2>
-            <p class="muted tiny" data-i18n="ตรวจสถานะการเชื่อมต่อ สแกน QR Code และทดสอบส่งข้อความ">ตรวจสถานะการเชื่อมต่อ สแกน QR Code และทดสอบส่งข้อความ</p>
-          </div>
-          <button id="wa-close" class="icon-btn ghost" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
-        </div>
-        <div class="wa-panel">
-          <div class="wa-status-row">
-            <span id="wa-badge" class="wa-badge" data-i18n="กำลังตรวจสอบ...">กำลังตรวจสอบ...</span>
-            <span id="wa-phone" class="muted tiny"></span>
-          </div>
-          <p id="wa-gateway-url" class="muted tiny"></p>
-          <div id="wa-qr-wrap" class="wa-qr-box" hidden>
-            <p class="tiny" data-i18n="สแกน QR Code นี้ด้วย WhatsApp → Linked Devices">สแกน QR Code นี้ด้วย WhatsApp → Linked Devices</p>
-            <img id="wa-qr-img" alt="WhatsApp QR Code" />
-          </div>
-          <form id="wa-test-form" class="wa-test-form">
-            <label class="field">
-              <span data-i18n="ส่งข้อความทดสอบ (เบอร์/JID เช่น 66812345678)">ส่งข้อความทดสอบ (เบอร์/JID เช่น 66812345678)</span>
-              <input id="wa-to" type="text" placeholder="66812345678" autocomplete="off" />
-            </label>
-            <label class="field">
-              <span data-i18n="ข้อความ">ข้อความ</span>
-              <input id="wa-text" type="text" data-i18n-placeholder="สวัสดีจาก NoneIT Agent" placeholder="สวัสดีจาก NoneIT Agent" autocomplete="off" />
-            </label>
-            <div class="wa-test-actions">
-              <span id="wa-send-meta" class="muted tiny"></span>
-              <button id="wa-send-btn" class="chip-btn btn-primary" type="submit" data-i18n="ส่งทดสอบ">ส่งทดสอบ</button>
-            </div>
-          </form>
-        </div>
-        <div class="modal-foot">
-          <span id="wa-error" class="muted tiny"></span>
-          <div class="modal-actions">
-            <button id="wa-reset" class="chip-btn" type="button" data-i18n="ขอ QR ใหม่">ขอ QR ใหม่</button>
-            <button id="wa-refresh" class="chip-btn" type="button" data-i18n="รีเฟรชสถานะ">รีเฟรชสถานะ</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
     <div class="modal" id="settings-modal" hidden>
       <div class="modal-card settings-modal-card" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
         <div class="modal-head settings-modal-head">
@@ -855,6 +811,50 @@
                   <div class="modal-actions">
                     <button id="voice-reset-btn" class="chip-btn" type="button" data-i18n="ค่าเริ่มต้น">ค่าเริ่มต้น</button>
                     <button id="voice-test-btn" class="chip-btn btn-primary" type="button" data-i18n="🔊 ทดสอบเสียง">🔊 ทดสอบเสียง</button>
+                  </div>
+                </div>
+              </div>
+              <div id="channel-settings-view" class="voice-settings-view" hidden>
+                <div class="voice-settings-head">
+                  <button id="channel-back" class="voice-back-btn" type="button" aria-label="ย้อนกลับ" data-i18n-aria-label="ย้อนกลับ">
+                    <span aria-hidden="true">‹</span>
+                    <span data-i18n="ย้อนกลับ">ย้อนกลับ</span>
+                  </button>
+                  <div>
+                    <h3 class="settings-section-title">WhatsApp Gateway (Baileys)</h3>
+                    <p class="settings-section-desc" data-i18n="ตรวจสถานะการเชื่อมต่อ สแกน QR Code และทดสอบส่งข้อความ">ตรวจสถานะการเชื่อมต่อ สแกน QR Code และทดสอบส่งข้อความ</p>
+                  </div>
+                </div>
+                <div class="wa-panel settings-group">
+                  <div class="wa-status-row">
+                    <span id="wa-badge" class="wa-badge" data-i18n="กำลังตรวจสอบ...">กำลังตรวจสอบ...</span>
+                    <span id="wa-phone" class="muted tiny"></span>
+                  </div>
+                  <p id="wa-gateway-url" class="muted tiny"></p>
+                  <div id="wa-qr-wrap" class="wa-qr-box" hidden>
+                    <p class="tiny" data-i18n="สแกน QR Code นี้ด้วย WhatsApp → Linked Devices">สแกน QR Code นี้ด้วย WhatsApp → Linked Devices</p>
+                    <img id="wa-qr-img" alt="WhatsApp QR Code" />
+                  </div>
+                  <form id="wa-test-form" class="wa-test-form">
+                    <label class="field">
+                      <span data-i18n="ส่งข้อความทดสอบ (เบอร์/JID เช่น 66812345678)">ส่งข้อความทดสอบ (เบอร์/JID เช่น 66812345678)</span>
+                      <input id="wa-to" type="text" placeholder="66812345678" autocomplete="off" />
+                    </label>
+                    <label class="field">
+                      <span data-i18n="ข้อความ">ข้อความ</span>
+                      <input id="wa-text" type="text" data-i18n-placeholder="สวัสดีจาก NoneIT Agent" placeholder="สวัสดีจาก NoneIT Agent" autocomplete="off" />
+                    </label>
+                    <div class="wa-test-actions">
+                      <span id="wa-send-meta" class="muted tiny"></span>
+                      <button id="wa-send-btn" class="chip-btn btn-primary" type="submit" data-i18n="ส่งทดสอบ">ส่งทดสอบ</button>
+                    </div>
+                  </form>
+                </div>
+                <div class="voice-settings-foot">
+                  <span id="wa-error" class="muted tiny"></span>
+                  <div class="modal-actions">
+                    <button id="wa-reset" class="chip-btn" type="button" data-i18n="ขอ QR ใหม่">ขอ QR ใหม่</button>
+                    <button id="wa-refresh" class="chip-btn" type="button" data-i18n="รีเฟรชสถานะ">รีเฟรชสถานะ</button>
                   </div>
                 </div>
               </div>
