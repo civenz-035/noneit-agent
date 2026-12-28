@@ -1,5 +1,6 @@
 """Tests for the interactive encrypted Vault manager (API, core and UI)."""
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -62,7 +63,8 @@ def test_create_list_rotate_description_and_delete_no_plaintext_leak(tmp_path):
 
         key_file = tmp_path / "vault.json.key"
         assert key_file.is_file()
-        assert key_file.stat().st_mode & 0o777 == 0o600
+        if os.name != "nt":
+            assert key_file.stat().st_mode & 0o777 == 0o600
 
         updated = client.put("/api/vault/STRIPE_API_KEY", json={"description": "Updated note"})
         assert updated.status_code == 200
