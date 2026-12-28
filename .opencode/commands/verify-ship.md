@@ -1,112 +1,89 @@
 ---
 name: verify-ship
 description: >-
-  End-to-end PC gatekeeper workflow after remote or cloud work is pushed:
-  fetch latest commits, audit repository hygiene and version parity, run full
-  cross-platform test suites (Python, Desktop, Mobile), verify real Browser UI,
-  merge to master if needed, compact and refresh session-joint.md, commit, push,
-  and deploy to the production server. Invoke with /verify-ship [optional-branch].
+  Deterministic, non-destructive Git & Release Gatekeeper workflow.
+  Invoke with /verify-ship [branches...] [--deploy].
 ---
 
 # Verify & Ship Release Workflow (/verify-ship)
 
-Act as the Principal Release Gatekeeper on this PC. Execute Steps 1 through 7 strictly in order. Stop immediately and report exact diagnostics if any gate fails — NEVER merge, push, or deploy failing code, and NEVER overwrite uncommitted local work without protecting it first.
+Act as the Principal Release Gatekeeper. Execute steps strictly in order and stop immediately on the FIRST failure. Never merge, push, or deploy failing code.
 
-## 1. Protect Local State & Fetch Latest Pushed Work
+## Invocation Modes
 
-1. Check local working tree state first:
-   - Run 'git status -sb'.
-   - NEVER run 'git reset --hard', 'git checkout -- .', or 'git add -A'.
-   - Ensure '.gitignore' keeps local editor settings ('.vscode/') and private operational files ('/PRIVATE_OPS.md', '*.node.env', 'docs/') untracked.
-   - If tracked files have uncommitted local edits on this PC, stash them safely first with 'git stash push -m "pre-verify-ship-local"' (and inform the user in the final summary so nothing is forgotten).
-2. Fetch all remote updates:
-   - Run 'git fetch origin --prune'.
-   - Determine the target branch to verify:
-     - If the user passed a branch argument (for example '/verify-ship clean/backend-and-web'), check out and pull that remote branch ('git checkout -B <branch> origin/<branch>').
-     - If no branch argument was given, check 'git for-each-ref --sort=-committerdate refs/remotes/origin/ --count=5'. If 'origin/master' has the latest pushed commits, fast-forward local 'master' ('git checkout master && git pull --ff-only origin master'). If a newer remote feature branch was just pushed and not yet merged, ask the user to confirm whether to verify and merge that branch into 'master'.
-3. Inspect scope of changes:
-   - Run 'git log -5 --oneline' and 'git diff --stat HEAD~1..HEAD' (or 'origin/master..HEAD' when on a feature branch) to list every route, UI module, desktop/mobile file, or script touched.
+- `/verify-ship` — verify current `master`, run `git_ship_gate.py --full`, sync `session-joint.md`, push `origin/master`.
+- `/verify-ship <branch1> [branch2 ...]` — unlock full refspec, fetch all, dry-run conflict check before merging each branch (`--no-ff`) into `master`, run `git_ship_gate.py --full`, sync `session-joint.md`, push `origin/master`.
+- `/verify-ship [branches...] --deploy` — after pushing `origin/master`, run `deploy/deploy_lightsail.sh` on the production host (syncing `mobile/dist` if `mobile/` changed) and verify `/api/health` matches the pushed `git_sha`.
 
-## 2. Repository Hygiene, Module-Size & Version Parity Gate
+## Hard Safety Rules
 
-1. Privacy & Build-Artifact Audit:
-   - Check 'git ls-files PRIVATE_OPS.md ".env*" "*node.env" "docs/clean-up/*" "desktop/NoneIT-*"'.
-   - Confirm ZERO private operational files, real node env files (only '*.node.env.example' is allowed), or packaged build folders are tracked in Git.
-2. Module-Size Ceiling (< 600 Lines):
-   - Check line counts of all modified '.py', '.js', '.ts', '.tsx', and '.css' files. Confirm newly created or refactored modules stay under 600 lines (except documented exceptions 'web/index.html' and 'web/js/locales/en.js').
-3. Single-Version Alignment:
-   - Compare the version string in root 'VERSION' against root 'package.json', 'desktop/package.json', and 'mobile/package.json'.
-   - If any package manifest lags behind 'VERSION', align it cleanly before final commit.
+- NEVER run `git reset --hard`, `git clean -fd`, `git checkout -- .`, `git add .`, `git add -A`, or `git push --force`.
+- NEVER delete or modify unrelated untracked files (for example `NoneIT-ICON.jpeg` or `.tmp/`).
+- If tracked files have uncommitted local modifications before starting, STOP and report them — or safely run `git stash push -m "pre-verify-ship-auto"` (never discard!).
+- Always stage explicit file paths only.
+- Never write personal paths (such as `C:/Users/...`), tokens, `.env` values, or private IPs into `session-joint.md`.
 
-## 3. Full Cross-Platform Automated Test Suites
+## 1. Protect Local State & Unlock Remote Refspec
 
-Use 'node scripts/run_py.js' so commands work identically on Windows ('.venv/Scripts/python.exe') and Linux/WSL ('.venv/bin/python'):
+1. Inspect working tree with `git status -sb`.
+   - If tracked files are modified/staged, stop and ask or stash safely with `git stash push -m "pre-verify-ship-auto"`.
+2. Ensure full fetch refspec and fetch:
+   - `git config remote.origin.fetch "+refs/heads/*:refs/remotes/origin/*"`
+   - `git fetch origin --prune`
+3. Resolve `<MAIN_REPO_ROOT>` via `git rev-parse --path-format=absolute --git-common-dir` (parent of `.git`, fallback to current working directory).
 
-1. Backend & CLI ('app/' + 'par/'):
-   - Run 'node scripts/run_py.js -m pytest -q'.
-   - Must pass with 0 failures and 0 collection errors.
-2. Build & Web Script Syntax:
-   - Run 'npm run build'.
-   - Run 'node --check' on every modified '.js' file under 'web/js/' and 'scripts/'.
-3. Desktop Suite ('desktop/'):
-   - Run 'npm --prefix desktop run check' and 'npm --prefix desktop test'.
-   - All desktop checks and unit/contract tests must pass 100%.
-4. Mobile Suite ('mobile/'):
-   - If 'mobile/node_modules' is installed (or any file under 'mobile/' changed), run 'npx --prefix mobile tsc --noEmit' and 'npm --prefix mobile test -- --ci'.
+## 2. Dry-Run Conflict Check & Merge (When Branches Passed)
 
-STOP GATE: If any check above fails, stop here and report the exact failure output.
+1. Checkout `master` and fast-forward safely:
+   - `git checkout master && git pull --ff-only origin master`
+2. For each requested `<branch>`:
+   - Confirm `origin/<branch>` (or local `<branch>`) exists via `git rev-parse --verify`.
+   - Run a non-destructive dry-run conflict check:
+     `git merge-tree --write-tree HEAD origin/<branch>` (exit non-zero means conflict → STOP and report).
+   - Merge cleanly with:
+     `git merge --no-ff origin/<branch> -m "Merge branch '<branch>' into master"`
+3. If no branch arguments were passed, stay on `master` (fast-forwarded to `origin/master`).
 
-## 4. Real Browser UI Verification
+## 3. Run Deterministic Gatekeeper (`git_ship_gate.py --full`)
 
-1. Start a temporary local server on a free port (for example '8137' — never stop a server process you did not start yourself):
-   - 'node scripts/run_py.js -m uvicorn app.main:app --host 127.0.0.1 --port 8137' (in background).
-2. Verify 'http://127.0.0.1:8137/ui/' in a real browser (using the browser subagent if available, or Playwright/Chrome DevTools):
-   - Confirm 0 console errors and 0 unexpected failed network requests (4xx/5xx).
-   - Check both Desktop viewport (1280x800) and Mobile viewport (390x844), verifying '100dvh' layout invariants (outer page never scrolls; chat pane scrolls cleanly).
-   - Actively exercise the specific UI features touched in the pushed commits, and remove any temporary test items created during verification.
-   - Re-check console errors after interaction.
-3. Stop only the temporary port-8137 server process started in step 4.1.
+Run:
+```bash
+node scripts/run_py.js scripts/git_ship_gate.py --full
+```
 
-## 5. Merge (if Feature Branch), Update 'session-joint.md', Commit & Push
+This fails fast on the first violation in exact priority order:
+1. Windows `nul` artifact cleanup (`\\?\<repo>\nul` only; never touches other untracked files).
+2. Forbidden tracked file & secret leak radar (`.env` except `*.example`, `*node.env` except `*.example`, `PRIVATE_OPS.md`, `data/vault.json*`, `skills/zz-*`, `mobile/dist/*`, `.tmp/*`, `*.log`, personal `C:/Users/` paths in `session-joint.md`).
+3. Repo-wide `< 600` lines ceiling across all tracked `.py`, `.js` (exempting `web/js/locales/en.js`), `.ts`, `.tsx`, and `.css` files.
+4. Version parity (`node scripts/version_sync.js --check`) and `ruff check par`.
+5. Full suites: `pytest -q`, `npm --prefix desktop run check`, `npm --prefix desktop test`, `npm --prefix mobile run typecheck`, `npm --prefix mobile test -- --ci`.
 
-1. If verifying a feature branch that passed Steps 1-4:
-   - Switch to 'master' ('git checkout master && git pull --ff-only origin master') and merge the verified branch cleanly ('git merge <branch>').
-   - If any version alignment file was edited in Step 2.3, commit it cleanly with an explicit file list before updating handoff facts.
-2. Update 'session-joint.md' (hyphenated filename matching 'scripts/handoff.py'):
-   - Edit ONLY sections whose facts changed ('Current Status', 'Do First' max 3 items, 'Issues / Limits', 'Backlog', 'Changelog').
-   - Prune stale lines so the entire file stays concise (40 to 65 lines max — readable under two minutes).
-   - STRICT PRIVACY RULE: Never write personal workstation paths (such as Windows user directories), private IP addresses, credentials, or private server hostnames into 'session-joint.md'.
-3. Refresh & Verify Mechanical Handoff Facts:
-   - Run 'node scripts/run_py.js scripts/handoff.py --write --tests' (never hand-edit between 'HANDOFF:FACTS:START' and 'HANDOFF:FACTS:END').
-   - Stage ONLY 'session-joint.md' ('git add session-joint.md') and commit:
-     'git commit -m "docs(handoff): verify release and update session-joint <YYYY-MM-DD>"'
-   - Re-verify clean working-tree facts: if committing 'session-joint.md' changed the HEAD hash recorded inside 'HANDOFF:FACTS' or if 'node scripts/run_py.js scripts/handoff.py --check' reports a mismatch, follow the exact expectation of 'scripts/handoff.py --check' so '--check' exits 0 with 0 dirty files.
-4. Push verified 'master' to GitHub:
-   - Run 'git push origin master'.
+STOP GATE: On any non-zero exit, halt immediately and report the exact failure output.
 
-## 6. Deploy to Production Server & Live Smoke Check
+## 4. Refresh `session-joint.md` & Push `origin/master`
 
-1. Discover Deployment Target Safely:
-   - Read local 'PRIVATE_OPS.md' (gitignored on this PC) to get the production SSH host alias, remote project path, deploy command ('./deploy/deploy_lightsail.sh'), and live health/UI URL.
-   - If 'PRIVATE_OPS.md' is absent and the SSH target cannot be determined from local configuration, ask the user before running SSH deploy.
-2. Execute Remote Deploy:
-   - Run the deploy script on the production server over SSH.
-   - Verify from real command output:
-     a) Remote 'git pull' updated 'master' to the exact pushed commit hash.
-     b) Remote post-pull checks passed.
-     c) Systemd service ('noneit-agent') restarted cleanly and is 'active (running)'.
-     d) Health endpoint ('/api/health') returned HTTP 200 OK.
-3. Live UI Smoke Check (Non-Destructive):
-   - If the live '/ui/' URL is reachable from this PC, open it in the browser subagent to confirm 0 console errors and intact rendering on production.
-   - If deploy or health-check fails, inspect recent service logs ('sudo journalctl -u noneit-agent -n 50 -o cat') and report exact output immediately.
+1. Run `node scripts/run_py.js scripts/handoff.py --write --tests`.
+2. Update only changed sections of `session-joint.md` (`Current Status`, `Do First` max 3 items, `Issues / Limits`, `Changelog`). Keep it concise (40–70 lines) and free of personal paths/secrets.
+3. Verify `node scripts/run_py.js scripts/handoff.py --check` exits 0.
+4. Stage ONLY `session-joint.md` (`git add session-joint.md`), commit:
+   `git commit -m "docs(handoff): verify and ship <short-sha>"`
+5. Push without force: `git push origin master`.
 
-## 7. Final 7-Line Report
+## 5. Production Deploy (Only When `--deploy` Is Passed)
 
-Reply with a crisp summary based strictly on observed outputs:
-- **Verified Commit & Version:** '<short-sha>' on 'master' · version '<VERSION>'
-- **Automated Checks:** pytest count · desktop check/test count · mobile tsc/jest count
-- **Browser UI (Local):** viewports tested, console/network error counts, verified flows
-- **Handoff Check:** 'session-joint.md' line count & 'handoff.py --check' exit status
-- **Upstream Push:** 'origin/master' push status
-- **Production Deploy:** service status, deployed SHA, '/api/health' response, live UI smoke check
-- **Next 3 Priorities:** top 3 items now listed in 'session-joint.md'
+1. Read local `PRIVATE_OPS.md` (gitignored) for the SSH host alias, remote app path, and health/UI URL (do not guess if missing — ask the user).
+2. If any file under `mobile/` changed since the previous deploy, export/sync `mobile/dist/` before verifying `/mobile/`.
+3. Run `deploy/deploy_lightsail.sh` on the production host over SSH.
+4. Verify from real output:
+   - Remote `git pull` reached the pushed `master` SHA.
+   - Remote `pytest` passed.
+   - `noneit-agent.service` is `active (running)`.
+   - `GET /api/health` returns `status: "ok"`, matching `version`, and matching `git_sha`.
+   - `GET /ui/` returns HTTP `200`.
+
+## 6. Write Audit Report & Reply
+
+1. Write a plain Markdown audit report to:
+   `<MAIN_REPO_ROOT>/.tmp/handoffs/ship-<YYYYMMDD-HHMMSS>.md`
+   containing: timestamp, base & new `master` SHA, merged branches, gatekeeper results, test pass totals, push status, and deploy/health status (or `skipped` when `--deploy` omitted).
+2. Print `SAVED_HANDOFF_PATH: <exact absolute path>` on line 1 of your reply followed by a concise summary.
