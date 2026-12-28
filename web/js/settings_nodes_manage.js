@@ -40,8 +40,15 @@
     return bits.join(" · ");
   }
 
+  function statusTarget() {
+    const panel = $("#nodes-manager");
+    const managerStatus = $("#nodes-manager-status");
+    if (panel && !panel.hidden && managerStatus) return managerStatus;
+    return $("#nodes-status") || managerStatus;
+  }
+
   function setStatus(message, isError = false) {
-    const node = $("#nodes-manager-status");
+    const node = statusTarget();
     if (!node) return;
     node.textContent = message || "";
     node.classList.toggle("is-error", Boolean(isError));
@@ -122,7 +129,7 @@
 
   function reachBadge(node) {
     if (node.is_self) return null;
-    if (node.reachable === true) return el("span", "nodes-reach is-ok", t("เข้าถึงได้"));
+    if (node.reachable === true) return el("span", "nodes-reach is-ok", t("พอร์ตเปิด"));
     if (node.reachable === false) return el("span", "nodes-reach is-fail", t("ไม่ตอบสนอง"));
     return el("span", "nodes-reach is-unknown", t("ยังไม่ได้ทดสอบ"));
   }
@@ -196,8 +203,9 @@
     const listBox = $("#nodes-manager-list");
     if (!listBox) return;
     const list = visibleNodes();
+    const selectable = new Set(list.filter(isEditable).map((n) => n.id));
     for (const id of Array.from(state.selected)) {
-      if (!state.nodes.some((n) => n.id === id && isEditable(n))) state.selected.delete(id);
+      if (!selectable.has(id)) state.selected.delete(id);
     }
     if (!list.length) {
       const text = state.query.trim()
@@ -233,6 +241,7 @@
 
   async function testAll() {
     if (state.busy) return;
+    state.busy = true;
     const btn = $("#nodes-test-all-btn");
     if (btn) btn.disabled = true;
     setStatus(t("กำลังทดสอบ..."));
@@ -243,11 +252,13 @@
       const checked = state.nodes.filter((n) => !n.is_self && typeof n.reachable === "boolean");
       const ok = checked.filter((n) => n.reachable).length;
       const fail = checked.length - ok;
-      setStatus(t("ทดสอบเสร็จแล้ว: เข้าถึงได้ {ok} · ไม่ได้ {fail}", { ok, fail }), fail > 0 && ok === 0);
+      setStatus(t("ทดสอบ TCP เสร็จแล้ว: เปิด {ok} · ไม่ได้ {fail}", { ok, fail }), fail > 0);
     } catch (err) {
       setStatus(t("ทดสอบไม่สำเร็จ: {message}", { message: err.message }), true);
     } finally {
+      state.busy = false;
       if (btn) btn.disabled = false;
+      syncSelectionControls(visibleNodes());
     }
   }
 
@@ -293,6 +304,11 @@
         key: n.key || "",
         platform: n.platform || "",
         role: n.role || "",
+        bookmarks: Array.isArray(n.bookmarks)
+          ? n.bookmarks
+              .filter((bm) => bm && bm.label && bm.path)
+              .map((bm) => ({ label: bm.label, path: bm.path }))
+          : [],
       })),
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
@@ -308,7 +324,7 @@
   }
 
   async function importFile(file) {
-    if (!file) return;
+    if (!file || state.busy) return;
     let parsed;
     try {
       parsed = JSON.parse(await file.text());
@@ -321,32 +337,53 @@
       setStatus(t("ไฟล์ JSON ไม่ถูกต้อง"), true);
       return;
     }
-    const allowed = ["host", "port", "user", "key", "platform", "role"];
-    let imported = 0;
-    const failed = [];
+    const existingIds = new Set(state.nodes.filter(isEditable).map((n) => n.id));
+    const conflicts = new Set();
     for (const raw of rawNodes) {
       if (!raw || typeof raw !== "object") continue;
       const nodeId = String(raw.node_id || raw.id || "").trim().toLowerCase();
-      if (!nodeId || !raw.host) {
-        failed.push(`${nodeId || "?"}: ${t("ต้องมี node_id และ host")}`);
-        continue;
+      if (nodeId && existingIds.has(nodeId)) conflicts.add(nodeId);
+    }
+    if (
+      conflicts.size &&
+      !window.confirm(
+        t("มีเซิร์ฟเวอร์เดิม {count} รายการจะถูกเขียนทับ ดำเนินการต่อ?", { count: conflicts.size })
+      )
+    ) {
+      return;
+    }
+    const allowed = ["host", "port", "user", "key", "platform", "role", "bookmarks"];
+    state.busy = true;
+    syncSelectionControls(visibleNodes());
+    let imported = 0;
+    const failed = [];
+    try {
+      for (const raw of rawNodes) {
+        if (!raw || typeof raw !== "object") continue;
+        const nodeId = String(raw.node_id || raw.id || "").trim().toLowerCase();
+        if (!nodeId || !raw.host) {
+          failed.push(`${nodeId || "?"}: ${t("ต้องมี node_id และ host")}`);
+          continue;
+        }
+        const body = { node_id: nodeId };
+        for (const key of allowed) {
+          if (raw[key] !== undefined && raw[key] !== null) body[key] = raw[key];
+        }
+        try {
+          await readJson(
+            await state.fetchJson("/api/agent/workspace/nodes", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(body),
+            })
+          );
+          imported += 1;
+        } catch (err) {
+          failed.push(`${nodeId}: ${err.message}`);
+        }
       }
-      const body = { node_id: nodeId };
-      for (const key of allowed) {
-        if (raw[key] !== undefined && raw[key] !== null) body[key] = raw[key];
-      }
-      try {
-        await readJson(
-          await state.fetchJson("/api/agent/workspace/nodes", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body),
-          })
-        );
-        imported += 1;
-      } catch (err) {
-        failed.push(`${nodeId}: ${err.message}`);
-      }
+    } finally {
+      state.busy = false;
     }
     await refresh(false);
     if (typeof state.reloadMain === "function") await state.reloadMain();

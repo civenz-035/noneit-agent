@@ -77,7 +77,7 @@
         delBtn.addEventListener("click", () => deleteNode(node));
         actions.append(editBtn, delBtn);
       }
-      row.appendChild(actions);
+      if (actions.childNodes.length) row.appendChild(actions);
     }
     return row;
   }

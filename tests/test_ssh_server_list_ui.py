@@ -37,8 +37,30 @@ def test_nodes_manage_script_wires_existing_api_and_actions():
         "deleteSelected",
         "exportNodes",
         "importFile",
+        "bookmarks",
+        "statusTarget",
+        "#nodes-status",
+        "มีเซิร์ฟเวอร์เดิม {count} รายการจะถูกเขียนทับ ดำเนินการต่อ?",
     ]:
         assert needle in js, needle
+
+
+def test_import_export_roundtrip_includes_bookmarks_and_confirms_overwrite():
+    js = (ROOT / "web/js/settings_nodes_manage.js").read_text(encoding="utf-8")
+    assert 'const allowed = ["host", "port", "user", "key", "platform", "role", "bookmarks"];' in js
+    assert "conflicts.size" in js
+    assert 'window.confirm(' in js
+
+
+def test_locale_has_new_manager_keys_without_duplicates():
+    locale = (ROOT / "web/js/locales/en.js").read_text(encoding="utf-8")
+    for key in [
+        "พอร์ตเปิด",
+        "ทดสอบ TCP เสร็จแล้ว: เปิด {ok} · ไม่ได้ {fail}",
+        "มีเซิร์ฟเวอร์เดิม {count} รายการจะถูกเขียนทับ ดำเนินการต่อ?",
+        "ตรวจสอบเฉพาะพอร์ต TCP ไม่ได้ตรวจสอบ SSH key หรือสิทธิ์",
+    ]:
+        assert locale.count(f'"{key}"') == 1, key
 
 
 def test_settings_custom_nodes_uses_manager_and_summary():
@@ -48,6 +70,7 @@ def test_settings_custom_nodes_uses_manager_and_summary():
     assert "renderSummary" in js
     assert 'id="nodes-manage-btn"' not in js  # markup lives in index.html
     assert 'nodes-summary' in js
+    assert "actions.childNodes.length" in js
 
 
 def test_new_ssh_ui_files_within_line_budget():
