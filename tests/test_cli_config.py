@@ -34,6 +34,16 @@ def test_resolve_url_reads_node_file_and_local_dotenv(tmp_path: Path):
     (work / ".env").write_text("PAR_URL=http://dotenv.test:8200\n", encoding="utf-8")
     assert resolve_url(None, environ={}, cwd=work) == "http://dotenv.test:8200"
 
+    host_port = tmp_path / "host_port"
+    host_port.mkdir()
+    (host_port / ".env").write_text("APP_HOST=100.119.5.0\nAPP_PORT=8000\n", encoding="utf-8")
+    assert resolve_url(None, environ={}, cwd=host_port) == "http://100.119.5.0:8000"
+
+    wildcard = tmp_path / "wildcard"
+    wildcard.mkdir()
+    (wildcard / ".env").write_text("APP_HOST=0.0.0.0\nAPP_PORT=8100\n", encoding="utf-8")
+    assert resolve_url(None, environ={}, cwd=wildcard) == "http://127.0.0.1:8100"
+
 
 def test_resolve_url_defaults_to_loopback(tmp_path: Path):
     assert resolve_url(None, environ={}, cwd=tmp_path) == "http://127.0.0.1:8000"

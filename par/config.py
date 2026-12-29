@@ -132,6 +132,14 @@ def _local_dotenv_url(cwd: Path | None, environ: Mapping[str, str]) -> str | Non
         candidate = values.get(key, "").strip()
         if candidate:
             return candidate
+    host = values.get("APP_HOST", "").strip()
+    port = values.get("APP_PORT", "").strip()
+    if host or port:
+        if host in ("", "0.0.0.0", "::"):
+            host = "127.0.0.1"
+        elif ":" in host and not host.startswith("["):
+            host = f"[{host}]"
+        return f"http://{host}:{port or '8000'}"
     return None
 
 
