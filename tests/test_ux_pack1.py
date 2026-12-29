@@ -67,8 +67,8 @@ def test_inspector_reads_scale_and_refreshes_on_preset_change():
 def test_ux_pack1_css_linked_and_has_mobile_topbar_and_rich_menus():
     assert "/ui/css/ux_pack1.css" in INDEX
     assert "@media (max-width: 560px)" in UX_CSS
-    assert "flex-wrap: nowrap" in UX_CSS
-    assert "overflow-x: auto" in UX_CSS
+    assert "flex-wrap: wrap" in UX_CSS
+    assert "order: 3" in UX_CSS
     assert ".topbar" in UX_CSS
     assert "preview-viewport-presets" in UX_CSS
     assert "preview-scale-badge" in UX_CSS
