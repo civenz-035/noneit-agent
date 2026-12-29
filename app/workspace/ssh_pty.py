@@ -8,6 +8,11 @@ from app.workspace.node_mesh import NodeDescriptor
 from app.workspace.pool import SSHConnectionPool, get_shared_ssh_pool
 from app.workspace.protocol import RemoteCapabilities
 from app.workspace.security import to_windows_native_path
+from app.workspace.terminal_profiles import (
+    build_remote_posix_launch,
+    build_remote_windows_launch,
+    windows_startup_bytes,
+)
 
 READ_CHUNK = 8192
 
@@ -81,12 +86,16 @@ class RemoteSSHPty:
         pool: Optional[SSHConnectionPool] = None,
         cols: int = 80,
         rows: int = 24,
+        profile_id: str = "default",
+        profiles: Optional[list] = None,
     ) -> None:
         self._node = node
         self._root_path = root_path
         self._pool = pool if pool is not None else get_shared_ssh_pool()
         self._cols = max(1, min(int(cols or 80), 500))
         self._rows = max(1, min(int(rows or 24), 500))
+        self._profile_id = profile_id or "default"
+        self._profiles = list(profiles or [])
         self._process: Any = None
         self._caps: Optional[RemoteCapabilities] = None
         self.shell_name: str = "ssh-shell"
@@ -103,6 +112,19 @@ class RemoteSSHPty:
         )
         self.shell_name = shell_label
         self.effective_cwd = effective_cwd
+        try:
+            if caps.platform_kind == "windows":
+                selected = build_remote_windows_launch(
+                    self._profile_id, self._root_path, self._profiles
+                )
+            else:
+                selected = build_remote_posix_launch(
+                    self._profile_id, effective_cwd, self._profiles
+                )
+        except ValueError:
+            selected = None
+        if selected is not None:
+            cmd, self.shell_name, self.effective_cwd = selected
 
         kwargs: dict[str, Any] = {
             "term_type": "xterm-256color",
@@ -120,7 +142,8 @@ class RemoteSSHPty:
             self._process = await conn.create_process(**kwargs)
             startup = build_interactive_startup_line(self._root_path, caps)
             if startup:
-                await self.write((startup + "\n").encode("utf-8"))
+                # CR only: a bare LF triggers PSReadLine multiline continuation (`>>`).
+                await self.write(windows_startup_bytes(startup))
         else:
             self._process = await conn.create_process(cmd, **kwargs)
 

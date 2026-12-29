@@ -1,0 +1,160 @@
+/* Workspace split pane: two live tool slots with a draggable divider.
+ * Side-by-side ("horizontal", row) and stacked ("vertical", column) layouts.
+ */
+.workspace-split {
+  display: flex;
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.workspace-split[data-orientation="horizontal"] {
+  flex-direction: row;
+}
+
+.workspace-split[data-orientation="vertical"] {
+  flex-direction: column;
+}
+
+.workspace-split-slot {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.workspace-split-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--surface-2, var(--bg-elevated));
+}
+
+.workspace-split-slot-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.workspace-split-tool {
+  flex: 1;
+  min-width: 0;
+  max-width: 190px;
+  height: 24px;
+  padding: 1px 6px;
+  font-size: 12px;
+  color: var(--text);
+  background: var(--bg-elevated, var(--surface-2));
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+}
+
+.workspace-split-pane {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.workspace-split-pane > .workspace-tab-panel {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.workspace-split-pane [hidden] {
+  display: none !important;
+}
+
+.workspace-split-divider {
+  position: relative;
+  flex: 0 0 6px;
+  background: var(--border-soft);
+  cursor: col-resize;
+  touch-action: none;
+  transition: background 0.12s ease;
+}
+
+.workspace-split-divider::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  transform: translateX(-50%);
+  background: var(--border);
+}
+
+.workspace-split[data-orientation="vertical"] .workspace-split-divider {
+  cursor: row-resize;
+}
+
+.workspace-split[data-orientation="vertical"] .workspace-split-divider::after {
+  top: 50%;
+  bottom: auto;
+  left: 0;
+  right: 0;
+  width: auto;
+  height: 1px;
+  transform: translateY(-50%);
+}
+
+.workspace-split-divider:hover,
+.workspace-split-divider:focus-visible,
+body.workspace-split-dragging .workspace-split-divider {
+  background: var(--accent);
+}
+
+.workspace-split-divider:focus-visible {
+  outline: none;
+}
+
+body.workspace-split-dragging {
+  user-select: none;
+}
+
+body.workspace-split-dragging .workspace-split-slot {
+  pointer-events: none;
+}
+
+#workspace-split-toggle.is-active {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+#workspace-split-orient[hidden] {
+  display: none !important;
+}
+
+/* Docked drawers (Preview) are hidden unless their body class is set; a split
+ * slot keeps the real panel visible without fighting workspace drawer state. */
+@media (min-width: 900px) {
+  body .workspace-pane .workspace-split-pane .workspace-tab-panel .drawer {
+    display: flex !important;
+    visibility: visible !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .workspace-split {
+    display: none !important;
+  }
+}

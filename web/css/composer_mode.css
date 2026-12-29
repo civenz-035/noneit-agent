@@ -119,15 +119,15 @@
   }
 
   .composer-bar {
-    flex-wrap: nowrap;
-    gap: 4px;
+    flex-wrap: wrap;
+    gap: 4px 6px;
   }
 
   .composer-left {
     flex: 1 1 auto;
     width: auto;
     gap: 4px;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     min-width: 0;
   }
 
@@ -163,6 +163,7 @@
   .composer-right {
     flex: 0 0 auto;
     width: auto;
+    margin-left: auto;
     justify-content: flex-end;
     gap: 4px;
   }

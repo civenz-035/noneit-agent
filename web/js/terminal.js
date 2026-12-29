@@ -11,9 +11,10 @@
   const XTERM_JS = `https://cdn.jsdelivr.net/npm/@xterm/xterm@${XTERM_VERSION}/lib/xterm.min.js`;
   const FIT_JS = `https://cdn.jsdelivr.net/npm/@xterm/addon-fit@${FIT_VERSION}/lib/addon-fit.min.js`;
   const PING_MS = 25000;
+  const PROFILE_STORAGE_KEY = "noneit.terminalProfile.v1";
 
   const $ = (sel) => document.querySelector(sel);
-  const t = (text) => (window.PARI18n ? window.PARI18n.t(text) : text);
+  const t = (text, vars) => (window.PARI18n ? window.PARI18n.t(text, vars) : text);
 
   const state = {
     ws: null,
@@ -26,6 +27,11 @@
     resizeObserver: null,
     connecting: false,
     disposed: false,
+    profiles: [],
+    profile: "default",
+    profilesLoading: false,
+    profileToken: 0,
+    connectedProfile: null,
   };
 
   function setStatus(text, kind) {
@@ -41,6 +47,99 @@
     const parts = [shell, cwd].filter(Boolean);
     el.textContent = parts.join(" · ");
     el.title = parts.join(" · ");
+  }
+
+  function workspaceTargetKey() {
+    const ws =
+      window.PARWorkspacePicker?.getWorkspace?.() ||
+      window.PARWorkspacePicker?.getEffective?.();
+    if (!ws || !ws.root) return "local";
+    return `${ws.kind || "local"}:${ws.node || ""}:${ws.root}`;
+  }
+
+  function readProfileMap() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(PROFILE_STORAGE_KEY) || "{}");
+      return raw && typeof raw === "object" ? raw : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function savedProfile() {
+    const id = readProfileMap()[workspaceTargetKey()];
+    return typeof id === "string" && id ? id : "default";
+  }
+
+  function persistProfile(id) {
+    try {
+      const map = readProfileMap();
+      map[workspaceTargetKey()] = id || "default";
+      localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(map));
+    } catch (_) {
+      /* private mode: keep selection in memory */
+    }
+  }
+
+  function profileLabel(item) {
+    return item.id === "default" ? t("ค่าเริ่มต้นของเชลล์") : item.label || item.id;
+  }
+
+  function renderProfileSelect() {
+    const select = $("#terminal-profile-select");
+    if (!select) return;
+    const profiles = state.profiles.length
+      ? state.profiles
+      : [{ id: "default", label: "Default" }];
+    select.replaceChildren();
+    for (const item of profiles) {
+      const option = document.createElement("option");
+      option.value = item.id;
+      option.textContent = profileLabel(item);
+      select.appendChild(option);
+    }
+    select.value = state.profile;
+    select.disabled = false;
+  }
+
+  async function loadProfiles() {
+    if (state.profilesLoading) return;
+    state.profilesLoading = true;
+    const token = ++state.profileToken;
+    const sid = window.PARWorkspacePicker?.getSessionId?.() || null;
+    const query = sid ? `?session_id=${encodeURIComponent(sid)}` : "";
+    try {
+      const res = await fetch(`/api/agent/workspace/terminal/profiles${query}`, {
+        credentials: "same-origin",
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (token !== state.profileToken) return;
+      state.profiles = Array.isArray(data.profiles) && data.profiles.length
+        ? data.profiles
+        : [{ id: "default", label: "Default" }];
+      const ids = state.profiles.map((item) => item.id);
+      const wanted = savedProfile();
+      if (ids.includes(wanted)) state.profile = wanted;
+      else if (ids.includes(data.active)) state.profile = data.active;
+      else state.profile = ids[0] || "default";
+      if (state.profile !== wanted) persistProfile(state.profile);
+      renderProfileSelect();
+      const host = $("#terminal-host");
+      const visible = host && !host.closest("[hidden]");
+      if (visible && state.connectedProfile && state.connectedProfile !== state.profile) {
+        state.disposed = false;
+        restart();
+      }
+    } catch (_) {
+      if (token !== state.profileToken) return;
+      state.profiles = [{ id: "default", label: "Default" }];
+      state.profile = "default";
+      const select = $("#terminal-profile-select");
+      if (select) select.disabled = true;
+    } finally {
+      if (token === state.profileToken) state.profilesLoading = false;
+    }
   }
 
   function loadCss(href) {
@@ -233,7 +332,9 @@
     const proto = location.protocol === "https:" ? "wss:" : "ws:";
     const sid = window.PARWorkspacePicker?.getSessionId?.() || null;
     const sidParam = sid ? `&session_id=${encodeURIComponent(sid)}` : "";
-    const url = `${proto}//${location.host}/api/agent/workspace/terminal/ws?cols=${cols}&rows=${rows}${sidParam}`;
+    const profileParam = `&profile=${encodeURIComponent(state.profile || "default")}`;
+    state.connectedProfile = state.profile || "default";
+    const url = `${proto}//${location.host}/api/agent/workspace/terminal/ws?cols=${cols}&rows=${rows}${sidParam}${profileParam}`;
 
     let ws;
     try {
@@ -338,6 +439,7 @@
 
   function teardownView() {
     state.disposed = true;
+    state.connectedProfile = null;
     disconnect();
     if (state.resizeObserver) {
       state.resizeObserver.disconnect();
@@ -362,6 +464,12 @@
     });
     $("#terminal-clear")?.addEventListener("click", clearScreen);
     $("#terminal-ctrlc")?.addEventListener("click", sendCtrlC);
+    $("#terminal-profile-select")?.addEventListener("change", (event) => {
+      state.profile = event.target.value || "default";
+      persistProfile(state.profile);
+      state.disposed = false;
+      restart();
+    });
     const host = $("#terminal-host");
     if (host && "ResizeObserver" in window) {
       state.resizeObserver = new ResizeObserver(() => {
@@ -400,15 +508,27 @@
   }
 
   document.addEventListener("par:session-workspace-change", () => {
+    state.profilesLoading = false;
+    state.profile = savedProfile();
+    loadProfiles();
     const host = $("#terminal-host");
     const visible = host && !host.closest("[hidden]");
     if (visible && !state.disposed) restart();
     else if (state.ws) disconnect();
   });
 
+  document.addEventListener("par:langchange", () => {
+    if (state.profiles.length) renderProfileSelect();
+  });
+
   window.PARTerminal = {
     init() {
+      state.profile = savedProfile();
       bind();
+      loadProfiles();
     },
+    restart,
+    fit: fitAndResize,
+    reloadProfiles: loadProfiles,
   };
 })();

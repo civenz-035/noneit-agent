@@ -16,12 +16,11 @@
     approvals: "approvals-open",
   };
   const DRAWER_TABS = ["preview", "files", "approvals"];
-  const TAB_ORDER = ["preview", "files", "review", "approvals", "browser", "terminal"];
+  const TAB_ORDER = ["preview", "files", "approvals", "browser", "terminal"];
   const svg = (body) =>
     `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
   const ICONS = {
     preview: svg('<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/>'),
-    review: svg('<path d="M4 6h10M4 12h10M4 18h6"/><path d="m15 15 2 2 4-4"/>'),
     browser: svg('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>'),
     terminal: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/>'),
     files: svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
@@ -31,19 +30,17 @@
   const TABS = {
     preview: { icon: "preview", label: "พรีวิว", kind: "drawer" },
     files: { icon: "files", label: "Open file", kind: "drawer" },
-    review: { icon: "review", label: "รีวิว UI", kind: "panel" },
     approvals: { icon: "approvals", label: "รออนุมัติ", kind: "drawer" },
     browser: { icon: "browser", label: "เบราว์เซอร์", kind: "panel" },
     terminal: { icon: "terminal", label: "เทอร์มินัล", kind: "panel" },
   };
   const MENU_ITEMS = [
-    { id: "review", label: "Review", sub: "ตรวจรีวิว UI และคอมเมนต์บนหน้า", shortcut: "CTRL ALT R" },
     { id: "browser", label: "Browser", sub: "เปิดเว็บในเบราว์เซอร์ของ workspace", shortcut: "CTRL ALT B" },
     { id: "terminal", label: "Terminal", sub: "เปิดเทอร์มินัลในโปรเจกต์", shortcut: "CTRL ALT T" },
     { id: "files", label: "Open file", sub: "เปิดไฟล์และโฟลเดอร์ใน workspace", shortcut: "CTRL ALT P" },
   ];
-  const SHORTCUTS = { r: "review", b: "browser", t: "terminal", p: "files" };
-  const DEFAULT_TABS = ["preview", "files", "review", "approvals"];
+  const SHORTCUTS = { b: "browser", t: "terminal", p: "files" };
+  const DEFAULT_TABS = ["preview", "files", "approvals"];
 
   // Tab lifecycle: Phases 2/3 tabs (Preview, Browser) register cleanup here.
   const lifecycle = new Map();
@@ -117,12 +114,15 @@
         }
         if (typeof raw.active === "string" && TABS[raw.active]) {
           state.active = raw.active;
+        } else if (raw.active === "review") {
+          // Removed legacy tab: returning users land on Preview/Files instead of a blank pane.
+          state.active = state.tabs.includes("preview")
+            ? "preview"
+            : state.tabs.includes("files")
+              ? "files"
+              : state.tabs[0] || "preview";
         }
         if (typeof raw.open === "boolean") state.open = raw.open;
-        if (raw.version !== 2 && !state.tabs.includes("review")) {
-          const filesIndex = state.tabs.indexOf("files");
-          state.tabs.splice(filesIndex === -1 ? state.tabs.length : filesIndex + 1, 0, "review");
-        }
       }
     } catch {
       /* ignore corrupt or unavailable storage */
@@ -136,7 +136,7 @@
       localStorage.setItem(
         STORAGE_KEY,
         JSON.stringify({
-          version: 2,
+          version: 3,
           width: state.width,
           tabs: state.tabs,
           active: state.active,
@@ -221,6 +221,14 @@
   }
 
   function renderPanels() {
+    if (
+      window.PARWorkspaceSplit &&
+      typeof window.PARWorkspaceSplit.isActive === "function" &&
+      window.PARWorkspaceSplit.isActive() &&
+      window.PARWorkspaceSplit.sync() !== false
+    ) {
+      return;
+    }
     document.querySelectorAll(".workspace-tab-panel").forEach((panel) => {
       const id = panel.dataset.tabPanel;
       panel.hidden = !(state.open && state.active === id);
@@ -234,7 +242,7 @@
     let activeId = "view-tab-chat";
     if (state.open && state.active === "preview") activeId = "view-tab-preview";
     else if (state.open && state.active === "files") activeId = "view-tab-files";
-    else if (state.open && ["browser", "terminal", "review"].includes(state.active)) {
+    else if (state.open && ["browser", "terminal"].includes(state.active)) {
       activeId = "view-tab-more";
     }
     const active = document.getElementById(activeId);
@@ -424,6 +432,22 @@
     dispatchTabEvent(id, "activate");
   }
 
+  function ensureMounted(id) {
+    if (!TABS[id]) return;
+    if (!state.tabs.includes(id)) {
+      state.tabs.push(id);
+      saveState();
+      renderTabs();
+    }
+    if (!mounted.has(id)) {
+      mounted.add(id);
+      fireHook(id, "onMount");
+      dispatchTabEvent(id, "mount");
+    }
+    fireHook(id, "onActivate");
+    dispatchTabEvent(id, "activate");
+  }
+
   function closeTab(id) {
     const index = state.tabs.indexOf(id);
     if (index === -1) return;
@@ -483,6 +507,7 @@
     observeBody,
     openTabContent,
     openTab,
+    ensureMounted,
     closeTab,
     closePane,
     syncFromBody,

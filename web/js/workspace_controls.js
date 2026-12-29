@@ -21,6 +21,7 @@
     observeBody,
     openTabContent,
     openTab,
+    ensureMounted,
     closeTab,
     closePane,
     syncFromBody,
@@ -144,7 +145,7 @@
       if (menu && menu.hidden) openMoreMenu();
       else closeMoreMenu();
     });
-    ["#review-close", "#browser-close", "#terminal-close"].forEach((sel) => {
+    ["#browser-close", "#terminal-close"].forEach((sel) => {
       $(sel)?.addEventListener("click", closePane);
     });
     document.addEventListener("click", (event) => {
@@ -277,6 +278,9 @@
     bindCollapse();
     observeBody();
     render();
+    if (window.PARWorkspaceSplit && typeof window.PARWorkspaceSplit.init === "function") {
+      window.PARWorkspaceSplit.init();
+    }
     document.addEventListener("par:langchange", () => {
       renderMenu();
       render();
@@ -308,7 +312,9 @@
     closeTab,
     syncFromBody,
     registerLifecycle,
+    ensureMounted,
     setCollapsed,
+    render,
     getState: () => ({
       width: state.width,
       open: state.open,

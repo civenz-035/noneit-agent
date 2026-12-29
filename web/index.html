@@ -24,7 +24,7 @@
     <link rel="stylesheet" href="/ui/css/workspace_preview_terminal.css" />
     <link rel="stylesheet" href="/ui/css/preview_projects.css" />
     <link rel="stylesheet" href="/ui/css/inspector.css" />
-    <link rel="stylesheet" href="/ui/css/review.css" />
+    <link rel="stylesheet" href="/ui/css/workspace_split.css" />
     <link rel="stylesheet" href="/ui/css/settings.css" />
     <link rel="stylesheet" href="/ui/css/settings_extra.css" />
     <link rel="stylesheet" href="/ui/css/voice_settings.css" />
@@ -111,7 +111,7 @@
             🎨 <span class="view-tab-label" data-i18n="พรีวิว">พรีวิว</span>
           </button>
           <div class="view-tab-more-wrap">
-            <button id="view-tab-more" class="view-tab" type="button" aria-haspopup="menu" aria-expanded="false" data-i18n-title="เครื่องมือมุมมอง" title="เครื่องมือมุมมอง" data-i18n-aria-label="เปิดเบราว์เซอร์ เทอร์มินัล หรือรีวิว" aria-label="เปิดเบราว์เซอร์ เทอร์มินัล หรือรีวิว">+</button>
+            <button id="view-tab-more" class="view-tab" type="button" aria-haspopup="menu" aria-expanded="false" data-i18n-title="เครื่องมือมุมมอง" title="เครื่องมือมุมมอง" data-i18n-aria-label="เปิดเบราว์เซอร์หรือเทอร์มินัล" aria-label="เปิดเบราว์เซอร์หรือเทอร์มินัล">+</button>
             <div id="view-tab-more-menu" class="workspace-menu view-tab-more-menu" role="menu" hidden></div>
           </div>
         </nav>
@@ -995,7 +995,9 @@
     <script src="/ui/js/composer_attachments.js"></script>
     <script src="/ui/js/composer_mode.js"></script>
     <script src="/ui/js/composer.js"></script>
+    <script src="/ui/js/composer_snippets.js"></script>
     <script src="/ui/js/editor.js"></script>
+    <script src="/ui/js/editor_selection_context.js"></script>
     <script src="/ui/js/files_ops_dialogs.js"></script>
     <script src="/ui/js/files_ops.js"></script>
     <script src="/ui/js/files.js"></script>
@@ -1017,6 +1019,8 @@
           <button id="workspace-add" class="workspace-icon-btn" type="button" aria-haspopup="menu" aria-expanded="false" data-i18n-title="เพิ่มแท็บ" title="เพิ่มแท็บ">+</button>
           <div id="workspace-menu" class="workspace-menu" role="menu" hidden></div>
         </div>
+        <button id="workspace-split-toggle" class="workspace-icon-btn" type="button" aria-pressed="false" data-i18n-title="แยกแผงทำงาน" data-i18n-aria-label="แยกแผงทำงาน" title="แยกแผงทำงาน" aria-label="แยกแผงทำงาน">◫</button>
+        <button id="workspace-split-orient" class="workspace-icon-btn" type="button" hidden data-i18n-title="สลับแนวนอน/แนวตั้ง" data-i18n-aria-label="สลับแนวนอน/แนวตั้ง" title="สลับแนวนอน/แนวตั้ง" aria-label="สลับแนวนอน/แนวตั้ง">⇆</button>
         <button id="workspace-collapse" class="workspace-icon-btn" type="button" data-i18n-title="ย่อแผงทำงาน" data-i18n-aria-label="ย่อแผงทำงาน" title="ย่อแผงทำงาน" aria-label="ย่อแผงทำงาน"></button>
       </div>
       <div class="workspace-bodies" id="workspace-bodies">
@@ -1192,26 +1196,6 @@
           </div>
         </div>
 
-        <div class="workspace-tab-panel" id="workspace-panel-review" data-tab-panel="review" role="tabpanel" hidden>
-          <div class="review-panel">
-            <div class="review-panel-head">
-              <div>
-                <h2 data-i18n="รีวิว UI">รีวิว UI</h2>
-                <p class="muted tiny" data-i18n="ชี้หรือแตะ element ในหน้าแชทเพื่อดูชื่อ แล้วคลิกเพื่อเพิ่มคอมเมนต์ส่งให้ agent อัตโนมัติ">ชี้หรือแตะ element ในหน้าแชทเพื่อดูชื่อ แล้วคลิกเพื่อเพิ่มคอมเมนต์ส่งให้ agent อัตโนมัติ</p>
-              </div>
-              <div class="review-panel-actions">
-                <button id="review-preview-btn" class="chip-btn" type="button" data-i18n="ชี้คอมเมนต์หน้า Preview">ชี้คอมเมนต์หน้า Preview</button>
-                <button id="review-toggle" class="chip-btn" type="button" data-i18n="หยุดตรวจสอบ">หยุดตรวจสอบ</button>
-                <button id="review-close" class="icon-btn ghost workspace-mobile-close" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
-              </div>
-            </div>
-            <div id="review-status" class="review-status" role="status"></div>
-            <ul id="review-list" class="review-list">
-              <li class="empty" data-i18n="ยังไม่มีคอมเมนต์">ยังไม่มีคอมเมนต์</li>
-            </ul>
-          </div>
-        </div>
-
         <div class="workspace-tab-panel" id="workspace-panel-approvals" data-tab-panel="approvals" role="tabpanel" hidden>
           <aside class="drawer" id="approvals-drawer" data-i18n-aria-label="รายการรออนุมัติ" aria-label="รายการรออนุมัติ">
             <div class="drawer-head">
@@ -1259,6 +1243,12 @@
             <div class="terminal-toolbar">
               <span id="terminal-status" class="terminal-status" data-kind="disconnected" role="status" aria-live="polite" data-i18n="ตัดการเชื่อมต่อแล้ว">ตัดการเชื่อมต่อแล้ว</span>
               <span id="terminal-meta" class="terminal-meta muted tiny"></span>
+              <label class="terminal-profile-wrap" data-i18n-title="โปรไฟล์เชลล์" title="โปรไฟล์เชลล์">
+                <span class="terminal-profile-caption" data-i18n="เชลล์">เชลล์</span>
+                <select id="terminal-profile-select" class="terminal-profile-select" data-i18n-aria-label="โปรไฟล์เชลล์" aria-label="โปรไฟล์เชลล์" disabled>
+                  <option value="default" data-i18n="ค่าเริ่มต้น">ค่าเริ่มต้น</option>
+                </select>
+              </label>
               <div class="terminal-actions">
                 <button id="terminal-ctrlc" class="chip-btn terminal-btn" type="button" data-i18n-title="ส่ง Ctrl+C" title="ส่ง Ctrl+C" data-i18n="Ctrl+C">Ctrl+C</button>
                 <button id="terminal-clear" class="chip-btn terminal-btn" type="button" data-i18n-title="ล้างหน้าจอ" title="ล้างหน้าจอ" data-i18n="ล้าง">ล้าง</button>
@@ -1271,20 +1261,6 @@
         </div>
       </div>
     </aside>
-
-    <div id="review-highlight" class="review-highlight" hidden></div>
-    <div id="review-tooltip" class="review-tooltip" hidden></div>
-    <div id="review-popover" class="review-popover" role="dialog" aria-modal="false" aria-labelledby="review-popover-target" hidden>
-      <div class="review-popover-head">
-        <span id="review-popover-target" class="review-popover-target"></span>
-        <button id="review-popover-close" class="icon-btn ghost tiny" type="button" data-i18n-title="ปิด" title="ปิด">✕</button>
-      </div>
-      <textarea id="review-comment-input" rows="3" data-i18n-placeholder="พิมพ์คอมเมนต์ถึง agent…" placeholder="พิมพ์คอมเมนต์ถึง agent…" data-i18n-aria-label="คอมเมนต์รีวิว" aria-label="คอมเมนต์รีวิว"></textarea>
-      <div class="review-popover-foot">
-        <span class="muted tiny" data-i18n="Ctrl+Enter เพื่อส่ง">Ctrl+Enter เพื่อส่ง</span>
-        <button id="review-comment-send" class="chip-btn btn-primary" type="button" data-i18n="ส่งให้ agent" disabled>ส่งให้ agent</button>
-      </div>
-    </div>
 
     <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
@@ -1318,11 +1294,11 @@
     <script src="/ui/js/workspace_controls.js"></script>
     <script src="/ui/js/browser.js"></script>
     <script src="/ui/js/terminal.js"></script>
+    <script src="/ui/js/workspace_split.js"></script>
     <script src="/ui/js/workspace_picker_helpers.js"></script>
     <script src="/ui/js/workspace_picker.js"></script>
     <script src="/ui/js/settings_nodes_manage.js"></script>
     <script src="/ui/js/settings_custom_nodes.js"></script>
-    <script src="/ui/js/review.js"></script>
     <script type="module" src="/ui/js/voice.js"></script>
     <script type="module" src="/ui/js/app.js"></script>
     <script src="/ui/js/settings_extra.js"></script>

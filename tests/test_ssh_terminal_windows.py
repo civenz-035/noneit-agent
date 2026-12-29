@@ -104,7 +104,8 @@ def test_windows_root_opens_shell_channel_without_quoted_program_path():
     assert "program files" not in repr(conn.commands).lower()
     assert pty.shell_name == "ssh"
     assert pty.effective_cwd == "C:/Users/demo/projects"
-    assert proc.stdin.writes == [b'cd "C:/Users/demo/projects"\n']
+    # CR only: a bare LF makes PSReadLine show a multiline continuation (`>>`).
+    assert proc.stdin.writes == [b'cd "C:/Users/demo/projects"\r']
 
 
 def test_windows_startup_line_keeps_spaces_quoted():

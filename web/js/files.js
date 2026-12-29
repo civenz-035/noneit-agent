@@ -53,6 +53,7 @@
   }
 
   function disposeEditor() {
+    if (window.PAREditorSelectionContext) window.PAREditorSelectionContext.detach(editor);
     if (editor) editor.dispose();
     editor = null;
     editorPath = null;
@@ -287,6 +288,7 @@
           onSave: () => saveFile(),
         });
         editorPath = view.path;
+        window.PAREditorSelectionContext?.attach?.(editor);
       }
     } else {
       renderCodeView(rawBox, view.content);
@@ -483,6 +485,7 @@
     });
     $("#files-tree")?.addEventListener("keydown", onTreeKeydown);
     $("#files-attach")?.addEventListener("click", () => {
+      if (window.PAREditorSelectionContext?.attachCurrent?.()) return;
       if (files.view && !files.view.error && !files.view.isBinary) {
         attachAndClose(files.view.path);
       }
@@ -561,6 +564,7 @@
     _getDirty: () => files.dirty,
     _closeViewer: closeViewer,
     _openFile: openFile,
+    _layoutEditor: () => { if (editor) editor.layout(); },
   };
 
   // Reload tree/root when the active session or its bound workspace changes.

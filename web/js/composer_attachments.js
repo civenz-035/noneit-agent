@@ -18,6 +18,7 @@
     model: localStorage.getItem(MODEL_KEY) || "",
     attachments: [],
     uiAttachments: [],
+    snippets: [],
     fetchJson: null,
   };
 
@@ -54,7 +55,7 @@
     const box = $("#attachments");
     if (!box) return;
     box.replaceChildren();
-    box.hidden = state.attachments.length === 0 && state.uiAttachments.length === 0;
+    box.hidden = state.attachments.length === 0 && state.uiAttachments.length === 0 && state.snippets.length === 0;
 
     for (const item of state.attachments) {
       const isFolder = item.kind === "folder";
@@ -137,6 +138,8 @@
       chip.appendChild(remove);
       box.appendChild(chip);
     }
+
+    if (window.PARComposerSnippets) window.PARComposerSnippets.render(box);
   }
 
   function fenceFor(text) {
@@ -144,7 +147,8 @@
   }
 
   function getWorkspaceContext() {
-    if (state.attachments.length === 0 && state.uiAttachments.length === 0) return "";
+    const snippetContext = window.PARComposerSnippets ? window.PARComposerSnippets.context() : "";
+    if (state.attachments.length === 0 && state.uiAttachments.length === 0 && !snippetContext) return "";
     const parts = [];
     if (state.attachments.length) {
       parts.push(t("ไฟล์ที่แนบจาก workspace:"));
@@ -183,6 +187,7 @@
         );
       }
     }
+    if (snippetContext) parts.push(snippetContext);
     return parts.join("\n\n");
   }
 

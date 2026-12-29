@@ -334,10 +334,11 @@ body.preview-app-fullscreen #workspace-panel-preview {
 
 .terminal-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 6px;
   flex: none;
-  padding: 6px 10px;
+  padding: 6px 8px;
   border-bottom: 1px solid var(--border, #2a2f36);
 }
 
@@ -388,10 +389,45 @@ body.preview-app-fullscreen #workspace-panel-preview {
   white-space: nowrap;
 }
 
+.terminal-meta:empty {
+  display: none;
+}
+
+.terminal-profile-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.terminal-profile-caption {
+  display: none;
+  font-size: 12px;
+  color: var(--muted, #8a939e);
+  white-space: nowrap;
+}
+
+.terminal-profile-select {
+  height: 24px;
+  max-width: 132px;
+  padding: 1px 6px;
+  font-size: 12px;
+  color: var(--text, #e6e6e6);
+  background: var(--bg-elevated, #111418);
+  border: 1px solid var(--border, #2a2f36);
+  border-radius: 6px;
+}
+
+.terminal-profile-select:disabled {
+  opacity: 0.55;
+}
+
 .terminal-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  margin-left: auto;
   flex: none;
 }
 
@@ -406,6 +442,12 @@ body.preview-app-fullscreen #workspace-panel-preview {
   min-width: 0;
   padding: 6px 4px 4px 8px;
   overflow: hidden;
+}
+
+@media (max-width: 720px) {
+  .terminal-meta {
+    display: none;
+  }
 }
 
 .terminal-host .xterm {
@@ -456,12 +498,6 @@ body.preview-app-fullscreen #workspace-panel-preview {
   background: transparent;
   color: var(--text, #e6e6e6);
   font: inherit;
-}
-
-@media (max-width: 720px) {
-  .terminal-meta {
-    display: none;
-  }
 }
 
 

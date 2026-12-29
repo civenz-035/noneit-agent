@@ -118,6 +118,7 @@
       editor: null,
       disposed: false,
       suppress: false,
+      readyCallbacks: [],
     };
 
     container.replaceChildren();
@@ -205,13 +206,21 @@
       monacoHost.hidden = false;
       textarea.hidden = true;
       window.requestAnimationFrame(() => editor.layout());
+      const ready = state.readyCallbacks.splice(0);
+      for (const callback of ready) {
+        try {
+          callback({ editor, monaco, getPath: () => state.path });
+        } catch (error) {
+          console.error("[editor] ready callback failed", error);
+        }
+      }
     };
 
     loadMonaco().then(upgrade).catch(() => {
       /* CDN blocked: keep the textarea fallback. */
     });
 
-    return {
+    const controller = {
       getValue() {
         return state.editor ? state.editor.getValue() : textarea.value;
       },
@@ -243,9 +252,25 @@
       layout() {
         if (state.editor) state.editor.layout();
       },
+      getEditor() {
+        return state.editor;
+      },
+      onReady(callback) {
+        if (typeof callback !== "function") return () => {};
+        if (state.editor) {
+          callback({ editor: state.editor, monaco: state.monaco, getPath: () => state.path });
+          return () => {};
+        }
+        state.readyCallbacks.push(callback);
+        return () => {
+          const index = state.readyCallbacks.indexOf(callback);
+          if (index !== -1) state.readyCallbacks.splice(index, 1);
+        };
+      },
       dispose() {
         if (state.disposed) return;
         state.disposed = true;
+        state.readyCallbacks = [];
         resizeObserver.disconnect();
         themeObserver.disconnect();
         if (state.editor) {
@@ -255,6 +280,7 @@
         container.replaceChildren();
       },
     };
+    return controller;
   }
 
   window.PAREditor = { create, languageFor, languageLabel };

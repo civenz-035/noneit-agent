@@ -21,17 +21,18 @@ import os
 import signal
 import sys
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 
 from app.api.routes.workspace_shared import resolve_session_backend
 from app.config import get_settings
-from app.security import Role
+from app.security import Role, require_auth
 from app.security.auth import SESSION_COOKIE_NAME, resolve_auth_context
 from app.workspace import get_shared_ssh_pool
 from app.workspace.ssh_pty import RemoteSSHPty
+from app.workspace.terminal_profiles import build_local_launch, get_terminal_profiles
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -42,7 +43,6 @@ READ_CHUNK = 8192
 _active_sessions = 0
 
 _IS_WINDOWS = sys.platform == "win32"
-
 
 def _set_window_size(fd: int, cols: int, rows: int) -> None:
     if _IS_WINDOWS:
@@ -55,13 +55,11 @@ def _set_window_size(fd: int, cols: int, rows: int) -> None:
     rows = max(1, min(int(rows), 500))
     fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
 
-
 def _default_shell() -> list:
     if _IS_WINDOWS:
         comspec = os.environ.get("COMSPEC") or "cmd.exe"
         return [comspec, "/Q"]
     return [os.environ.get("SHELL") or "/bin/bash"]
-
 
 def _origin_allowed(websocket: WebSocket) -> bool:
     """Reject cross-site WebSocket hijacking by matching Origin to Host."""
@@ -75,7 +73,6 @@ def _origin_allowed(websocket: WebSocket) -> bool:
         return False
     return bool(host) and origin_host.lower() == host.lower()
 
-
 def _authenticate(websocket: WebSocket):
     """Resolve auth from query token, Authorization/X-API-Key header or session cookie."""
     token = websocket.query_params.get("token")
@@ -88,22 +85,26 @@ def _authenticate(websocket: WebSocket):
         session_cookie=websocket.cookies.get(SESSION_COOKIE_NAME),
     )
 
-
 class _PosixPty:
     """Shell attached to a POSIX pseudo-terminal."""
 
-    def __init__(self, cwd: Path) -> None:
+    def __init__(
+        self,
+        cwd: Path,
+        argv: Optional[List[str]] = None,
+        env_extra: Optional[Dict[str, str]] = None,
+    ) -> None:
         import pty
         import subprocess
 
         self.master_fd, slave_fd = pty.openpty()
         self.proc = subprocess.Popen(
-            _default_shell(),
+            argv or _default_shell(),
             stdin=slave_fd,
             stdout=slave_fd,
             stderr=slave_fd,
             cwd=str(cwd),
-            env={**os.environ, "TERM": "xterm-256color"},
+            env={**os.environ, "TERM": "xterm-256color", **(env_extra or {})},
             start_new_session=True,
             close_fds=True,
         )
@@ -186,15 +187,21 @@ class _PosixPty:
         except OSError:
             pass
 
-
 class _WindowsWinpty:
     """Shell attached through pywinpty when the package is installed."""
 
-    def __init__(self, cwd: Path) -> None:
+    def __init__(
+        self,
+        cwd: Path,
+        argv: Optional[List[str]] = None,
+        env_extra: Optional[Dict[str, str]] = None,
+    ) -> None:
+        import subprocess
         from winpty import PtyProcess  # type: ignore
 
-        command = " ".join(_default_shell())
-        self.pty = PtyProcess.spawn(command, cwd=str(cwd))
+        command = subprocess.list2cmdline(argv or _default_shell())
+        env = {**os.environ, "TERM": "xterm-256color", **(env_extra or {})}
+        self.pty = PtyProcess.spawn(command, cwd=str(cwd), env=env)
         self._loop = asyncio.get_running_loop()
         self._queue: asyncio.Queue = asyncio.Queue()
         self._pump = asyncio.create_task(self._pump_output())
@@ -240,7 +247,6 @@ class _WindowsWinpty:
         except Exception:
             pass
 
-
 class _WindowsPipes:
     """Fallback shell over stdio pipes (no PTY, works with zero extra deps).
 
@@ -249,9 +255,16 @@ class _WindowsPipes:
     refuse with ``WinError 5`` (same workaround as ``app/tools/process_bridge.py``).
     """
 
-    def __init__(self, cwd: Path) -> None:
+    def __init__(
+        self,
+        cwd: Path,
+        argv: Optional[List[str]] = None,
+        env_extra: Optional[Dict[str, str]] = None,
+    ) -> None:
         self.proc = None
         self._cwd = cwd
+        self._argv = argv or _default_shell()
+        self._env_extra = env_extra or {}
         self._loop = None
         self._queue: Optional[asyncio.Queue] = None
         self._reader: Optional[Any] = None
@@ -263,12 +276,12 @@ class _WindowsPipes:
         self._loop = asyncio.get_running_loop()
         self._queue = asyncio.Queue()
         self.proc = subprocess.Popen(
-            _default_shell(),
+            self._argv,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             cwd=str(self._cwd),
-            env={**os.environ, "TERM": "xterm-256color"},
+            env={**os.environ, "TERM": "xterm-256color", **self._env_extra},
             bufsize=0,
         )
         self._reader = threading.Thread(target=self._pump, daemon=True)
@@ -351,18 +364,38 @@ class _WindowsPipes:
             except OSError:
                 pass
 
-
-async def _spawn_shell(cwd: Path) -> Any:
+async def _spawn_shell(cwd: Path, argv: Optional[List[str]] = None,
+                       env_extra: Optional[Dict[str, str]] = None) -> Any:
     if not _IS_WINDOWS:
-        return _PosixPty(cwd)
+        return _PosixPty(cwd, argv, env_extra)
     try:
         import winpty  # noqa: F401
     except Exception:
-        shell = _WindowsPipes(cwd)
+        shell = _WindowsPipes(cwd, argv, env_extra)
         await shell.start()
         return shell
-    return _WindowsWinpty(cwd)
+    return _WindowsWinpty(cwd, argv, env_extra)
 
+@router.get("/agent/workspace/terminal/profiles")
+@router.get("/workspace/terminal/profiles")
+async def terminal_profiles(
+    session_id: Optional[str] = None,
+    target: Optional[str] = None,
+    _auth=Depends(require_auth(Role.ADMIN)),
+) -> Dict[str, Any]:
+    if not get_settings().enable_terminal:
+        raise HTTPException(status_code=403, detail="terminal disabled")
+    pool = get_shared_ssh_pool()
+    try:
+        backend, _target, _is_default = resolve_session_backend(
+            session_id=session_id, target_spec=target, pool=pool
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    profiles = await get_terminal_profiles(backend, pool)
+    platform = profiles[0].platform if profiles else "posix"
+    return {"platform": platform, "active": "default",
+            "profiles": [item.public() for item in profiles]}
 
 async def _send(websocket: WebSocket, payload: Dict[str, Any]) -> bool:
     try:
@@ -370,7 +403,6 @@ async def _send(websocket: WebSocket, payload: Dict[str, Any]) -> bool:
         return True
     except Exception:
         return False
-
 
 @router.websocket("/agent/workspace/terminal/ws")
 async def terminal_ws(websocket: WebSocket) -> None:
@@ -406,7 +438,7 @@ async def terminal_ws(websocket: WebSocket) -> None:
             rows = int(websocket.query_params.get("rows", "24"))
         except ValueError:
             cols, rows = 80, 24
-
+        profile_id = (websocket.query_params.get("profile") or "default").strip().lower() or "default"
         session_id = websocket.query_params.get("session_id") or None
         target_spec = websocket.query_params.get("target") or None
         try:
@@ -425,12 +457,20 @@ async def terminal_ws(websocket: WebSocket) -> None:
             return
 
         if backend.kind == "ssh":
+            ssh_profiles = None
+            if profile_id != "default":
+                try:
+                    ssh_profiles = await get_terminal_profiles(backend, get_shared_ssh_pool())
+                except Exception:
+                    ssh_profiles = None
             ssh_shell = RemoteSSHPty(
                 backend.node,
                 backend.root_path,
                 pool=get_shared_ssh_pool(),
                 cols=cols,
                 rows=rows,
+                profile_id=profile_id,
+                profiles=ssh_profiles,
             )
             try:
                 await ssh_shell.start()
@@ -450,9 +490,27 @@ async def terminal_ws(websocket: WebSocket) -> None:
             ready_cwd = backend.display_uri
         else:
             cwd = Path(backend.root_path).resolve()
-            shell = await _spawn_shell(cwd)
+            argv, env_extra = None, None
+            if profile_id != "default":
+                try:
+                    local_profiles = await get_terminal_profiles(backend, get_shared_ssh_pool())
+                    platform = (
+                        local_profiles[0].platform
+                        if local_profiles
+                        else ("windows" if _IS_WINDOWS else "posix")
+                    )
+                    argv, env_extra = build_local_launch(
+                        profile_id, str(cwd), local_profiles, platform
+                    )
+                except Exception:
+                    argv, env_extra = None, None
+            if argv is None:
+                shell = await _spawn_shell(cwd)
+                ready_shell = Path(_default_shell()[0]).name
+            else:
+                shell = await _spawn_shell(cwd, argv, env_extra)
+                ready_shell = Path(argv[0]).name
             shell.resize(cols, rows)
-            ready_shell = Path(_default_shell()[0]).name
             ready_cwd = str(cwd)
 
         await _send(

@@ -387,6 +387,7 @@
     clearAttachments() {
       state.attachments = [];
       state.uiAttachments = [];
+      state.snippets = [];
       setAttachMeta("");
       renderAttachments();
     },

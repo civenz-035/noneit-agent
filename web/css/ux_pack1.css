@@ -137,23 +137,26 @@
 @media (max-width: 560px) {
   .topbar {
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    overflow: visible;
+    height: auto;
+    min-height: 44px;
+    padding: 4px 8px;
+    gap: 4px 6px;
+  }
+
+  .topbar-left {
+    flex: 1 1 auto;
+    display: flex;
     flex-wrap: nowrap;
     align-items: center;
-    overflow-x: auto;
-    overflow-y: hidden;
-    height: 44px;
-    min-height: 44px;
-    padding: 0 6px;
-    gap: 2px;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
+    gap: 4px;
+    min-width: 0;
+    overflow: hidden;
   }
 
-  .topbar::-webkit-scrollbar {
-    display: none;
-  }
-
-  .topbar-left,
   .topbar-right {
     flex: 0 0 auto;
     display: flex;
@@ -173,16 +176,17 @@
   }
 
   .topbar .view-tabs {
-    order: 0;
-    flex: 0 0 auto;
-    width: auto;
-    justify-content: flex-start;
+    order: 3;
+    flex: 1 1 100%;
+    width: 100%;
+    justify-content: space-between;
     flex-wrap: nowrap;
-    gap: 2px;
+    gap: 4px;
   }
 
   .topbar .view-tab {
-    flex: 0 0 auto;
+    flex: 1 1 0;
+    justify-content: center;
     padding: 4px 6px;
     font-size: 12px;
     white-space: nowrap;
