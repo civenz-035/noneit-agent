@@ -99,6 +99,8 @@ npm --prefix desktop test
 
 Build resources ที่ต้องมีอยู่ใน `desktop/build/`: `icon.ico`, `icon.png`, `icons/`, `entitlements.mac.plist`
 
+โลโก้ต้นทางอยู่ที่ `assets/brand/logo.png` — รัน `python scripts/make_logo_assets.py` เพื่อสร้างไอคอนใหม่ทั้ง web, desktop และ mobile (หรือ `python desktop/scripts/make-icons.py`)
+
 ### อัปเดตเวอร์ชันก่อน Build
 แก้ค่า `version` ใน `desktop/package.json` จากนั้นรันคำสั่ง `dist:*` ที่ต้องการ
 

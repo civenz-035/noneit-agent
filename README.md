@@ -125,6 +125,8 @@ On Windows, `./run.ps1` exports `.env` and starts the same server. The live smok
 
 Key docs: `AGENTS.md` (contributor rules and code layout), `docs/` (specs, voice, workspace, CLI), `desktop/README.md` (Electron desktop app, local and remote server mode), `mobile/README.md` (Expo mobile app, web export and EAS builds), `whatsapp-gateway/README.md` (Baileys bridge).
 
+Brand logo: the single source is `assets/brand/logo.png`; regenerate web, desktop and mobile icons with `python scripts/make_logo_assets.py` (or `python desktop/scripts/make-icons.py`).
+
 ### Desktop app
 
 The Electron shell lives in `desktop/`. It runs the same `web/` UI and, by default, starts the local Python backend itself. It can also connect to a remote NoneIT Agent server (**Help → ตั้งค่าการเชื่อมต่อเซิร์ฟเวอร์…**) without starting a local backend.
