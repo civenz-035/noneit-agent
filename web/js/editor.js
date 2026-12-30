@@ -123,6 +123,13 @@
 
     container.replaceChildren();
     container.classList.add("files-editor");
+    const wrap = document.createElement("div");
+    wrap.className = "files-editor-wrap";
+    const highlightPre = document.createElement("pre");
+    highlightPre.className = "files-editor-highlight";
+    highlightPre.setAttribute("aria-hidden", "true");
+    const highlightCode = document.createElement("code");
+    highlightPre.appendChild(highlightCode);
     const textarea = document.createElement("textarea");
     textarea.className = "files-editor-fallback";
     textarea.spellcheck = false;
@@ -132,19 +139,40 @@
     textarea.setAttribute("aria-label", state.path || "file editor");
     textarea.value = state.value;
     textarea.readOnly = state.readOnly;
-    container.appendChild(textarea);
+    wrap.appendChild(highlightPre);
+    wrap.appendChild(textarea);
+    container.appendChild(wrap);
     const monacoHost = document.createElement("div");
     monacoHost.className = "files-editor-monaco";
     monacoHost.hidden = true;
     container.appendChild(monacoHost);
 
+    const syncHighlight = () => {
+      if (state.editor) return;
+      const hl = window.PAREditorHighlight;
+      if (hl && hl.highlight) {
+        highlightCode.innerHTML = hl.highlight(textarea.value, languageFor(state.path));
+      } else {
+        highlightCode.textContent = textarea.value;
+      }
+      highlightPre.scrollTop = textarea.scrollTop;
+      highlightPre.scrollLeft = textarea.scrollLeft;
+    };
+
+    syncHighlight();
+
     const emitChange = () => {
       if (state.suppress) return;
       state.value = textarea.value;
+      syncHighlight();
       state.onChange(state.value);
     };
 
     textarea.addEventListener("input", emitChange);
+    textarea.addEventListener("scroll", () => {
+      highlightPre.scrollTop = textarea.scrollTop;
+      highlightPre.scrollLeft = textarea.scrollLeft;
+    });
     textarea.addEventListener("keydown", (event) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
         event.preventDefault();
@@ -204,6 +232,7 @@
       state.monaco = monaco;
       state.editor = editor;
       monacoHost.hidden = false;
+      wrap.hidden = true;
       textarea.hidden = true;
       window.requestAnimationFrame(() => editor.layout());
       const ready = state.readyCallbacks.splice(0);
@@ -216,9 +245,14 @@
       }
     };
 
-    loadMonaco().then(upgrade).catch(() => {
-      /* CDN blocked: keep the textarea fallback. */
-    });
+    // Under Electron CSP external jsDelivr scripts are blocked; keep the local
+    // syntax-highlighted editor cleanly without emitting CSP console errors.
+    const isElectron = /\bElectron\b/i.test(navigator.userAgent || "");
+    if (!isElectron) {
+      loadMonaco().then(upgrade).catch(() => {
+        /* CDN blocked: keep the local highlighted textarea editor. */
+      });
+    }
 
     const controller = {
       getValue() {
@@ -229,12 +263,14 @@
         state.value = next;
         if (silent) state.suppress = true;
         textarea.value = next;
+        syncHighlight();
         if (state.editor) state.editor.setValue(next);
         if (silent) state.suppress = false;
       },
       setPath(path) {
         state.path = path || "";
         textarea.setAttribute("aria-label", state.path || "file editor");
+        syncHighlight();
         if (state.monaco && state.editor) {
           const model = state.editor.getModel();
           if (model) state.monaco.editor.setModelLanguage(model, languageFor(state.path));

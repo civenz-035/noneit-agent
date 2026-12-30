@@ -1,0 +1,85 @@
+/* Local syntax-highlighted overlay editor (offline + Electron CSP safe). */
+
+.files-editor-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.files-editor-wrap[hidden] {
+  display: none !important;
+}
+
+.files-editor-highlight,
+.files-editor-wrap > .files-editor-fallback {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 10px 12px;
+  border: 0;
+  box-sizing: border-box;
+  font-family: var(--font-mono, "Cascadia Code", Consolas, monospace);
+  font-size: 12.5px;
+  line-height: 1.6;
+  tab-size: 2;
+  white-space: pre;
+  overflow: auto;
+  letter-spacing: 0;
+}
+
+.files-editor-highlight {
+  pointer-events: none;
+  background: transparent;
+  color: var(--text);
+  z-index: 0;
+}
+
+.files-editor-highlight > code {
+  font: inherit;
+  white-space: pre;
+  display: block;
+}
+
+.files-editor-wrap > .files-editor-fallback {
+  z-index: 1;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--text);
+  resize: none;
+  outline: none;
+  -webkit-text-fill-color: transparent;
+}
+
+.files-editor-wrap > .files-editor-fallback::selection {
+  background: rgba(110, 168, 254, 0.28);
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+.files-editor-wrap > .files-editor-fallback:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent, #6ea8fe);
+}
+
+/* Dark theme token palette */
+.tok-comment { color: #7f8c9b; font-style: italic; }
+.tok-string  { color: #98c379; }
+.tok-number  { color: #d19a66; }
+.tok-keyword { color: #c678dd; font-weight: 600; }
+.tok-tag     { color: #e06c75; }
+.tok-attr    { color: #61afef; }
+.tok-key     { color: #56b6c2; }
+.tok-heading { color: #e5c07b; font-weight: 700; }
+
+/* Light theme token palette */
+:root[data-theme="light"] .tok-comment { color: #6a737d; }
+:root[data-theme="light"] .tok-string  { color: #22863a; }
+:root[data-theme="light"] .tok-number  { color: #b05a00; }
+:root[data-theme="light"] .tok-keyword { color: #8250df; }
+:root[data-theme="light"] .tok-tag     { color: #cf222e; }
+:root[data-theme="light"] .tok-attr    { color: #0550ae; }
+:root[data-theme="light"] .tok-key     { color: #0a6d77; }
+:root[data-theme="light"] .tok-heading { color: #953800; }

@@ -1,12 +1,13 @@
 /* NoneIT Agent Runtime - chat-first Web UI entrypoint.
  * Plain ES modules + fetch + SSE. No build step, no CDN.
  */
+// Keep clampSteps local so a stale cached core.js never breaks module linking.
+const clampSteps = (raw) => (Number.isFinite(Number(raw)) ? Math.min(500, Math.max(1, Math.round(Number(raw)))) : 100);
 import {
   $,
   actions,
   api,
   applyPrefs,
-  clampSteps,
   closeApprovals,
   closeMenus,
   closeSidebar,

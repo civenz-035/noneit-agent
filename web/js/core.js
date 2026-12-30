@@ -79,12 +79,18 @@ export function applyPrefs() {
   if (!prefs.maxStepsV2) {
     if (Number(prefs.maxSteps) >= 20) prefs.maxSteps = DEFAULT_MAX_STEPS;
     prefs.maxStepsV2 = true;
-    localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+    try {
+      localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+    } catch {
+      /* ignore storage quota / privacy errors */
+    }
   }
-  if (prefs.maxSteps) {
-    $("#max-steps").value = clampSteps(prefs.maxSteps);
+  const maxStepsEl = $("#max-steps");
+  if (maxStepsEl && prefs.maxSteps) {
+    maxStepsEl.value = clampSteps(prefs.maxSteps);
   }
-  if (typeof prefs.mesh === "boolean") $("#enable-mesh").checked = prefs.mesh;
+  const meshEl = $("#enable-mesh");
+  if (meshEl && typeof prefs.mesh === "boolean") meshEl.checked = prefs.mesh;
   if (window.innerWidth >= 900 && prefs.sidebarOpen === false) {
     document.body.classList.remove("sidebar-open");
   }
