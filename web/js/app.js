@@ -6,6 +6,7 @@ import {
   actions,
   api,
   applyPrefs,
+  clampSteps,
   closeApprovals,
   closeMenus,
   closeSidebar,
@@ -175,7 +176,7 @@ async function submitPrompt(text) {
     model: selectedModel || undefined,
     mode: window.PARComposerMode ? window.PARComposerMode.getMode() : undefined,
     worker: window.PARComposerMode ? window.PARComposerMode.getWorker() : undefined,
-    max_steps: Math.min(20, Math.max(1, Number($("#max-steps").value) || 10)),
+    max_steps: clampSteps($("#max-steps").value),
     temperature: 0.7,
     max_tokens: 4096,
     enable_mesh: $("#enable-mesh").checked,
@@ -413,7 +414,7 @@ function bind() {
     if (event.target === $("#prompt-modal")) closePromptModal();
   });
   $("#max-steps").addEventListener("change", (event) => {
-    const clamped = Math.min(20, Math.max(1, Number(event.target.value) || 10));
+    const clamped = clampSteps(event.target.value);
     event.target.value = clamped;
     savePref("maxSteps", clamped);
   });

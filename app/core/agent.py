@@ -6,6 +6,7 @@ from uuid import uuid4
 
 from app.core.types import AgentEvent, AgentEventType, AgentResult, AgentStep, ToolExecutionRecord
 from app.core.agent_runs import AgentRunMixin
+from app.core.run_guards import RunGuard
 from app.core.prompt_files import PromptFiles, get_prompt_files
 from app.core.prompt_text import DEFAULT_SYSTEM_PROMPT
 from app.memory.context import ContextManager
@@ -67,6 +68,7 @@ class AgentLoop(AgentRunMixin):
         self.cancel_event = cancel_event
         self.prompt_files = prompt_files
         self.budget_guard = budget_guard
+        self.run_guard = RunGuard()
 
     def _core_rules(self) -> str:
         """Merge the built-in prompt with the operator's SOUL.md and AGENTS.md."""
@@ -299,41 +301,26 @@ class AgentLoop(AgentRunMixin):
                             total_tokens=t_tok,
                         )
                     )
-                    usage = self._finalize_trace(
-                        trace_id,
-                        last_model,
-                        "budget_exceeded",
-                        step_num,
-                        run_start,
-                        step_traces,
-                    )
                     notice = self.budget_guard.message
                     answer = (
                         f"{assistant_msg.content}\n\n{notice}"
                         if assistant_msg.content
                         else notice
                     )
-                    result = AgentResult(
-                        answer=answer,
+                    return await self._finalize_stop(
+                        event_name="final_answer",
                         stop_reason="budget_exceeded",
-                        total_steps=step_num,
-                        model=last_model,
-                        run_id=run_id,
+                        answer=answer,
                         trace_id=trace_id,
-                        usage=usage,
+                        model=last_model,
+                        total_steps=step_num,
+                        run_start=run_start,
+                        step_traces=step_traces,
                         steps=steps,
                         messages=messages,
-                    )
-                    await self._emit(
-                        "final_answer",
-                        step_number=step_num,
-                        answer=result.answer,
                         run_id=run_id,
-                        trace_id=trace_id,
-                        usage=usage,
-                        stop_reason="budget_exceeded",
+                        include_stop_reason=True,
                     )
-                    return result
 
                 # Stop condition 1: No tool calls -> LLM produced the final answer
                 if not assistant_msg.tool_calls:
@@ -445,6 +432,20 @@ class AgentLoop(AgentRunMixin):
                             tool_calls=[tc.name for tc in assistant_msg.tool_calls],
                         )
                     )
+                    guard_result = await self._guard_stop_result(
+                        assistant_msg.tool_calls,
+                        records,
+                        trace_id=trace_id,
+                        last_model=last_model,
+                        step_num=step_num,
+                        run_start=run_start,
+                        step_traces=step_traces,
+                        steps=steps,
+                        messages=messages,
+                        run_id=run_id,
+                    )
+                    if guard_result is not None:
+                        return guard_result
                     continue
 
                 # Stop condition 2: Security Gate requires Human-in-the-Loop approval
@@ -513,81 +514,65 @@ class AgentLoop(AgentRunMixin):
                         tool_latency_ms=tool_latency_ms,
                     )
                 )
+                guard_result = await self._guard_stop_result(
+                    assistant_msg.tool_calls,
+                    step_record.tool_results,
+                    trace_id=trace_id,
+                    last_model=last_model,
+                    step_num=step_num,
+                    run_start=run_start,
+                    step_traces=step_traces,
+                    steps=steps,
+                    messages=messages,
+                    run_id=run_id,
+                )
+                if guard_result is not None:
+                    return guard_result
 
             # Stop condition 3: Bounded loop guard
-            usage = self._finalize_trace(
-                trace_id, last_model, "max_steps", self.max_steps, run_start, step_traces
-            )
-            result = AgentResult(
-                answer="Stopped: reached max_steps without a final answer.",
+            return await self._finalize_stop(
+                event_name="max_steps",
                 stop_reason="max_steps",
-                total_steps=self.max_steps,
-                model=last_model,
-                run_id=run_id,
+                answer="Stopped: reached max_steps without a final answer.",
                 trace_id=trace_id,
-                usage=usage,
+                model=last_model,
+                total_steps=self.max_steps,
+                run_start=run_start,
+                step_traces=step_traces,
                 steps=steps,
                 messages=messages,
-            )
-            await self._emit(
-                "max_steps",
-                step_number=self.max_steps,
-                answer=result.answer,
                 run_id=run_id,
-                trace_id=trace_id,
-                usage=usage,
             )
-            return result
 
         try:
             if self.run_timeout_sec is not None:
                 return await asyncio.wait_for(_step_loop(), timeout=self.run_timeout_sec)
             return await _step_loop()
         except asyncio.TimeoutError:
-            usage = self._finalize_trace(
-                trace_id, last_model, "timeout", len(steps), run_start, step_traces
-            )
-            result = AgentResult(
-                answer=f"Stopped: run timed out after {self.run_timeout_sec}s.",
+            return await self._finalize_stop(
+                event_name="timeout",
                 stop_reason="timeout",
-                total_steps=len(steps),
-                model=last_model,
-                run_id=run_id,
+                answer=f"Stopped: run timed out after {self.run_timeout_sec}s.",
                 trace_id=trace_id,
-                usage=usage,
+                model=last_model,
+                total_steps=len(steps),
+                run_start=run_start,
+                step_traces=step_traces,
                 steps=steps,
                 messages=messages,
-            )
-            await self._emit(
-                "timeout",
-                step_number=len(steps),
-                answer=result.answer,
                 run_id=run_id,
-                trace_id=trace_id,
-                usage=usage,
             )
-            return result
         except asyncio.CancelledError:
-            usage = self._finalize_trace(
-                trace_id, last_model, "cancelled", len(steps), run_start, step_traces
-            )
-            result = AgentResult(
-                answer="Stopped: run was cancelled by user.",
+            return await self._finalize_stop(
+                event_name="cancelled",
                 stop_reason="cancelled",
-                total_steps=len(steps),
-                model=last_model,
-                run_id=run_id,
+                answer="Stopped: run was cancelled by user.",
                 trace_id=trace_id,
-                usage=usage,
+                model=last_model,
+                total_steps=len(steps),
+                run_start=run_start,
+                step_traces=step_traces,
                 steps=steps,
                 messages=messages,
-            )
-            await self._emit(
-                "cancelled",
-                step_number=len(steps),
-                answer=result.answer,
                 run_id=run_id,
-                trace_id=trace_id,
-                usage=usage,
             )
-            return result

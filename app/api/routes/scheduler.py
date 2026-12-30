@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.config import get_settings
+from app.core.run_guards import MAX_STEPS_LIMIT
 from app.scheduler.cron import next_run_iso
 from app.scheduler.models import JobCreate, utc_now_iso, validate_schedule
 from app.scheduler.runner import get_scheduler_runner
@@ -25,7 +26,7 @@ class JobUpdate(BaseModel):
     channel: Optional[str] = None
     recipient: Optional[str] = None
     session_id: Optional[str] = None
-    max_steps: Optional[int] = Field(default=None, ge=1, le=20)
+    max_steps: Optional[int] = Field(default=None, ge=1, le=MAX_STEPS_LIMIT)
 
 
 def _next_for(cron: Optional[str], interval: Optional[int]) -> Optional[str]:

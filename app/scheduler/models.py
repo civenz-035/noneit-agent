@@ -4,6 +4,7 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
+from app.core.run_guards import MAX_STEPS_LIMIT
 from app.scheduler.cron import CronError, CronExpression
 
 
@@ -19,7 +20,7 @@ class JobCreate(BaseModel):
     channel: Optional[str] = None
     recipient: Optional[str] = None
     session_id: Optional[str] = None
-    max_steps: int = Field(default=6, ge=1, le=20)
+    max_steps: int = Field(default=6, ge=1, le=MAX_STEPS_LIMIT)
 
 
 class ScheduleJob(BaseModel):

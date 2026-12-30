@@ -73,6 +73,8 @@ export type ChatAction =
 const STOP_NOTICES: Record<string, string> = {
   cancelled: 'Stopped.',
   max_steps: 'Stopped after reaching the step limit.',
+  repeated_errors: 'Stopped after repeated tool errors.',
+  stuck_loop: 'Stopped because the same tool call kept repeating.',
   timeout: 'Stopped: the run timed out.',
   plan_ready: 'Plan ready — approve it to let the agent run.',
 };

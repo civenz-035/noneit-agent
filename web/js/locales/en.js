@@ -519,7 +519,7 @@ window.PAR_LOCALES.en = {
   "สลับระหว่างโหมดมืดและโหมดสว่าง": "Switch between dark and light mode.",
   "การทำงานของเอเจนต์": "Agent Behavior",
   "กำหนดขีดจำกัดการทำงาน การประสานงาน และ prompt หลัก": "Configure execution limits, mesh delegation, and system prompts.",
-  "จำกัดจำนวนรอบคิดและใช้เครื่องมือต่อ 1 คำสั่ง (1–20)": "Limit reasoning and tool-use steps per prompt (1–20).",
+  "จำกัดจำนวนรอบคิดและใช้เครื่องมือต่อ 1 คำสั่ง (1–500)": "Limit reasoning and tool-use steps per prompt (1–500). Runs also stop after repeated tool errors or identical repeated tool calls.",
   "ความปลอดภัยและการอนุมัติคำสั่ง": "Security & Approval Policy",
   "เลือกระดับการขออนุญาตก่อนเอเจนต์แก้ไขไฟล์หรือรันคำสั่ง": "Choose when the agent must ask permission before editing files or running commands.",
   "⚡ Auto-pilot / Turbo (รันอัตโนมัติทั้งหมด)": "⚡ Auto-pilot / Turbo (auto-run all)",

@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from app.config import get_settings
 from app.core import DEFAULT_SYSTEM_PROMPT
+from app.core.run_guards import DEFAULT_MAX_STEPS, MAX_STEPS_LIMIT
 from app.core.voice_persona import apply_voice_persona
 from app.core.types import AgentStep
 from app.memory import MemoryType, SQLiteMemoryStore
@@ -104,7 +105,7 @@ class AgentRunRequest(BaseModel):
     workspace_context: str = ""
     memory_context: str = ""
     model: Optional[str] = None
-    max_steps: int = Field(default=10, ge=1, le=20)
+    max_steps: int = Field(default=DEFAULT_MAX_STEPS, ge=1, le=MAX_STEPS_LIMIT)
     max_history_tokens: int = Field(default=6000, ge=256, le=100000)
     temperature: float = 0.7
     max_tokens: int = 4096

@@ -73,6 +73,7 @@ Open **Settings → Standard Settings** to configure:
 - Web search provider (`duckduckgo` / `brave`) and API key
 - Memory embeddings and auto-memory extraction
 - Token/cost budget guards
+- Step budget of 1–500 (default 100) in **Settings → Agent**; runs also stop on 5 consecutive tool-error steps, 4 identical repeated tool-call steps, timeout, or budget guards
 - Scheduler options and workspace root
 - Terminal tab toggle and host/port
 

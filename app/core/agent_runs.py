@@ -9,7 +9,9 @@ from app.core.types import (
     ToolExecutionRecord,
 )
 from app.observability.retry import with_retry
+from app.observability.tracer import StepTrace
 from app.providers.base import ProviderResponse, ToolCall
+from app.core.run_guards import is_failed_tool_result
 
 
 class AgentRunMixin:
@@ -69,6 +71,85 @@ class AgentRunMixin:
                 ),
                 policy=self.retry_policy,
             )
+
+    async def _finalize_stop(
+        self,
+        *,
+        event_name: str,
+        stop_reason: str,
+        answer: str,
+        trace_id: str,
+        model: str,
+        total_steps: int,
+        run_start: float,
+        step_traces: List[StepTrace],
+        steps: List[AgentStep],
+        messages: List[Dict[str, Any]],
+        run_id: str,
+        include_stop_reason: bool = False,
+    ) -> AgentResult:
+        """Trace and emit a run that ended on a stop condition."""
+        usage = self._finalize_trace(
+            trace_id, model, stop_reason, total_steps, run_start, step_traces
+        )
+        result = AgentResult(
+            answer=answer,
+            stop_reason=stop_reason,
+            total_steps=total_steps,
+            model=model,
+            run_id=run_id,
+            trace_id=trace_id,
+            usage=usage,
+            steps=steps,
+            messages=messages,
+        )
+        payload: Dict[str, Any] = {
+            "answer": answer,
+            "run_id": run_id,
+            "trace_id": trace_id,
+            "usage": usage,
+        }
+        if include_stop_reason:
+            payload["stop_reason"] = stop_reason
+        await self._emit(event_name, step_number=total_steps, **payload)
+        return result
+
+    async def _guard_stop_result(
+        self,
+        tool_calls: List[ToolCall],
+        results: List[ToolExecutionRecord],
+        *,
+        trace_id: str,
+        last_model: str,
+        step_num: int,
+        run_start: float,
+        step_traces: List[StepTrace],
+        steps: List[AgentStep],
+        messages: List[Dict[str, Any]],
+        run_id: str,
+    ) -> Optional[AgentResult]:
+        """Return a stopped result when the run guard detects a stuck loop."""
+        all_failed = bool(results) and all(
+            is_failed_tool_result(record) for record in results
+        )
+        decision = self.run_guard.observe(tool_calls, all_failed=all_failed)
+        if decision is None:
+            return None
+        stop_reason, answer = decision
+        return await self._finalize_stop(
+            event_name="final_answer",
+            stop_reason=stop_reason,
+            answer=answer,
+            trace_id=trace_id,
+            model=last_model,
+            total_steps=step_num,
+            run_start=run_start,
+            step_traces=step_traces,
+            steps=steps,
+            messages=messages,
+            run_id=run_id,
+            include_stop_reason=True,
+        )
 
     async def run_stream(
         self,

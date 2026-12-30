@@ -44,6 +44,14 @@ window.PARAppCore.actions = actions;
 
 const PREFS_KEY = "par_ui_prefs";
 export const LAST_SESSION_KEY = "par_last_session";
+export const DEFAULT_MAX_STEPS = 100;
+export const MAX_STEPS_LIMIT = 500;
+
+export function clampSteps(raw) {
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return DEFAULT_MAX_STEPS;
+  return Math.min(MAX_STEPS_LIMIT, Math.max(1, Math.round(value)));
+}
 
 export function readPrefs() {
   try {
@@ -67,8 +75,14 @@ export function rememberSession(sessionId) {
 
 export function applyPrefs() {
   const prefs = readPrefs();
+  // One-time lift from the old 1–20 ceiling, which was too tight for long tasks.
+  if (!prefs.maxStepsV2) {
+    if (Number(prefs.maxSteps) >= 20) prefs.maxSteps = DEFAULT_MAX_STEPS;
+    prefs.maxStepsV2 = true;
+    localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+  }
   if (prefs.maxSteps) {
-    $("#max-steps").value = Math.min(20, Math.max(1, Number(prefs.maxSteps) || 10));
+    $("#max-steps").value = clampSteps(prefs.maxSteps);
   }
   if (typeof prefs.mesh === "boolean") $("#enable-mesh").checked = prefs.mesh;
   if (window.innerWidth >= 900 && prefs.sidebarOpen === false) {

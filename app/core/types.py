@@ -65,6 +65,8 @@ class AgentResult(BaseModel):
     stop_reason: Literal[
         "final_answer",
         "max_steps",
+        "repeated_errors",
+        "stuck_loop",
         "awaiting_approval",
         "cancelled",
         "timeout",
