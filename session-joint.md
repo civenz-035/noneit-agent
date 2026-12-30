@@ -1,21 +1,19 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-30 18:53 · commit `3834129` (master)
-> **Dirty files:** 0 · **Last commit:** chore(config): add textual dependency and align env example
-> **Tests:** 668 passed, 1 skipped
+> **Updated:** 2026-12-31 03:01 · commit `a03f4ab` (master)
+> **Dirty files:** 0 · **Last commit:** fix(editor): add local no-CDN syntax highlight and harden max-steps boot
+> **Tests:** 672 passed, 1 skipped
 <!-- HANDOFF:FACTS:END -->
 
 ## Current Status
 
-**Agent step ceiling raised + stuck-run guards shipped** (`17fc4fc`, on top of `v0.7.0`):
+**Local syntax highlight + max-steps boot hardening verified & shipped** (`a03f4ab`, on top of `v0.7.0`):
 
-- **Max steps**: default `100`, hard ceiling `500`, across Web UI, `/api/agent/run`, and Scheduler (`app/core/run_guards.py` constants are SSOT).
-- **Legacy Web pref migration**: stored `maxSteps >= 20` lifts once to `100` (`web/js/core.js`).
-- **Run guards**: `RunGuard` stops a run after 5 consecutive failed tool steps (`repeated_errors`) or 4 identical repeated tool-call steps (`stuck_loop`); smooth/varying steps are not limited. Timeout, token/cost budgets, and max_steps remain as outer limits.
-- **UI**: Settings → Agent shows `1–500`; browser check showed 0 console errors.
-- **Tests**: `tests/test_run_guards.py` covers error streaks, loop detection, malformed JSON retries, long >20-step runs, and API bounds.
-- **Housekeeping** (`3834129`): added `textual>=0.80.0` to `requirements.txt` and aligned `.env.example` (`APP_PORT=8000`, sample token).
+- **Editor highlight**: added local no-CDN syntax highlighter (`web/js/editor_highlight.js`, `web/css/editor_highlight.css`), wired in `web/index.html` and `web/js/editor.js`, with unit tests in `tests/test_editor_highlight.py`.
+- **Max-steps boot hardening**: updated `web/js/app.js` and `web/js/core.js` so stored preferences safely align with the `100` default / `500` cap (`app/core/run_guards.py`).
+- **Full ship gate**: `pytest` 672 passed / 1 skipped, `desktop` 75/75, `mobile` typecheck + 57/57, `version:check` (`0.7.0`), `ruff check par` clean, 442 code/CSS files `< 600` lines.
+- **Prior ship (`17fc4fc` / `3834129`)**: `RunGuard` (5 consecutive errors / 4 identical repeated calls), `textual>=0.80.0`, `.env.example` alignment.
 
 ## Do First
 
@@ -31,6 +29,7 @@
 
 ## Changelog
 
+- 2026-12-31 `fix(editor): add local no-CDN syntax highlight and harden max-steps boot` (`a03f4ab`) — local highlighter, boot hardening, `test_editor_highlight.py`; full ship gate green (672 passed).
 - 2026-12-30 `chore(config): add textual dependency and align env example` (`3834129`) — committed pending config changes.
 - 2026-12-30 `feat(agent): raise step ceiling and add stuck-run guards` (`17fc4fc`) — default max steps 100 / cap 500, error-streak and repeated-call guards, UI migration, 8 new tests.
 - 2026-12-29 `chore(release): bump version to 0.7.0` (`7845911`) — synced 8 manifests to `0.7.0`.
