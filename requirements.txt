@@ -8,3 +8,4 @@ boto3
 edge-tts
 gTTS
 asyncssh>=2.14.2
+textual>=0.80.0
