@@ -1,8 +1,8 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-31 09:25 · commit `1952286` (master)
-> **Dirty files:** 33 · **Last commit:** docs(handoff): verify and ship 2b196e0
+> **Updated:** 2026-12-31 09:27 · commit `b5dc5d6` (master)
+> **Dirty files:** 0 · **Last commit:** fix(workspace): unify shell, local editor, scaled desktop viewport, Windows ConPTY UTF-8, and single-row compact UI
 > **Tests:** 697 passed, 1 skipped
 <!-- HANDOFF:FACTS:END -->
 
