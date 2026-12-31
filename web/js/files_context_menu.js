@@ -17,6 +17,7 @@
   }
 
   function api(path, options) {
+    if (window.PARWorkspaceHttp?.fetch) return window.PARWorkspaceHttp.fetch(path, options);
     return fetch(path, { credentials: "same-origin", ...options });
   }
 
@@ -142,22 +143,21 @@
 
     try {
       await apiOps("move", { src: path, dst });
-      // Refresh and update viewer if renamed file was open
-      await window.PARFiles?.refresh?.();
-      const view = window.PARFiles?._getView?.();
-      if (view && view.path === path) {
-        // Re-open at new path (via internal API)
-        if (window.PARFiles?._setViewPath) {
+      if (window.PARFiles?._applyRename) {
+        window.PARFiles._applyRename(path, dst);
+      } else {
+        const view = window.PARFiles?._getView?.();
+        if (view && view.path === path && window.PARFiles?._setViewPath) {
           window.PARFiles._setViewPath(dst);
         }
+        const dirty = window.PARFiles?._getDirty?.();
+        if (dirty && dirty.has(path)) {
+          const content = dirty.get(path);
+          dirty.delete(path);
+          dirty.set(dst, content);
+        }
       }
-      // Update dirty tracking
-      const dirty = window.PARFiles?._getDirty?.();
-      if (dirty && dirty.has(path)) {
-        const content = dirty.get(path);
-        dirty.delete(path);
-        dirty.set(dst, content);
-      }
+      await window.PARFiles?.refresh?.();
     } catch (err) {
       alert(t("เปลี่ยนชื่อไม่สำเร็จ: {message}", { message: err.message }));
     }
@@ -227,13 +227,13 @@
 
     try {
       await apiOps("delete", { path, recursive: type === "dir" });
-      // Close viewer if deleted file was open
-      const view = window.PARFiles?._getView?.();
-      if (view && view.path === path) {
-        window.PARFiles?._closeViewer?.();
+      if (window.PARFiles?._applyDelete) {
+        window.PARFiles._applyDelete(path);
+      } else {
+        const view = window.PARFiles?._getView?.();
+        if (view && view.path === path) window.PARFiles?._closeViewer?.();
+        window.PARFiles?._getDirty?.()?.delete(path);
       }
-      // Remove from dirty tracking
-      window.PARFiles?._getDirty?.()?.delete(path);
       await window.PARFiles?.refresh?.();
     } catch (err) {
       alert(t("ลบไม่สำเร็จ: {message}", { message: err.message }));

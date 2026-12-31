@@ -146,8 +146,9 @@
       else closeMoreMenu();
     });
     ["#browser-close", "#terminal-close"].forEach((sel) => {
-      $(sel)?.addEventListener("click", closePane);
+      $(sel)?.addEventListener("click", () => handleShellClose(sel.slice(1, -6)));
     });
+    bindCaptureRouting();
     document.addEventListener("click", (event) => {
       if (!event.target.closest || !event.target.closest(".workspace-add-wrap")) {
         closeMenu();
@@ -162,6 +163,63 @@
         closeMoreMenu();
       }
     });
+  }
+
+  function handleShellClose(tabId) {
+    if (
+      window.PARWorkspaceSplit &&
+      typeof window.PARWorkspaceSplit.isActive === "function" &&
+      window.PARWorkspaceSplit.isActive()
+    ) {
+      const splitState = window.PARWorkspaceSplit.getState();
+      if (tabId && (splitState.slotA === tabId || splitState.slotB === tabId)) {
+        window.PARWorkspaceSplit.toggle();
+        const remaining = splitState.slotA === tabId ? splitState.slotB : splitState.slotA;
+        if (remaining && TABS[remaining]) openTab(remaining);
+        return;
+      }
+    }
+    closePane();
+  }
+
+  function bindCaptureRouting() {
+    const TAB_TRIGGERS = {
+      "view-tab-files": "files",
+      "view-tab-preview": "preview",
+      "approvals-btn": "approvals",
+    };
+    const CLOSE_TRIGGERS = {
+      "files-close": "files",
+      "preview-close": "preview",
+      "drawer-close": "approvals",
+      "browser-close": "browser",
+      "terminal-close": "terminal",
+    };
+    document.addEventListener(
+      "click",
+      (event) => {
+        const el = event.target && event.target.closest ? event.target.closest("button") : null;
+        if (!el || !el.id) return;
+        if (el.id === "view-tab-chat") {
+          event.stopPropagation();
+          closePane();
+          return;
+        }
+        const tabId = TAB_TRIGGERS[el.id];
+        if (tabId) {
+          event.stopPropagation();
+          if (state.open && state.active === tabId) closePane();
+          else openTab(tabId);
+          return;
+        }
+        const closeTabId = CLOSE_TRIGGERS[el.id];
+        if (closeTabId) {
+          event.stopPropagation();
+          handleShellClose(closeTabId);
+        }
+      },
+      true
+    );
   }
 
   // ------------------------------------------------------------ resizer
@@ -293,7 +351,7 @@
         applyWidth();
       }
     });
-    if (window.innerWidth >= 900 && state.open) {
+    if (state.open) {
       const active = state.active;
       if (TABS[active] && TABS[active].kind !== "drawer") {
         clearDrawerClasses();
@@ -302,12 +360,22 @@
       } else {
         openTabContent(active);
       }
+      ensureMounted(active);
+      if (
+        window.PARWorkspaceSplit &&
+        typeof window.PARWorkspaceSplit.isActive === "function" &&
+        window.PARWorkspaceSplit.isActive()
+      ) {
+        const slotB = window.PARWorkspaceSplit.getState().slotB;
+        if (slotB && slotB !== active) ensureMounted(slotB);
+      }
     }
   }
 
   window.PARWorkspace = {
     init,
     open: openTab,
+    openTab,
     close: closePane,
     closeTab,
     syncFromBody,

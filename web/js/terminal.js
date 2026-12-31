@@ -109,9 +109,10 @@
     const sid = window.PARWorkspacePicker?.getSessionId?.() || null;
     const query = sid ? `?session_id=${encodeURIComponent(sid)}` : "";
     try {
-      const res = await fetch(`/api/agent/workspace/terminal/profiles${query}`, {
-        credentials: "same-origin",
-      });
+      const url = `/api/agent/workspace/terminal/profiles${query}`;
+      const res = window.PARWorkspaceHttp?.fetch
+        ? await window.PARWorkspaceHttp.fetch(url)
+        : await fetch(url, { credentials: "same-origin" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       if (token !== state.profileToken) return;
@@ -334,7 +335,10 @@
     const sidParam = sid ? `&session_id=${encodeURIComponent(sid)}` : "";
     const profileParam = `&profile=${encodeURIComponent(state.profile || "default")}`;
     state.connectedProfile = state.profile || "default";
-    const url = `${proto}//${location.host}/api/agent/workspace/terminal/ws?cols=${cols}&rows=${rows}${sidParam}${profileParam}`;
+    const rawUrl = `${proto}//${location.host}/api/agent/workspace/terminal/ws?cols=${cols}&rows=${rows}${sidParam}${profileParam}`;
+    const url = window.PARWorkspaceHttp?.appendWsToken
+      ? window.PARWorkspaceHttp.appendWsToken(rawUrl)
+      : rawUrl;
 
     let ws;
     try {

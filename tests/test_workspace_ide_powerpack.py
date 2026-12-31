@@ -27,7 +27,7 @@ def test_ui_review_tab_removed_from_markup_menu_and_persisted_state():
     assert '"review"' not in WORKSPACE_JS.split("const SHORTCUTS")[0]
     assert "SHORTCUTS = { b:" in WORKSPACE_JS
     assert "CTRL ALT R" not in WORKSPACE_JS and "ctrl+alt+r" not in WORKSPACE_JS.lower()
-    assert "review-close" not in CONTROLS_JS
+    assert not re.search(r"(?<![a-z])review-close", CONTROLS_JS)
     assert "raw.active" in WORKSPACE_JS
     assert 'raw.active === "review"' in WORKSPACE_JS
     # Workspace tab order still covers the four real tools.

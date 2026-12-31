@@ -10,8 +10,11 @@
   const DEVICES = {
     mobile: { width: 390, height: 844 },
     tablet: { width: 820, height: 1180 },
-    desktop: { width: 0, height: 0 },
+    desktop: { width: 1280, height: 800 },
   };
+  const MIN_SCALE = 0.1;
+  const MAX_SCALE = 1;
+  const GUTTER = 24;
   const LOOPBACK_HOSTS = ["localhost", "127.0.0.1", "::1"];
   const PROXY_PATH = "/api/agent/workspace/browser/proxy";
 
@@ -29,10 +32,27 @@
   };
 
   function api(path, options = {}) {
+    if (window.PARWorkspaceHttp?.fetch) return window.PARWorkspaceHttp.fetch(path, options);
     const token = localStorage.getItem("par_api_token") || "";
     const headers = { ...(options.headers || {}) };
     if (token) headers.Authorization = `Bearer ${token}`;
     return fetch(path, { credentials: "same-origin", ...options, headers });
+  }
+
+  function isSelfUiUrl(url) {
+    if (window.PARWorkspaceHttp?.isSelfUiUrl) return window.PARWorkspaceHttp.isSelfUiUrl(url);
+    const text = String(url || "").trim();
+    if (!text) return true;
+    try {
+      const parsed = new URL(text, window.location.origin);
+      if (parsed.origin === window.location.origin) {
+        const path = parsed.pathname.replace(/\/+$/, "");
+        if (path === "/ui" || path.startsWith("/ui/")) return true;
+      }
+      return false;
+    } catch {
+      return true;
+    }
   }
 
   function toast(message, type) {
@@ -122,21 +142,19 @@
     const viewport = $("#browser-viewport");
     const frame = $("#browser-frame");
     if (!viewport || !frame) return;
-    const device = DEVICES[state.device];
-    if (!device.width) {
-      frame.style.width = "100%";
-      frame.style.height = "100%";
-      frame.style.transform = "none";
-      viewport.classList.remove("is-scaled");
-      state.scale = 1;
-      syncViewportState();
-      return;
-    }
+    const device = DEVICES[state.device] || DEVICES.desktop;
     const box = viewport.getBoundingClientRect();
-    const scale = Math.max(
-      0.1,
-      Math.min(1, (box.width - 24) / device.width, (box.height - 24) / device.height)
+    const availWidth = Math.max(0, box.width - GUTTER);
+    const availHeight = Math.max(0, box.height - GUTTER);
+    // Render the iframe at its true device viewport (1280px for desktop) and
+    // scale the frame down to fit. A 100%-width iframe inherits the narrow
+    // workspace/split pane width and triggers mobile CSS breakpoints.
+    const fitScale = Math.min(
+      MAX_SCALE,
+      availWidth > 0 ? availWidth / device.width : 0,
+      availHeight > 0 ? availHeight / device.height : 0
     );
+    const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, fitScale || MIN_SCALE));
     viewport.classList.add("is-scaled");
     frame.style.width = `${device.width}px`;
     frame.style.height = `${device.height}px`;
@@ -198,7 +216,9 @@
   function loadTarget(target, options = {}) {
     const { push = true, cacheBust = false } = options;
     const url = resolveTarget(target);
-    if (!url) {
+    if (!url || isSelfUiUrl(url)) {
+      const empty = $("#browser-empty");
+      if (empty) empty.hidden = false;
       toast(t("URL ไม่ถูกต้อง"), "error");
       return false;
     }
@@ -365,7 +385,9 @@
     if (state.history.length || state.loading) return;
     let target = "";
     try {
-      const res = await api("/api/agent/workspace/preview/discover");
+      const sid = window.PARWorkspacePicker?.getSessionId?.() || "";
+      const query = sid ? `?session_id=${encodeURIComponent(sid)}` : "";
+      const res = await api(`/api/agent/workspace/preview/discover${query}`);
       if (res.ok) {
         const data = await res.json();
         const app = data.app || {};
@@ -374,9 +396,13 @@
         }
       }
     } catch (error) {
-      // Fall through to the default same-origin page.
+      // Leave empty state visible on failure.
     }
-    if (!target) target = `${window.location.origin}/ui/`;
+    if (!target || isSelfUiUrl(target)) {
+      const empty = $("#browser-empty");
+      if (empty) empty.hidden = false;
+      return;
+    }
     loadTarget(target, { push: true });
   }
 

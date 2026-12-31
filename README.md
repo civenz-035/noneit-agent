@@ -103,6 +103,8 @@ Open **Settings → เซิร์ฟเวอร์ SSH (SSH Servers)** to man
 - A session bound to `ssh://<node>` whose node is not in the node mesh fails with a clear error instead of silently trying the hostname. Add `<node>.node.env` to `NONEIT_NODES_DIR` / `SSOT_NODES_DIR` (or the repo root / `data/nodes/`; template `deploy/nodes/termux.node.env.example`) or a `Host` entry in `~/.ssh/config`.
 - `WORKSPACE_ROOT="$HOME"` now expands even when the service environment has no `HOME` (systemd); an unresolved `$VAR` fails startup with a clear error.
 - Preview lists projects and serves static files for SSH workspaces by reading through the SSH backend (HTML/CSS root URLs are rewritten to token preview URLs). Starting a dev server stays local-only.
+- Browser/App Preview device presets render at true device CSS dimensions (desktop `1280×800`) and scale down to fit narrow panes, so the framed page keeps a desktop layout instead of collapsing to mobile breakpoints.
+- The workspace terminal uses a real POSIX PTY on Linux/macOS and native Windows ConPTY on Windows (Git Bash, MSYS2, PowerShell, CMD) with optional `pywinpty`/pipe fallbacks; output is decoded incrementally as UTF-8 so box-drawing and Powerline glyphs survive chunk boundaries.
 
 ## Update Notifications & One-Click Update
 

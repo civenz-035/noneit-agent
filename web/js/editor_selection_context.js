@@ -100,37 +100,48 @@
   }
 
   function updateButton(range) {
-    const btn = $("#files-attach");
-    if (!btn) return;
-    if (range) {
-      btn.textContent = t("แนบ L{range}", { range: rangeText(range) });
-      btn.classList.add("is-selection");
-      btn.dataset.range = rangeText(range);
-      delete btn.dataset.i18n;
-      const label = t("แนบส่วนที่เลือกเข้าแชท");
-      btn.title = label;
-      btn.setAttribute("aria-label", label);
-      return;
+    const btns = ["#files-attach", "#files-insert-chat"]
+      .map((sel) => $(sel))
+      .filter(Boolean);
+    for (const btn of btns) {
+      if (range) {
+        btn.textContent = t("แนบ L{range}", { range: rangeText(range) });
+        btn.classList.add("is-selection");
+        btn.dataset.range = rangeText(range);
+        delete btn.dataset.i18n;
+        const label = t("แนบส่วนที่เลือกเข้าแชท");
+        btn.title = label;
+        btn.setAttribute("aria-label", label);
+        continue;
+      }
+      btn.classList.remove("is-selection");
+      delete btn.dataset.range;
+      btn.dataset.i18n = "แนบเป็น context";
+      btn.textContent = t("แนบเป็น context");
+      const title = t("แนบไฟล์นี้เป็น context");
+      btn.title = title;
+      btn.setAttribute("aria-label", title);
     }
-    btn.classList.remove("is-selection");
-    delete btn.dataset.range;
-    btn.dataset.i18n = "แนบเป็น context";
-    btn.textContent = t("แนบเป็น context");
-    const title = t("แนบไฟล์นี้เป็น context");
-    btn.title = title;
-    btn.setAttribute("aria-label", title);
   }
 
   function currentRange() {
-    if (!active || !active.editor) return null;
-    return computeRange(active.editor, active.monaco);
+    if (!active) return null;
+    if (active.editor) return computeRange(active.editor, active.monaco);
+    if (active.controller && typeof active.controller.getSelectionRange === "function") {
+      return active.controller.getSelectionRange();
+    }
+    return null;
   }
 
   function attachCurrent() {
-    if (!active || !active.editor) return false;
+    if (!active) return false;
     const range = currentRange();
     if (!range) return false;
-    const path = active.getPath ? active.getPath() : "";
+    const path = active.getPath
+      ? active.getPath()
+      : active.controller && typeof active.controller.getPath === "function"
+        ? active.controller.getPath()
+        : "";
     if (!path) return false;
     const payload = {
       path,
@@ -168,10 +179,17 @@
       controller,
       editor: null,
       monaco: null,
-      getPath: null,
+      getPath: () => (typeof controller.getPath === "function" ? controller.getPath() : ""),
       disposables: [],
     };
     active = record;
+    if (typeof controller.onSelectionChange === "function") {
+      const offSel = controller.onSelectionChange((range) => {
+        if (active !== record || record.editor) return;
+        updateButton(range);
+      });
+      if (typeof offSel === "function") record.disposables.push(offSel);
+    }
     const offReady = controller.onReady(({ editor, monaco, getPath }) => {
       if (active !== record) return;
       record.editor = editor;
@@ -224,7 +242,7 @@
   }
 
   document.addEventListener("par:langchange", () => {
-    if (active && active.editor) updateButton(computeRange(active.editor, active.monaco));
+    if (active) updateButton(currentRange());
   });
 
   window.PAREditorSelectionContext = {
@@ -232,6 +250,7 @@
     attach,
     detach,
     attachCurrent,
+    sendActiveSelectionToChat: attachCurrent,
     currentRange,
     computeRange,
     rangeText,

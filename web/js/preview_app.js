@@ -41,91 +41,52 @@
   }
 
   function api(path, options = {}) {
+    if (window.PARWorkspaceHttp?.fetch) return window.PARWorkspaceHttp.fetch(path, options);
     const token = localStorage.getItem("par_api_token") || "";
     const headers = { ...(options.headers || {}) };
     if (token) headers.Authorization = `Bearer ${token}`;
     if (options.body) headers["Content-Type"] = "application/json";
     return fetch(path, { credentials: "same-origin", ...options, headers });
   }
-
-  function toast(message, type) {
-    if (window.PARPreview && typeof window.PARPreview.toast === "function") {
-      window.PARPreview.toast(message, type);
-    }
-  }
-
-  // ------------------------------------------------------------ layout
-
-  function viewportApi() {
-    return window.PARPreviewViewport || null;
-  }
-
+  const toast = (msg, type) => window.PARPreview?.toast?.(msg, type);
+  const viewportApi = () => window.PARPreviewViewport || null;
   function fitDevice() {
-    const api = viewportApi();
-    if (!api) return;
-    const vp = api.getState ? api.getState() : null;
-    if (vp) {
-      state.scale = vp.scale;
-      state.device = vp.device || state.device;
-    }
-    api.fit();
-    syncViewportState();
+    const vpApi = viewportApi();
+    if (!vpApi) return;
+    const vp = vpApi.getState ? vpApi.getState() : null;
+    if (vp) { state.scale = vp.scale; state.device = vp.device || state.device; }
+    vpApi.fit(); syncViewportState();
   }
-
   function syncViewportState() {
     const viewport = $("#preview-app-viewport");
-    if (viewport) {
-      viewport.dataset.device = state.device;
-      viewport.dataset.scale = String(state.scale);
-    }
+    if (viewport) { viewport.dataset.device = state.device; viewport.dataset.scale = String(state.scale); }
     const drawer = $("#preview-drawer");
     if (drawer) drawer.classList.toggle("has-live-app-url", Boolean(state.appUrl));
   }
-
   function initViewport() {
-    const api = viewportApi();
-    if (!api || typeof api.init !== "function") return;
-    api.init({
-      viewportEl: $("#preview-app-viewport"),
-      frameEl: $("#preview-app-frame"),
-      mode: state.viewportMode || "fit",
-      device: state.device,
-      onChange(vp) {
-        state.device = vp.device || state.device;
-        state.viewportMode = vp.mode || state.viewportMode;
-        state.scale = vp.scale;
-        syncViewportState();
-      },
+    const vpApi = viewportApi();
+    if (!vpApi || typeof vpApi.init !== "function") return;
+    vpApi.init({
+      viewportEl: $("#preview-app-viewport"), frameEl: $("#preview-app-frame"),
+      mode: state.viewportMode || "fit", device: state.device,
+      onChange(vp) { state.device = vp.device || state.device; state.viewportMode = vp.mode || state.viewportMode; state.scale = vp.scale; syncViewportState(); },
     });
   }
-
-  // Exported for the Phase 3 inspect layer.
   function getViewportTransformState() {
-    const api = viewportApi();
-    const base = api && api.getTransformState ? api.getTransformState() : {};
+    const vpApi = viewportApi(), base = vpApi?.getTransformState ? vpApi.getTransformState() : {};
     return {
-      device: base.device,
-      mode: base.mode,
-      deviceWidth: base.deviceWidth || 0,
-      deviceHeight: base.deviceHeight || 0,
-      scale: base.scale != null ? base.scale : state.scale,
-      viewportRect: base.viewportRect || null,
-      frameRect: base.frameRect || null,
-      transformOrigin: base.transformOrigin || "top center",
-      inspect: state.inspect,
-      fullscreen: state.fullscreen,
+      device: base.device, mode: base.mode, deviceWidth: base.deviceWidth || 0, deviceHeight: base.deviceHeight || 0,
+      scale: base.scale != null ? base.scale : state.scale, viewportRect: base.viewportRect || null,
+      frameRect: base.frameRect || null, transformOrigin: base.transformOrigin || "top center",
+      inspect: state.inspect, fullscreen: state.fullscreen,
     };
   }
-
   function setDevice(device) {
     if (!DEVICES[device]) return;
     state.device = device;
     if (state.viewportMode && state.viewportMode !== "fit") state.viewportMode = device;
-    const api = viewportApi();
-    if (api && typeof api.setDevice === "function") api.setDevice(device);
-    fitDevice();
+    viewportApi()?.setDevice?.(device); fitDevice();
   }
-
   function toggleFullscreen(force) {
     state.fullscreen = typeof force === "boolean" ? force : !state.fullscreen;
     document.body.classList.toggle("preview-app-fullscreen", state.fullscreen);
@@ -133,54 +94,33 @@
     if (btn) btn.setAttribute("aria-pressed", String(state.fullscreen));
     requestAnimationFrame(fitDevice);
   }
-
   const LOOPBACK_HOSTS = ["localhost", "127.0.0.1", "::1"];
   const PROXY_PATH = "/api/agent/workspace/browser/proxy";
-
   function isLoopbackTarget(url) {
     try {
-      const parsed = new URL(url, window.location.origin);
-      const host = String(parsed.hostname || "").toLowerCase().replace(/^\[|\]$/g, "");
-      return ["http:", "https:"].includes(parsed.protocol) && LOOPBACK_HOSTS.includes(host);
-    } catch (error) {
-      return false;
-    }
+      const p = new URL(url, window.location.origin), host = String(p.hostname || "").toLowerCase().replace(/^\[|\]$/g, "");
+      return ["http:", "https:"].includes(p.protocol) && LOOPBACK_HOSTS.includes(host);
+    } catch { return false; }
   }
-
   function toFrameUrl(url) {
     try {
-      const parsed = new URL(url, window.location.origin);
-      if (parsed.origin !== window.location.origin && isLoopbackTarget(parsed.href)) {
-        return `${PROXY_PATH}?url=${encodeURIComponent(parsed.href)}&_=${Date.now()}`;
-      }
-    } catch (error) {
-      // Fall back to direct URL below.
-    }
-    const sep = url.includes("?") ? "&" : "?";
-    return `${url}${sep}_=${Date.now()}`;
+      const p = new URL(url, window.location.origin);
+      if (p.origin !== window.location.origin && isLoopbackTarget(p.href)) return `${PROXY_PATH}?url=${encodeURIComponent(p.href)}&_=${Date.now()}`;
+    } catch { /* fall back */ }
+    return `${url}${url.includes("?") ? "&" : "?"}_=${Date.now()}`;
   }
-
   function isBlockedFrameUrl(url) {
+    if (window.PARWorkspaceHttp?.isSelfUiUrl) return window.PARWorkspaceHttp.isSelfUiUrl(url);
     const text = String(url || "").trim();
     if (!text) return true;
     try {
-      const parsed = new URL(text, window.location.origin);
-      if (!["http:", "https:"].includes(parsed.protocol)) return true;
-      if (parsed.origin === window.location.origin) {
-        const path = parsed.pathname.replace(/\/+$/, "");
-        if (path === "/ui" || path.startsWith("/ui/")) return true;
-      }
-      return false;
-    } catch (error) {
-      return true;
-    }
+      const p = new URL(text, window.location.origin), path = p.pathname.replace(/\/+$/, "");
+      return !["http:", "https:"].includes(p.protocol) || (p.origin === window.location.origin && (path === "/ui" || path.startsWith("/ui/")));
+    } catch { return true; }
   }
-
   function reload() {
     const iframe = $("#preview-app-iframe");
-    if (iframe && state.appUrl && !isBlockedFrameUrl(state.appUrl)) {
-      iframe.src = toFrameUrl(state.appUrl);
-    }
+    if (iframe && state.appUrl && !isBlockedFrameUrl(state.appUrl)) iframe.src = toFrameUrl(state.appUrl);
   }
 
   // ------------------------------------------------------------ states
@@ -194,51 +134,25 @@
   }
 
   function showApp(url) {
-    if (isBlockedFrameUrl(url)) {
-      showEmpty("error", t("URL พรีวิวว่างหรือชี้กลับมาที่หน้า /ui/ ของแอปเอง"), false, true);
-      return;
-    }
-    state.status = "ready";
-    state.appUrl = url;
-    $("#preview-app").hidden = false;
-    $("#preview-app-empty").hidden = true;
-    const frame = $("#preview-app-frame");
-    if (frame) frame.hidden = false;
-    syncPanelSolo();
-    reload();
-    requestAnimationFrame(fitDevice);
+    if (isBlockedFrameUrl(url)) return showEmpty("error", t("URL พรีวิวว่างหรือชี้กลับมาที่หน้า /ui/ ของแอปเอง"), false, true);
+    state.status = "ready"; state.appUrl = url;
+    $("#preview-app").hidden = false; $("#preview-app-empty").hidden = true;
+    const frame = $("#preview-app-frame"); if (frame) frame.hidden = false;
+    syncPanelSolo(); reload(); requestAnimationFrame(fitDevice);
   }
-
-  function showFixRow(visible) {
-    const row = $("#preview-app-fix-row");
-    if (row) row.hidden = !visible;
-  }
-
-  function showOpenFolderRow(visible) {
-    const row = $("#preview-app-open-row");
-    if (row) row.hidden = !visible;
-  }
-
+  function showFixRow(visible) { const r = $("#preview-app-fix-row"); if (r) r.hidden = !visible; }
+  function showOpenFolderRow(visible) { const r = $("#preview-app-open-row"); if (r) r.hidden = !visible; }
   function showEmpty(status, hint, startable, showFix = false) {
-    state.status = status;
-    state.appUrl = null;
-    $("#preview-app").hidden = false;
-    $("#preview-app-empty").hidden = false;
-    const frame = $("#preview-app-frame");
-    if (frame) frame.hidden = true;
+    state.status = status; state.appUrl = null;
+    $("#preview-app").hidden = false; $("#preview-app-empty").hidden = false;
+    const frame = $("#preview-app-frame"); if (frame) frame.hidden = true;
     syncPanelSolo();
     const hintEl = $("#preview-app-empty-hint");
-    if (hintEl) {
-      hintEl.textContent = hint;
-      hintEl.title = "";
-    }
-    const startRow = $("#preview-app-start-row");
-    if (startRow) startRow.hidden = !startable;
+    if (hintEl) { hintEl.textContent = hint; hintEl.title = ""; }
+    const startRow = $("#preview-app-start-row"); if (startRow) startRow.hidden = !startable;
     showFixRow(showFix);
-    const askRow = $("#preview-app-ask");
-    if (askRow) askRow.hidden = Boolean(startable) || showFix;
-    const checkbox = $("#preview-app-autostart");
-    if (checkbox) checkbox.checked = state.autostart;
+    const askRow = $("#preview-app-ask"); if (askRow) askRow.hidden = Boolean(startable) || showFix;
+    const checkbox = $("#preview-app-autostart"); if (checkbox) checkbox.checked = state.autostart;
     syncViewportState();
   }
 
@@ -309,7 +223,7 @@
   // ------------------------------------------------------------ discovery
 
   function openPreviewPanel() {
-    if (window.innerWidth >= 900 && window.PARWorkspace && typeof window.PARWorkspace.open === "function") {
+    if (window.PARWorkspace && typeof window.PARWorkspace.open === "function") {
       window.PARWorkspace.open("preview");
       return;
     }

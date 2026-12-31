@@ -1,12 +1,11 @@
-/* Code editor for the Open file viewer.
- * Classic script (no build step) loaded before files.js. Renders a styled
- * textarea immediately, then upgrades it to Monaco from a CDN when the loader
- * is reachable. If the CDN is blocked the textarea stays and editing still
- * works. Exposes window.PAREditor.create({ container, path, value, ... }).
+/* Code editor for the Open file viewer (No-CDN, offline + Electron CSP safe).
+ * Classic script (no build step) loaded before files.js. Mounts a local
+ * syntax-highlighted editor with synchronized line-number gutter, Tab/Shift+Tab
+ * indentation, and Selection-to-Chat hooks immediately with zero network fetches.
+ * Optionally upgrades only if window.monaco.editor is already pre-bundled locally.
  */
 (() => {
-  const MONACO_BASE = "https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min";
-  const MONACO_TIMEOUT_MS = 10000;
+  "use strict";
 
   const LANGS = [
     [/\.py$/i, "python"], [/\.(m?js|cjs|jsx)$/i, "javascript"],
@@ -40,68 +39,96 @@
     return labels[id] || id;
   }
 
-  // ------------------------------------------------------------ monaco loader
-
-  let monacoPromise = null;
-
-  function loadMonaco() {
-    if (window.monaco && window.monaco.editor) return Promise.resolve(window.monaco);
-    if (monacoPromise) return monacoPromise;
-    monacoPromise = new Promise((resolve, reject) => {
-      const base = MONACO_BASE;
-      window.MonacoEnvironment = {
-        getWorkerUrl() {
-          const code =
-            `self.MonacoEnvironment = { baseUrl: ${JSON.stringify(base + "/")} };` +
-            `importScripts(${JSON.stringify(base + "/vs/base/worker/workerMain.js")});`;
-          return URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
-        },
-      };
-      let settled = false;
-      const fail = () => {
-        if (settled) return;
-        settled = true;
-        monacoPromise = null;
-        reject(new Error("monaco unavailable"));
-      };
-      const timer = window.setTimeout(fail, MONACO_TIMEOUT_MS);
-      const start = () => {
-        try {
-          window.require.config({ paths: { vs: `${base}/vs` } });
-          window.require(
-            ["vs/editor/editor.main"],
-            () => {
-              if (settled) return;
-              settled = true;
-              window.clearTimeout(timer);
-              resolve(window.monaco);
-            },
-            fail
-          );
-        } catch {
-          window.clearTimeout(timer);
-          fail();
-        }
-      };
-      if (window.require && window.require.config) {
-        start();
-        return;
-      }
-      const script = document.createElement("script");
-      script.src = `${base}/vs/loader.js`;
-      script.async = true;
-      script.onload = start;
-      script.onerror = () => {
-        window.clearTimeout(timer);
-        fail();
-      };
-      document.head.appendChild(script);
-    });
-    return monacoPromise;
-  }
-
   function currentTheme() {
     return document.documentElement.dataset.theme === "light" ? "vs" : "vs-dark";
+  }
+
+  function countLines(text) {
+    if (!text) return 1;
+    let count = 1;
+    for (let i = 0; i < text.length; i += 1) {
+      if (text.charCodeAt(i) === 10) count += 1;
+    }
+    return count;
+  }
+
+  function computeIndentEdit(value, start, end, shift) {
+    const text = String(value || "");
+    const lineStart = text.lastIndexOf("\n", Math.max(0, start - 1)) + 1;
+    const isMultiLine = text.slice(start, end).includes("\n");
+
+    if (!shift && start === end) {
+      return {
+        value: `${text.slice(0, start)}  ${text.slice(end)}`,
+        selectionStart: start + 2,
+        selectionEnd: start + 2,
+      };
+    }
+
+    if (!shift && !isMultiLine) {
+      return {
+        value: `${text.slice(0, start)}  ${text.slice(end)}`,
+        selectionStart: start + 2,
+        selectionEnd: start + 2,
+      };
+    }
+
+    const blockEndRaw = end > start && text[end - 1] === "\n" ? end - 1 : end;
+    const nextNewline = text.indexOf("\n", blockEndRaw);
+    const blockEnd = nextNewline === -1 ? text.length : nextNewline;
+    const block = text.slice(lineStart, blockEnd);
+    const lines = block.split("\n");
+
+    let nextStart = start;
+    let nextEnd = end;
+    let offset = lineStart;
+
+    const updated = lines.map((line, idx) => {
+      const lineBegin = offset;
+      offset += line.length + 1;
+      if (!shift) {
+        if (idx === 0) nextStart += 2;
+        nextEnd += 2;
+        return `  ${line}`;
+      }
+      const match = line.match(/^( {1,2}|\t)/);
+      if (!match) return line;
+      const removed = match[1].length;
+      if (idx === 0) {
+        nextStart = Math.max(lineBegin, nextStart - removed);
+      }
+      nextEnd = Math.max(nextStart, nextEnd - removed);
+      return line.slice(removed);
+    });
+
+    return {
+      value: `${text.slice(0, lineStart)}${updated.join("\n")}${text.slice(blockEnd)}`,
+      selectionStart: nextStart,
+      selectionEnd: nextEnd,
+    };
+  }
+
+  function computeTextareaSelection(value, selectionStart, selectionEnd, path) {
+    const text = String(value || "");
+    const start = Number(selectionStart) || 0;
+    const end = Number(selectionEnd) || 0;
+    if (end <= start) return null;
+    const selectedText = text.slice(start, end);
+    if (!selectedText) return null;
+
+    const beforeStart = text.slice(0, start);
+    const startLine = countLines(beforeStart);
+    const endsAtLineStart = selectedText.endsWith("\n");
+    const effective = endsAtLineStart ? selectedText.slice(0, -1) : selectedText;
+    if (!effective) return null;
+
+    const endLine = startLine + countLines(effective) - 1;
+    return {
+      startLine,
+      endLine: Math.max(startLine, endLine),
+      language: languageFor(path),
+      text: effective,
+    };
   }
 
   // ------------------------------------------------------------ controller
@@ -119,17 +146,28 @@
       disposed: false,
       suppress: false,
       readyCallbacks: [],
+      selectionCallbacks: [],
     };
 
     container.replaceChildren();
     container.classList.add("files-editor");
+
     const wrap = document.createElement("div");
     wrap.className = "files-editor-wrap";
+
+    const gutter = document.createElement("div");
+    gutter.className = "files-editor-gutter";
+    gutter.setAttribute("aria-hidden", "true");
+
+    const codePane = document.createElement("div");
+    codePane.className = "files-editor-code-pane";
+
     const highlightPre = document.createElement("pre");
     highlightPre.className = "files-editor-highlight";
     highlightPre.setAttribute("aria-hidden", "true");
     const highlightCode = document.createElement("code");
     highlightPre.appendChild(highlightCode);
+
     const textarea = document.createElement("textarea");
     textarea.className = "files-editor-fallback";
     textarea.spellcheck = false;
@@ -139,13 +177,28 @@
     textarea.setAttribute("aria-label", state.path || "file editor");
     textarea.value = state.value;
     textarea.readOnly = state.readOnly;
-    wrap.appendChild(highlightPre);
-    wrap.appendChild(textarea);
+
+    codePane.append(highlightPre, textarea);
+    wrap.append(gutter, codePane);
     container.appendChild(wrap);
+
     const monacoHost = document.createElement("div");
     monacoHost.className = "files-editor-monaco";
     monacoHost.hidden = true;
     container.appendChild(monacoHost);
+
+    let lastLineCount = 0;
+
+    const syncGutter = () => {
+      const lines = countLines(textarea.value);
+      if (lines !== lastLineCount) {
+        lastLineCount = lines;
+        const nums = new Array(lines);
+        for (let i = 0; i < lines; i += 1) nums[i] = String(i + 1);
+        gutter.textContent = nums.join("\n");
+      }
+      gutter.scrollTop = textarea.scrollTop;
+    };
 
     const syncHighlight = () => {
       if (state.editor) return;
@@ -157,52 +210,99 @@
       }
       highlightPre.scrollTop = textarea.scrollTop;
       highlightPre.scrollLeft = textarea.scrollLeft;
+      syncGutter();
     };
 
-    syncHighlight();
+    const emitSelection = () => {
+      if (state.editor) return;
+      const range = computeTextareaSelection(
+        textarea.value,
+        textarea.selectionStart,
+        textarea.selectionEnd,
+        state.path
+      );
+      for (const cb of state.selectionCallbacks) {
+        try {
+          cb(range);
+        } catch (error) {
+          console.error("[editor] selection callback failed", error);
+        }
+      }
+    };
 
     const emitChange = () => {
       if (state.suppress) return;
       state.value = textarea.value;
       syncHighlight();
       state.onChange(state.value);
+      emitSelection();
     };
 
+    syncHighlight();
+
     textarea.addEventListener("input", emitChange);
+    textarea.addEventListener("select", emitSelection);
+    textarea.addEventListener("keyup", emitSelection);
+    textarea.addEventListener("mouseup", emitSelection);
     textarea.addEventListener("scroll", () => {
       highlightPre.scrollTop = textarea.scrollTop;
       highlightPre.scrollLeft = textarea.scrollLeft;
+      gutter.scrollTop = textarea.scrollTop;
     });
     textarea.addEventListener("keydown", (event) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+      const key = event.key.toLowerCase();
+      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && key === "s") {
         event.preventDefault();
         state.onSave();
         return;
       }
+      if (
+        (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && key === "l") ||
+        ((event.ctrlKey || event.metaKey) && event.shiftKey && !event.altKey && key === "l")
+      ) {
+        if (window.PAREditorSelectionContext?.attachCurrent?.()) {
+          event.preventDefault();
+        }
+        return;
+      }
       if (event.key === "Tab" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        if (state.readOnly) return;
         event.preventDefault();
-        const start = textarea.selectionStart;
-        const end = textarea.selectionEnd;
-        textarea.value = `${textarea.value.slice(0, start)}  ${textarea.value.slice(end)}`;
-        textarea.selectionStart = textarea.selectionEnd = start + 2;
+        const edit = computeIndentEdit(
+          textarea.value,
+          textarea.selectionStart,
+          textarea.selectionEnd,
+          event.shiftKey
+        );
+        textarea.value = edit.value;
+        textarea.selectionStart = edit.selectionStart;
+        textarea.selectionEnd = edit.selectionEnd;
         emitChange();
       }
     });
 
-    const resizeObserver = new ResizeObserver(() => {
-      if (state.editor) state.editor.layout();
-    });
-    resizeObserver.observe(container);
+    const resizeObserver =
+      typeof ResizeObserver === "function"
+        ? new ResizeObserver(() => {
+            if (state.editor) state.editor.layout();
+          })
+        : null;
+    if (resizeObserver) resizeObserver.observe(container);
 
-    const themeObserver = new MutationObserver(() => {
-      if (state.monaco && state.editor) {
-        state.monaco.editor.setTheme(currentTheme());
-      }
-    });
-    themeObserver.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-theme"],
-    });
+    const themeObserver =
+      typeof MutationObserver === "function"
+        ? new MutationObserver(() => {
+            if (state.monaco && state.editor) {
+              state.monaco.editor.setTheme(currentTheme());
+            }
+          })
+        : null;
+    if (themeObserver) {
+      themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ["data-theme"],
+      });
+    }
 
     const upgrade = (monaco) => {
       if (state.disposed || state.editor) return;
@@ -245,13 +345,9 @@
       }
     };
 
-    // Under Electron CSP external jsDelivr scripts are blocked; keep the local
-    // syntax-highlighted editor cleanly without emitting CSP console errors.
-    const isElectron = /\bElectron\b/i.test(navigator.userAgent || "");
-    if (!isElectron) {
-      loadMonaco().then(upgrade).catch(() => {
-        /* CDN blocked: keep the local highlighted textarea editor. */
-      });
+    // Only use Monaco if pre-bundled locally (no external CDN fetch, Electron CSP safe).
+    if (window.monaco && window.monaco.editor) {
+      upgrade(window.monaco);
     }
 
     const controller = {
@@ -276,6 +372,9 @@
           if (model) state.monaco.editor.setModelLanguage(model, languageFor(state.path));
         }
       },
+      getPath() {
+        return state.path;
+      },
       setReadOnly(readOnly) {
         state.readOnly = Boolean(readOnly);
         textarea.readOnly = state.readOnly;
@@ -287,9 +386,30 @@
       },
       layout() {
         if (state.editor) state.editor.layout();
+        else syncGutter();
+      },
+      isLocal() {
+        return !state.editor;
       },
       getEditor() {
         return state.editor;
+      },
+      getSelectionRange() {
+        if (state.editor) return null;
+        return computeTextareaSelection(
+          textarea.value,
+          textarea.selectionStart,
+          textarea.selectionEnd,
+          state.path
+        );
+      },
+      onSelectionChange(callback) {
+        if (typeof callback !== "function") return () => {};
+        state.selectionCallbacks.push(callback);
+        return () => {
+          const idx = state.selectionCallbacks.indexOf(callback);
+          if (idx !== -1) state.selectionCallbacks.splice(idx, 1);
+        };
       },
       onReady(callback) {
         if (typeof callback !== "function") return () => {};
@@ -307,8 +427,9 @@
         if (state.disposed) return;
         state.disposed = true;
         state.readyCallbacks = [];
-        resizeObserver.disconnect();
-        themeObserver.disconnect();
+        state.selectionCallbacks = [];
+        if (resizeObserver) resizeObserver.disconnect();
+        if (themeObserver) themeObserver.disconnect();
         if (state.editor) {
           state.editor.dispose();
           state.editor = null;
@@ -319,5 +440,11 @@
     return controller;
   }
 
-  window.PAREditor = { create, languageFor, languageLabel };
+  window.PAREditor = {
+    create,
+    languageFor,
+    languageLabel,
+    computeIndentEdit,
+    computeTextareaSelection,
+  };
 })();

@@ -371,6 +371,17 @@
     width: 100vw;
     height: 100dvh;
   }
+
+  #workspace-pane .files-split {
+    position: static;
+    inset: auto;
+    z-index: auto;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    transform: none !important;
+    visibility: visible !important;
+  }
 }
 
 /* ---------- Phase 2: responsive app preview ---------- */

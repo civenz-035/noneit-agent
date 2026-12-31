@@ -9,6 +9,7 @@
 
   const STORAGE_KEY = "par_workspace_v1";
   const MIN_WIDTH = 300;
+  const CHAT_MIN_WIDTH = 268;
   const DEFAULT_WIDTH = 480;
   const PANEL_CLASS = {
     preview: "preview-open",
@@ -89,7 +90,7 @@
   function maxWidth() {
     return Math.max(
       MIN_WIDTH,
-      Math.min(window.innerWidth - 440, Math.round(window.innerWidth * 0.7))
+      Math.min(window.innerWidth - CHAT_MIN_WIDTH, 1600)
     );
   }
 
@@ -260,6 +261,17 @@
 
   let lastNotified = "";
 
+  function syncBackdrop() {
+    const backdrop = $("#backdrop");
+    if (!backdrop) return;
+    const shelfOpen =
+      document.body.classList.contains("sidebar-open") && window.innerWidth < 900;
+    const otherDrawer =
+      document.body.classList.contains("traces-open") ||
+      document.body.classList.contains("scheduler-open");
+    backdrop.hidden = !(shelfOpen || otherDrawer);
+  }
+
   function render() {
     applyWidth();
     document.body.classList.toggle("workspace-open", state.open);
@@ -267,6 +279,7 @@
     renderPanels();
     syncTopTabs();
     updateMenuButton();
+    syncBackdrop();
     const key = `${state.open}:${state.active}`;
     if (key !== lastNotified) {
       lastNotified = key;
@@ -399,9 +412,9 @@
     state.open = true;
     saveState();
     if (id === "preview" && window.PARPreview) {
-      window.PARPreview.open();
+      window.PARPreview.open({ fromWorkspace: true });
     } else if (id === "files" && window.PARFiles && window.PARFiles.open) {
-      window.PARFiles.open();
+      window.PARFiles.open({ fromWorkspace: true });
     } else if (
       id === "approvals" &&
       window.PARApp &&
@@ -416,14 +429,13 @@
 
   function openTab(id) {
     if (!TABS[id]) return;
-    const isNew = !state.tabs.includes(id);
-    if (isNew) state.tabs.push(id);
+    if (!state.tabs.includes(id)) state.tabs.push(id);
     state.active = id;
     state.open = true;
     saveState();
     render();
     openTabContent(id);
-    if (isNew && !mounted.has(id)) {
+    if (!mounted.has(id)) {
       mounted.add(id);
       fireHook(id, "onMount");
       dispatchTabEvent(id, "mount");
@@ -492,6 +504,7 @@
   window.PARWorkspaceCore = {
     state,
     MIN_WIDTH,
+    CHAT_MIN_WIDTH,
     DEFAULT_WIDTH,
     ICONS,
     TABS,

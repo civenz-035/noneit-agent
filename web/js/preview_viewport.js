@@ -9,7 +9,7 @@
 
   const $ = (sel, root) => (root || document).querySelector(sel);
   const GUTTER = 24;
-  const MIN_SCALE = 0.25;
+  const MIN_SCALE = 0.1;
   const MAX_SCALE = 1;
   const PRESETS = ["fit", "mobile", "tablet", "desktop"];
   const DEVICES = {

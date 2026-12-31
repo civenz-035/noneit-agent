@@ -47,7 +47,10 @@
   let modalEl = null;
   let bound = false;
 
-  const fetchJson = (path, options) => fetch(path, { credentials: "same-origin", ...options });
+  const fetchJson = (path, options) =>
+    window.PARWorkspaceHttp?.fetch
+      ? window.PARWorkspaceHttp.fetch(path, options)
+      : fetch(path, { credentials: "same-origin", ...options });
 
 
   function renderPill() {

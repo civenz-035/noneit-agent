@@ -158,9 +158,12 @@
 
   function onKeyDown(event) {
     const step = event.shiftKey ? 40 : 16;
+    // Desktop (>= 900px) uses flex-direction: row-reverse so the tree sits on the right:
+    // ArrowLeft visually expands the tree, ArrowRight visually shrinks it.
+    const treeOnRight = window.innerWidth >= 900;
     let next = null;
-    if (event.key === "ArrowLeft") next = state.width - step;
-    else if (event.key === "ArrowRight") next = state.width + step;
+    if (event.key === "ArrowLeft") next = treeOnRight ? state.width + step : state.width - step;
+    else if (event.key === "ArrowRight") next = treeOnRight ? state.width - step : state.width + step;
     else if (event.key === "Home") next = MIN_WIDTH;
     else if (event.key === "End") next = maxWidth();
     else return;

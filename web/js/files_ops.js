@@ -42,6 +42,7 @@
   let editorPath = null;
 
   function api(path, options) {
+    if (window.PARWorkspaceHttp?.fetch) return window.PARWorkspaceHttp.fetch(path, options);
     return fetch(path, { credentials: "same-origin", ...options });
   }
 

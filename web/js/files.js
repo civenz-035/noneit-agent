@@ -226,12 +226,7 @@
 
     renderBreadcrumb(view.path);
     setEditorChromeVisible(true);
-    const badge = $("#files-lang-badge");
-    if (badge) {
-      const langId = window.PAREditor ? window.PAREditor.languageFor(view.path) : "";
-      badge.textContent = langId ? window.PAREditor.languageLabel(langId) : "";
-      badge.hidden = view.isBinary || !langId;
-    }
+    updateLangBadge(view.path, view.isBinary);
     updateHeader();
 
     if (view.isBinary) {
@@ -310,134 +305,49 @@
     });
   }
 
-  function openPanel() {
+  function openPanel(opts) {
+    if (!opts?.fromWorkspace && window.PARWorkspace?.openTab) return window.PARWorkspace.openTab("files");
     document.body.classList.remove("preview-open");
     document.body.classList.add("files-open");
     syncActiveTab("view-tab-files");
     syncBackdrop();
     if (!files.dirs.has("")) loadTree();
   }
-
   function closePanel() {
     document.body.classList.remove("files-open");
     syncActiveTab("view-tab-chat");
     syncBackdrop();
   }
-
   function syncBackdrop() {
     const backdrop = $("#backdrop");
     if (!backdrop) return;
-    const shelfOpen =
-      document.body.classList.contains("sidebar-open") && window.innerWidth < 900;
-    const drawerOpen =
-      document.body.classList.contains("approvals-open") ||
-      document.body.classList.contains("traces-open") ||
-      document.body.classList.contains("scheduler-open") ||
-      document.body.classList.contains("files-open") ||
-      document.body.classList.contains("preview-open");
+    const shelfOpen = document.body.classList.contains("sidebar-open") && window.innerWidth < 900;
+    const drawerOpen = ["approvals-open", "traces-open", "scheduler-open", "files-open", "preview-open"]
+      .some((cls) => document.body.classList.contains(cls));
     backdrop.hidden = !(shelfOpen || drawerOpen);
   }
 
-  // ------------------------------------------------------------ picker
-
-  async function openPicker(mode) {
-    if (mode === "folder" && window.PARWorkspacePicker?.open) {
-      return window.PARWorkspacePicker.open();
-    }
-
-    files.picker.mode = mode;
-    $("#ws-picker-hint").textContent = t(
-      mode === "folder"
-        ? "เลือกโฟลเดอร์เพื่อตั้งเป็น workspace ของเอเจนต์"
-        : "เลือกไฟล์เพื่อแนบเป็น context ของข้อความถัดไป"
-    );
-    $("#ws-picker-confirm").textContent = t(
-      mode === "folder" ? "เปิดโฟลเดอร์นี้" : "แนบไฟล์นี้"
-    );
-    $("#ws-picker-confirm").hidden = mode !== "folder";
-    $("#ws-picker-error").textContent = "";
-    $("#ws-picker-modal").hidden = false;
-    await browsePicker(files.picker.path || "");
+  function updateLangBadge(path, isBinary) {
+    const badge = $("#files-lang-badge");
+    if (!badge) return;
+    const langId = window.PAREditor ? window.PAREditor.languageFor(path) : "";
+    badge.textContent = langId ? window.PAREditor.languageLabel(langId) : "";
+    badge.hidden = Boolean(isBinary) || !langId;
   }
 
-  async function browsePicker(path) {
-    const list = $("#ws-picker-list");
-    const error = $("#ws-picker-error");
-    error.textContent = "";
-    list.replaceChildren(el(t("กำลังโหลด…"), "files-empty"));
-    try {
-      const res = await api(`/api/agent/workspace/browse?path=${encodeURIComponent(path)}`);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
-      files.picker.path = data.path;
-      files.picker.parent = data.parent;
-      $("#ws-picker-path").value = data.path;
-      list.replaceChildren();
-      if (data.parent !== null && data.parent !== undefined) {
-        const up = document.createElement("button");
-        up.type = "button";
-        up.className = "tree-row tree-up";
-        up.textContent = "↩ ..";
-        up.addEventListener("click", () => browsePicker(data.parent));
-        list.appendChild(up);
-      }
-      const dirs = data.entries.filter((e) => e.type === "dir");
-      const plain = data.entries.filter((e) => e.type !== "dir");
-      for (const entry of dirs.concat(plain)) {
-        const row = document.createElement("button");
-        row.type = "button";
-        row.className = `tree-row${entry.type === "dir" ? " is-dir" : ""}`;
-        row.textContent = `${entry.type === "dir" ? "📁" : "📄"} ${entry.name}`;
-        const child = joinPath(data.path, entry.name);
-        if (entry.type === "dir") {
-          row.addEventListener("click", () => browsePicker(child));
-        } else if (files.picker.mode === "file") {
-          row.addEventListener("click", () => {
-            attachAndClose(child);
-          });
-        } else {
-          row.classList.add("is-disabled");
-        }
-        list.appendChild(row);
-      }
-      if (list.children.length === 0)
-        list.appendChild(el(t("โฟลเดอร์ว่าง"), "files-empty"));
-    } catch (err) {
-      list.replaceChildren();
-      error.textContent = t("เข้าไม่ได้: {message}", { message: err.message });
-    }
-  }
+  // ------------------------------------------------------------ picker & sync
 
-  async function attachAndClose(path) {
-    $("#ws-picker-modal").hidden = true;
-    if (window.PARComposer && window.PARComposer.attachPath) {
-      await window.PARComposer.attachPath(path);
-    }
+  function syncCtx() {
+    return {
+      $, t, files, api, el, joinPath, loadRoot, loadTree, disposeEditor,
+      renderViewer, renderTree, renderBreadcrumb, updateLangBadge, updateHeader,
+      getEditor: () => editor,
+    };
   }
-
-  async function confirmFolder() {
-    const error = $("#ws-picker-error");
-    try {
-      const res = await api("/api/agent/workspace/root", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ path: files.picker.path }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
-      $("#ws-picker-modal").hidden = true;
-      files.expanded.clear();
-      files.dirty.clear();
-      files.mtimes.clear();
-      files.view = null;
-      disposeEditor();
-      await loadRoot();
-      await loadTree({ force: true });
-      document.dispatchEvent(new CustomEvent("par:workspaceroot"));
-    } catch (err) {
-      error.textContent = t("เปิดไม่ได้: {message}", { message: err.message });
-    }
-  }
+  const openPicker = (mode) => window.PARFilesPathSync?.openPicker?.(mode, syncCtx());
+  const browsePicker = (path) => window.PARFilesPathSync?.browsePicker?.(path, syncCtx());
+  const attachAndClose = (path) => window.PARFilesPathSync?.attachAndClose?.(path, syncCtx());
+  const confirmFolder = () => window.PARFilesPathSync?.confirmFolder?.(syncCtx());
 
   // ------------------------------------------------------------ bind
 
@@ -503,29 +413,18 @@
       }
     });
 
-    $("#ws-picker-close")?.addEventListener("click", () => {
-      $("#ws-picker-modal").hidden = true;
-    });
-    $("#ws-picker-go")?.addEventListener("click", () => {
-      browsePicker($("#ws-picker-path").value.trim());
-    });
+    $("#ws-picker-close")?.addEventListener("click", () => { $("#ws-picker-modal").hidden = true; });
+    $("#ws-picker-go")?.addEventListener("click", () => browsePicker($("#ws-picker-path").value.trim()));
     $("#ws-picker-up")?.addEventListener("click", () => {
-      if (files.picker.parent !== null && files.picker.parent !== undefined) {
-        browsePicker(files.picker.parent);
-      }
+      if (files.picker.parent != null) browsePicker(files.picker.parent);
     });
     $("#ws-picker-home")?.addEventListener("click", () => browsePicker(""));
     $("#ws-picker-confirm")?.addEventListener("click", confirmFolder);
-    $("#ws-picker-path")?.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") browsePicker(event.target.value.trim());
+    $("#ws-picker-path")?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") browsePicker(e.target.value.trim());
     });
-    document.addEventListener("pointerdown", (event) => {
-      if (
-        typeof attachMenuContains === "function" &&
-        !attachMenuContains(event.target)
-      ) {
-        closeAttachMenu();
-      }
+    document.addEventListener("pointerdown", (e) => {
+      if (typeof attachMenuContains === "function" && !attachMenuContains(e.target)) closeAttachMenu();
     });
     $("#files-tree")?.addEventListener("scroll", closeAttachMenu, true);
     window.addEventListener("resize", closeAttachMenu);
@@ -540,36 +439,30 @@
     });
   }
 
-  if (window.PARWorkspace && typeof window.PARWorkspace.registerLifecycle === "function") {
+  function registerWorkspaceLifecycle() {
+    if (!window.PARWorkspace?.registerLifecycle) return;
     window.PARWorkspace.registerLifecycle("files", {
-      onDestroy() {
-        disposeEditor();
-      },
+      onMount() { if (!files.dirs.has("")) loadTree(); },
+      onActivate() { if (!files.dirs.has("")) loadTree(); if (editor) editor.layout(); },
+      onDestroy() { disposeEditor(); },
     });
   }
-
   window.PARFiles = {
-    init() {
-      bind();
-      loadRoot();
-    },
-    openPicker,
-    open: openPanel,
-    close: closePanel,
+    init() { registerWorkspaceLifecycle(); bind(); loadRoot(); },
+    openPicker, open: openPanel, close: closePanel,
     refresh: () => loadRoot().then(() => loadTree({ force: true })),
     openPath: (path) => revealPath(path, true),
-    // Internal helpers for context menu integration
     _getView: () => files.view,
     _setViewPath: (p) => { if (files.view) files.view.path = p; },
     _getDirty: () => files.dirty,
+    _applyRename: (oldPath, newPath) => window.PARFilesPathSync?.applyRename?.(oldPath, newPath, syncCtx()),
+    _applyDelete: (targetPath) => window.PARFilesPathSync?.applyDelete?.(targetPath, syncCtx()),
     _closeViewer: closeViewer,
     _openFile: openFile,
     _layoutEditor: () => { if (editor) editor.layout(); },
   };
-
-  // Reload tree/root when the active session or its bound workspace changes.
-  document.addEventListener("par:session-workspace-change", () => {
-    loadRoot().then(() => loadTree({ force: true }));
+  document.addEventListener("par:session-workspace-change", (event) => {
+    window.PARFilesPathSync?.handleSessionChange?.(event?.detail, syncCtx());
   });
 
   // Retranslate the tree/viewer/picker chrome after a language switch.

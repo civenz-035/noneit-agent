@@ -350,7 +350,9 @@ def test_ui_assets_and_shared_sessions_workspace_field(tmp_path: Path, monkeypat
 
     files_js = client.get("/ui/js/files.js")
     assert files_js.status_code == 200
-    assert 'mode === "folder" && window.PARWorkspacePicker?.open' in files_js.text
+    files_sync_js = client.get("/ui/js/files_path_sync.js")
+    assert files_sync_js.status_code == 200
+    assert 'mode === "folder" && window.PARWorkspacePicker?.open' in (files_js.text + files_sync_js.text)
 
     sessions_res = client.get("/api/shared/sessions")
     assert sessions_res.status_code == 200
@@ -387,3 +389,50 @@ def test_remote_ssh_pty_resize_and_write_unit():
         assert conn.conn_closed is False
 
     asyncio.run(_run())
+
+
+def test_terminal_ws_output_decodes_split_multibyte_utf8(tmp_path: Path, monkeypatch):
+    _enable_terminal_settings(tmp_path, monkeypatch)
+    payload = "─┼ box 😀 done".encode("utf-8")
+
+    class _ChunkedShell:
+        proc = None
+        returncode = 0
+
+        def __init__(self) -> None:
+            self._chunks = [payload[i:i + 1] for i in range(3)]
+            self._chunks += [payload[3:7], payload[7:11], payload[11:], b""]
+
+        async def read(self) -> bytes:
+            await asyncio.sleep(0)
+            return self._chunks.pop(0) if self._chunks else b""
+
+        async def write(self, _data: bytes) -> None:
+            return None
+
+        def resize(self, _cols: int, _rows: int) -> None:
+            return None
+
+        async def close(self) -> None:
+            return None
+
+    async def _fake_spawn(cwd: Path):
+        return _ChunkedShell()
+
+    with patch("app.api.routes.workspace_terminal._spawn_shell", side_effect=_fake_spawn):
+        client = TestClient(app)
+        with client.websocket_connect(
+            "/api/agent/workspace/terminal/ws?cols=80&rows=24"
+        ) as ws:
+            assert json.loads(ws.receive_text())["type"] == "ready"
+            chunks: List[str] = []
+            while True:
+                msg = json.loads(ws.receive_text())
+                if msg["type"] == "output":
+                    chunks.append(msg["data"])
+                elif msg["type"] == "exit":
+                    break
+    total = "".join(chunks)
+    assert total == payload.decode("utf-8")
+    assert "\ufffd" not in total
+    get_settings.cache_clear()
