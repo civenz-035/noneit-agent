@@ -41,29 +41,10 @@
 .mode-picker,
 .worker-picker {
   position: relative;
-  isolation: isolate;
-}
-
-.mode-picker {
-  z-index: 4;
-}
-
-.worker-picker {
-  z-index: 3;
-}
-
-.composer-left .menu-wrap:has(#mode-menu) {
-  z-index: 6;
-}
-
-.composer-left .menu-wrap:has(#worker-menu) {
-  z-index: 5;
-}
-
-.mode-picker,
-.worker-picker {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
   max-width: 100%;
+  overflow: hidden;
   white-space: nowrap;
 }
 
@@ -90,7 +71,7 @@
   .composer-left .menu-wrap:has(#mode-menu),
   .composer-left .menu-wrap:has(#worker-menu) {
     flex: 0 1 auto;
-    min-width: 108px;
+    min-width: 0;
   }
 }
 
@@ -133,7 +114,8 @@
 
   .composer-left .menu-wrap:has(#mode-menu),
   .composer-left .menu-wrap:has(#worker-menu) {
-    flex: 0 0 auto;
+    flex: 0 1 auto;
+    min-width: 0;
     overflow: visible;
   }
 

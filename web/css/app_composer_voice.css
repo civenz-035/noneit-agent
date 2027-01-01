@@ -99,7 +99,7 @@
   cursor: not-allowed;
 }
 
-/* ---------- voice (mic + live) buttons ---------- */
+/* ---------- voice (icon-only mic + live) buttons ---------- */
 
 .composer-right {
   display: flex;
@@ -108,154 +108,161 @@
   flex: none;
 }
 
-.voice-live-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 30px;
-  padding: 0 10px;
-  flex: none;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1;
-  cursor: pointer;
-  transition: color 0.15s, border-color 0.15s, background 0.15s;
-}
-
-.voice-live-btn[hidden] {
-  display: none;
-}
-
-.voice-live-btn:hover {
-  color: var(--text);
-  border-color: var(--accent);
-}
-
-.voice-live-btn .live-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--faint);
-}
-
-.voice-live-btn.is-live {
-  color: #5eead4;
-  border-color: #2dd4bf;
-  background: rgba(45, 212, 191, 0.12);
-}
-
-.voice-live-btn.is-live .live-dot {
-  background: #2dd4bf;
-  animation: voice-pulse 1.4s ease-in-out infinite;
-}
-
+.voice-live-btn,
 .voice-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  height: 30px;
-  min-width: 30px;
-  padding: 0 9px;
-  flex: none;
-  border: 1px solid var(--border);
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  flex: 0 0 auto;
+  border: 1px solid var(--border-soft);
   border-radius: 999px;
-  background: transparent;
+  background: var(--surface-2);
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1;
   cursor: pointer;
-  transition: color 0.15s, border-color 0.15s, background 0.15s;
+  overflow: visible;
+  transition: color 0.16s ease, border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
 }
 
+.voice-live-btn[hidden],
 .voice-btn[hidden] {
   display: none;
 }
 
+.voice-live-btn:hover,
 .voice-btn:hover:not(:disabled) {
-  color: var(--text);
-  border-color: var(--accent);
+  color: var(--text-strong);
+  border-color: var(--border-strong);
+  background: var(--surface-3);
 }
 
-.voice-btn:disabled {
-  opacity: 0.5;
-  cursor: progress;
-}
-
+.voice-live-btn:focus-visible,
 .voice-btn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-.voice-label {
-  min-width: 0;
-  max-width: 150px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  line-height: 1.5;
+.voice-btn:disabled {
+  opacity: 0.45;
+  cursor: progress;
 }
 
-@media (max-width: 560px) {
-  .voice-label {
-    max-width: 96px;
-  }
+.live-wave-icon,
+.voice-mic-icon,
+.voice-eq-icon {
+  width: 17px;
+  height: 17px;
+  display: block;
+  pointer-events: none;
 }
 
+/* Live Mode: sleek 4-bar waveform button */
+.voice-live-btn.is-live {
+  color: var(--on-primary-container, #b8eee7);
+  border-color: var(--accent);
+  background: var(--primary-container, rgba(38, 91, 86, 0.72));
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 36%, transparent), 0 0 14px color-mix(in srgb, var(--accent) 24%, transparent);
+  animation: live-ring-pulse 1.8s ease-out infinite;
+}
+
+.voice-live-btn.is-live .live-wave-icon .bar {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: live-bar-dance 0.9s ease-in-out infinite alternate;
+}
+.voice-live-btn.is-live .live-wave-icon .bar-2 { animation-delay: 0.15s; }
+.voice-live-btn.is-live .live-wave-icon .bar-3 { animation-delay: 0.3s; }
+.voice-live-btn.is-live .live-wave-icon .bar-4 { animation-delay: 0.45s; }
+
+/* Mic button: toggle mic vs equalizer SVG cleanly */
+.voice-btn .voice-eq-icon {
+  display: none;
+}
+
+.voice-btn[data-state="speaking"] .voice-mic-icon {
+  display: none;
+}
+
+.voice-btn[data-state="speaking"] .voice-eq-icon {
+  display: block;
+}
+
+/* Standby (waiting for wake word): calm sage-teal halo + tiny status dot */
 .voice-btn[data-state="standby"] {
-  color: #a7f3d0;
-  border-color: rgba(45, 212, 191, 0.45);
+  color: var(--live-text, #b8eee7);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: var(--live-bg, rgba(38, 91, 86, 0.45));
+  animation: voice-standby-halo 2.6s ease-in-out infinite;
 }
 
+.voice-btn[data-state="standby"]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--sidebar);
+  animation: voice-dot-breathe 2s ease-in-out infinite;
+}
+
+/* Listening: active coral-red pulse */
 .voice-btn[data-state="listening"] {
-  color: #ff6b6b;
-  border-color: #ff6b6b;
+  color: var(--danger-strong);
+  border-color: var(--danger-strong);
+  background: color-mix(in srgb, var(--danger-strong) 14%, transparent);
   animation: voice-pulse 1.2s ease-in-out infinite;
 }
 
+.voice-btn[data-state="listening"] .voice-mic-icon rect {
+  fill: currentColor;
+  fill-opacity: 0.25;
+}
+
+/* Thinking: rotating arc ring around the mic */
 .voice-btn[data-state="thinking"] {
-  color: #7aa7ff;
-  border-color: #7aa7ff;
+  color: var(--info);
+  border-color: color-mix(in srgb, var(--info) 35%, transparent);
+  background: color-mix(in srgb, var(--info) 10%, transparent);
 }
 
 .voice-btn[data-state="thinking"]::before {
   content: "";
-  flex: none;
-  width: 9px;
-  height: 9px;
-  border: 1.5px solid currentColor;
-  border-right-color: transparent;
+  position: absolute;
+  inset: -2px;
   border-radius: 50%;
-  animation: voice-spin 0.7s linear infinite;
+  border: 1.5px solid transparent;
+  border-top-color: var(--info);
+  animation: voice-spin 0.85s linear infinite;
 }
 
+/* Speaking: filled sage-teal container + animated 3-bar equalizer */
 .voice-btn[data-state="speaking"] {
-  color: var(--accent);
+  color: var(--on-primary-container, #b8eee7);
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-  animation: voice-glow 1.4s ease-in-out infinite;
+  background: var(--primary-container, rgba(38, 91, 86, 0.72));
+  animation: voice-glow 1.5s ease-in-out infinite;
 }
 
-.voice-btn[data-state="speaking"]::before {
-  content: "";
-  flex: none;
-  width: 10px;
-  height: 10px;
-  background:
-    linear-gradient(currentColor, currentColor) 0 50% / 2px 55% no-repeat,
-    linear-gradient(currentColor, currentColor) 4px 50% / 2px 100% no-repeat,
-    linear-gradient(currentColor, currentColor) 8px 50% / 2px 75% no-repeat;
-  animation: voice-wave 0.9s ease-in-out infinite alternate;
+.voice-btn[data-state="speaking"] .eq {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: live-bar-dance 0.65s ease-in-out infinite alternate;
 }
+.voice-btn[data-state="speaking"] .eq-2 { animation-delay: 0.18s; }
+.voice-btn[data-state="speaking"] .eq-3 { animation-delay: 0.34s; }
 
+/* Error: amber alert ring */
 .voice-btn[data-state="error"] {
-  color: #ffb020;
-  border-color: #ffb020;
+  color: var(--warn-strong);
+  border-color: var(--warn-strong);
+  background: color-mix(in srgb, var(--warn-strong) 12%, transparent);
 }
 
 .voice-modal-card {
@@ -296,8 +303,29 @@
 }
 
 @keyframes voice-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 107, 107, 0.45); }
-  50% { box-shadow: 0 0 0 6px rgba(255, 107, 107, 0); }
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--danger-strong) 45%, transparent); }
+  50% { box-shadow: 0 0 0 6px transparent; }
+}
+
+@keyframes live-ring-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 42%, transparent), 0 0 12px color-mix(in srgb, var(--accent) 22%, transparent); }
+  70% { box-shadow: 0 0 0 6px transparent, 0 0 14px color-mix(in srgb, var(--accent) 18%, transparent); }
+  100% { box-shadow: 0 0 0 0 transparent, 0 0 12px color-mix(in srgb, var(--accent) 22%, transparent); }
+}
+
+@keyframes voice-standby-halo {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 18%, transparent); }
+  50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 6%, transparent); }
+}
+
+@keyframes voice-dot-breathe {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.8); }
+}
+
+@keyframes live-bar-dance {
+  from { transform: scaleY(0.45); }
+  to { transform: scaleY(1.1); }
 }
 
 @keyframes voice-spin {
@@ -306,20 +334,18 @@
 
 @keyframes voice-glow {
   0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 35%, transparent); }
-  50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 0%, transparent); }
-}
-
-@keyframes voice-wave {
-  from { transform: scaleY(0.45); }
-  to { transform: scaleY(1); }
+  50% { box-shadow: 0 0 0 5px transparent; }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .voice-live-btn.is-live,
+  .voice-live-btn.is-live .live-wave-icon .bar,
+  .voice-btn[data-state="standby"],
+  .voice-btn[data-state="standby"]::after,
   .voice-btn[data-state="listening"],
-  .voice-btn[data-state="thinking"],
-  .voice-btn[data-state="speaking"],
   .voice-btn[data-state="thinking"]::before,
-  .voice-btn[data-state="speaking"]::before {
+  .voice-btn[data-state="speaking"],
+  .voice-btn[data-state="speaking"] .eq {
     animation: none;
   }
 }

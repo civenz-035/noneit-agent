@@ -249,16 +249,16 @@ class VoiceController extends EventTarget {
 
     const all = labels();
     const info = all[this.state] || all[VoiceState.IDLE];
-    const label = info.text ? `${info.icon} ${info.text}` : info.icon;
+    const ariaText = info.text || t("พูดกับ agent");
     button.dataset.state = this.state;
     button.disabled = false;
-    button.setAttribute("aria-label", label);
+    button.setAttribute("aria-label", ariaText);
     button.setAttribute(
       "aria-pressed",
       String(this.state === VoiceState.LISTENING || this.state === VoiceState.STANDBY)
     );
     button.title = this.stateDetail || info.hint;
-    if (this.label) this.label.textContent = label;
+    if (this.label) this.label.textContent = ariaText;
   }
 
   notify(message, options = {}) {

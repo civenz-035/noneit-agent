@@ -75,7 +75,8 @@ def build_environment_block(env: Dict[str, str]) -> Any:
         if key and "=" not in key and value is not None
     ]
     entries.sort(key=lambda item: item.split("=", 1)[0].upper())
-    return ctypes.create_unicode_buffer("\0".join(entries) + "\0")
+    raw = ("\0".join(entries) + "\0\0").encode("utf-16-le")
+    return ctypes.create_string_buffer(raw, len(raw))
 
 
 def _kernel32() -> Any:
