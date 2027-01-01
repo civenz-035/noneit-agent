@@ -2,7 +2,7 @@
 
 /* ---------- 1. Narrow Chat column (>= 900px workspace split) ---------- */
 @media (min-width: 900px) {
-  .workspace-pane { max-width: calc(100vw - 360px); }
+  .workspace-pane { max-width: calc(100vw - 268px); }
   body.sidebar-open .workspace-pane { max-width: calc(100vw - var(--sidebar-width) - 360px); }
   .main { min-width: 0; overflow-x: clip; }
   .main .chat,
@@ -67,11 +67,7 @@
   }
 }
 
-.chat,
-.welcome,
-.suggestions,
-.suggestions button,
-.suggestion-text { min-width: 0; }
+.chat, .welcome, .suggestions, .suggestions button, .suggestion-text { min-width: 0; }
 
 @container chat-col (max-width: 340px) {
   .chat { padding-left: 10px; padding-right: 10px; }
@@ -87,129 +83,102 @@
   }
 }
 
-/* ---------- 2. Single-row Chat composer ---------- */
+/* ---------- 2. Single-row Chat composer (icon-only voice circles) ---------- */
 .composer-wrap { width: 100%; container-type: inline-size; container-name: composer; }
-.composer-bar,
-.composer-left,
-.composer-right {
+.composer-bar, .composer-left, .composer-right {
   display: flex; flex-wrap: nowrap; align-items: center; min-width: 0;
 }
 .composer-bar { justify-content: space-between; gap: 6px; overflow: visible; }
 .composer-left { flex: 1 1 auto; gap: 4px; overflow: visible; }
-.composer-right { flex: 0 1 auto; margin-left: auto; gap: 4px; overflow: visible; }
+.composer-right { flex: 0 0 auto; margin-left: auto; gap: 4px; overflow: visible; }
 .composer-left .menu-wrap { flex: 0 1 auto; min-width: 0; }
 .composer-left .menu-wrap:has(#attach-btn) { flex: 0 0 auto; }
 .composer-left .menu-wrap:has(#model-menu) { flex: 0 1 auto; min-width: 0; max-width: 220px; }
 .composer-left .menu-wrap:has(#mode-menu),
-.composer-left .menu-wrap:has(#worker-menu) { flex: 0 1 auto; min-width: 0; max-width: 160px; }
-#model-picker,
-.mode-picker,
-.worker-picker {
-  flex: 0 1 auto; min-width: 0; max-width: 100%;
-  overflow: hidden; white-space: nowrap;
+.composer-left .menu-wrap:has(#worker-menu) { flex: 0 1 auto; min-width: 0; max-width: 180px; }
+#model-picker, .mode-picker, .worker-picker {
+  flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap;
 }
-#model-label,
-#mode-label,
-#worker-label {
+#model-label, #mode-label, #worker-label {
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .composer-right .voice-live-btn,
 .composer-right .voice-btn,
 .composer-right .send-btn,
 .composer-right .stop-btn {
-  flex: 0 0 auto;
-  width: 34px; height: 34px; min-width: 34px; min-height: 34px;
+  flex: 0 0 auto; width: 34px; height: 34px; min-width: 34px; min-height: 34px;
   padding: 0; overflow: visible;
 }
 .composer textarea { overflow-x: hidden; }
 
-@container composer (min-width: 640px) {
+@container composer (min-width: 480px) {
   .composer-bar { gap: 8px; }
-  .composer-left { gap: 6px; }
-  .composer-right { gap: 6px; }
+  .composer-left, .composer-right { gap: 6px; }
   .composer-left .menu-wrap:has(#model-menu) { max-width: 220px; }
-  .composer-left .menu-wrap:has(#mode-menu),
-  .composer-left .menu-wrap:has(#worker-menu) { max-width: 180px; }
-}
-
-@container composer (max-width: 639px) {
-  .picker-prefix { display: none; }
-  .composer-left .menu-wrap:has(#model-menu) { max-width: 160px; }
-  .composer-left .menu-wrap:has(#mode-menu),
-  .composer-left .menu-wrap:has(#worker-menu) { max-width: 120px; }
 }
 
 @container composer (max-width: 559px) {
+  .picker-prefix { display: none; }
+  .composer-left .menu-wrap:has(#model-menu) { max-width: 140px; }
+  .composer-left .menu-wrap:has(#mode-menu),
+  .composer-left .menu-wrap:has(#worker-menu) { max-width: 108px; }
+}
+
+@container composer (max-width: 479px) {
+  .picker-prefix { display: none; }
   .composer { padding: 8px 8px 6px; gap: 4px; }
   .composer-bar { padding: 4px; gap: 4px; }
-  .composer-left { gap: 4px; }
-  .composer-left .menu-wrap:has(#model-menu) { max-width: 128px; }
+  .composer-left, .composer-right { gap: 4px; }
+  .composer-left .menu-wrap:has(#model-menu) { max-width: 112px; }
   .composer-left .menu-wrap:has(#mode-menu),
-  .composer-left .menu-wrap:has(#worker-menu) { max-width: 96px; }
-  #model-picker,
-  .mode-picker,
-  .worker-picker { height: 32px; min-height: 32px; padding: 0 8px; gap: 3px; font-size: 12px; }
-  .composer-left .composer-icon { width: 32px; height: 32px; min-width: 32px; min-height: 32px; }
-  .composer-right { gap: 4px; }
+  .composer-left .menu-wrap:has(#worker-menu) { max-width: 92px; }
+  #model-picker, .mode-picker, .worker-picker {
+    height: 32px; min-height: 32px; padding: 0 8px; gap: 3px; font-size: 12px;
+  }
+  .composer-left .composer-icon,
   .composer-right .voice-live-btn,
   .composer-right .voice-btn,
   .composer-right .send-btn,
   .composer-right .stop-btn { width: 32px; height: 32px; min-width: 32px; min-height: 32px; }
-  .live-wave-icon,
-  .voice-mic-icon,
-  .voice-eq-icon { width: 16px; height: 16px; }
+  .live-wave-icon, .voice-mic-icon, .voice-eq-icon { width: 16px; height: 16px; }
   .composer-hint { display: none; }
 }
 
-@container composer (max-width: 419px) {
-  .composer { padding: 6px 6px 5px; gap: 3px; }
-  .composer textarea { padding: 4px 6px; min-height: 30px; font-size: 14px; }
+@container composer (max-width: 359px) {
+  .composer { padding: 4px 5px; gap: 2px; }
+  .composer textarea { padding: 4px 6px; min-height: 30px; font-size: 12px; }
   .composer-bar { padding: 2px; gap: 3px; }
-  .composer-left { gap: 3px; }
-  .composer-left .composer-icon { width: 28px; height: 28px; min-width: 28px; min-height: 28px; font-size: 16px; }
-  .composer-left .menu-wrap:has(#model-menu) { max-width: 96px; }
-  #model-picker { max-width: 96px; height: 28px; min-height: 28px; padding: 0 6px; gap: 2px; font-size: 12px; }
-  .model-badge { display: none; }
-  .mode-picker,
-  .worker-picker { height: 28px; min-height: 28px; padding: 0 6px; gap: 2px; font-size: 12px; }
-  .mode-picker::before,
-  .worker-picker::before { color: var(--muted); font-size: 12px; font-weight: 600; line-height: 1; }
+  .composer-left, .composer-right { gap: 2px; }
+  .composer-left .composer-icon {
+    width: 26px; height: 26px; min-width: 26px; min-height: 26px; font-size: 16px;
+  }
+  .composer-left .menu-wrap:has(#model-menu) { max-width: 82px; }
+  #model-picker { max-width: 82px; height: 26px; min-height: 26px; padding: 0 5px; gap: 2px; font-size: 12px; }
+  .model-badge, #mode-label, #worker-label, .composer-hint { display: none; }
+  .mode-picker, .worker-picker { height: 26px; min-height: 26px; padding: 0 5px; gap: 2px; font-size: 12px; }
+  .mode-picker::before, .worker-picker::before { color: var(--muted); font-size: 12px; font-weight: 600; line-height: 1; }
   .mode-picker::before { content: "M"; }
   .worker-picker::before { content: "W"; }
-  #mode-label,
-  #worker-label { display: none; }
-  .composer-right { gap: 3px; }
   .composer-right .voice-live-btn,
   .composer-right .voice-btn,
   .composer-right .send-btn,
-  .composer-right .stop-btn { width: 28px; height: 28px; min-width: 28px; min-height: 28px; font-size: 13px; }
-  .live-wave-icon,
-  .voice-mic-icon,
-  .voice-eq-icon { width: 15px; height: 15px; }
-  .composer-hint { display: none; }
+  .composer-right .stop-btn { width: 26px; height: 26px; min-width: 26px; min-height: 26px; font-size: 13px; }
+  .live-wave-icon, .voice-mic-icon, .voice-eq-icon { width: 14px; height: 14px; }
 }
 
 /* ---------- 3. Single-row Browser / Preview toolbars ---------- */
-.workspace-tab-panel,
-.browser-app,
-.preview-app,
-.terminal-shell {
-  width: 100%; min-width: 0;
-  container-type: inline-size; container-name: ws-panel;
+.workspace-tab-panel, .browser-app, .preview-app, .terminal-shell {
+  width: 100%; min-width: 0; container-type: inline-size; container-name: ws-panel;
 }
-
-.browser-bar,
-.browser-toolbar,
-.preview-app-bar { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; min-width: 0; }
-.browser-bar,
-.browser-toolbar { height: 40px; padding: 4px 8px; overflow: visible; }
-.browser-bar .icon-btn,
-.browser-toolbar .icon-btn { width: 28px; height: 28px; min-height: 28px; }
+.browser-bar, .browser-toolbar, .preview-app-bar {
+  display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; min-width: 0;
+}
+.browser-bar, .browser-toolbar { height: 40px; padding: 4px 8px; overflow: visible; }
+.browser-bar .icon-btn, .browser-toolbar .icon-btn { width: 28px; height: 28px; min-height: 28px; }
 .browser-url-form { flex: 1 1 90px; min-width: 80px; display: flex; }
 .browser-url { flex: 1 1 auto; min-width: 0; height: 28px; }
 .preview-app-devices {
-  display: inline-flex; align-items: center; flex-wrap: nowrap; gap: 2px;
-  flex: none; position: relative;
+  display: inline-flex; align-items: center; flex-wrap: nowrap; gap: 2px; flex: none; position: relative;
 }
 .preview-app-devices > .icon-btn { width: 28px; height: 28px; font-size: 13px; }
 .browser-device-compact {
@@ -236,13 +205,10 @@
 @container ws-panel (max-width: 359px) {
   .browser-bar .preview-app-devices > .icon-btn:not(.browser-device-compact),
   .browser-toolbar .preview-app-devices > .icon-btn:not(.browser-device-compact) { display: none; }
-  .preview-app-devices > .browser-device-compact {
-    display: inline-flex; width: auto; padding: 0 6px;
-  }
+  .preview-app-devices > .browser-device-compact { display: inline-flex; width: auto; padding: 0 6px; }
 }
 @container ws-panel (min-width: 360px) {
-  .browser-device-compact,
-  .browser-device-menu { display: none !important; }
+  .browser-device-compact, .browser-device-menu { display: none !important; }
 }
 @container ws-panel (max-width: 420px) {
   .preview-app-bar { gap: 3px; padding: 4px 5px; }
@@ -260,15 +226,10 @@
   min-width: 0; height: 40px; padding: 5px 8px; overflow: hidden;
 }
 .terminal-status { flex: 0 0 auto; white-space: nowrap; }
-.terminal-meta {
-  flex: 1 1 auto; min-width: 0; overflow: hidden;
-  text-overflow: ellipsis; white-space: nowrap;
-}
+.terminal-meta { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .terminal-profile-wrap { flex: 0 1 auto; min-width: 0; }
 .terminal-profile-select { min-width: 0; max-width: 120px; }
-.terminal-actions {
-  flex: 0 0 auto; flex-wrap: nowrap; align-items: center; gap: 4px; margin-left: auto;
-}
+.terminal-actions { flex: 0 0 auto; flex-wrap: nowrap; align-items: center; gap: 4px; margin-left: auto; }
 .terminal-btn { height: 26px; padding: 3px 7px; white-space: nowrap; }
 
 @container ws-panel (max-width: 559px) {

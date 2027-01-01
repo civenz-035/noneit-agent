@@ -249,7 +249,7 @@ class VoiceController extends EventTarget {
 
     const all = labels();
     const info = all[this.state] || all[VoiceState.IDLE];
-    const ariaText = info.text || t("พูดกับ agent");
+    const ariaText = info.text || info.hint;
     button.dataset.state = this.state;
     button.disabled = false;
     button.setAttribute("aria-label", ariaText);
