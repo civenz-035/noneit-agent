@@ -195,8 +195,33 @@
       editBtn.addEventListener("click", () => state.openEdit(node));
       actions.appendChild(editBtn);
     }
+    if (isEditable(node)) {
+      const delBtn = el("button", "chip-btn ghost tiny-btn is-danger", t("ลบ"));
+      delBtn.type = "button";
+      delBtn.addEventListener("click", () => deleteOne(node));
+      actions.appendChild(delBtn);
+    }
     if (actions.childNodes.length) row.appendChild(actions);
     return row;
+  }
+
+  async function deleteOne(node) {
+    if (state.busy) return;
+    if (!window.confirm(t("ลบเซิร์ฟเวอร์ {id} ?", { id: node.id }))) return;
+    state.busy = true;
+    try {
+      await readJson(
+        await state.fetchJson(`/api/agent/workspace/nodes/${encodeURIComponent(node.id)}`, { method: "DELETE" })
+      );
+      state.selected.delete(node.id);
+      state.busy = false;
+      await refresh(false);
+      if (typeof state.reloadMain === "function") await state.reloadMain();
+      setStatus(t("ลบเซิร์ฟเวอร์ {id} แล้ว", { id: node.id }));
+    } catch (err) {
+      state.busy = false;
+      setStatus(t("ลบไม่สำเร็จ: {message}", { message: err.message }), true);
+    }
   }
 
   function renderList() {

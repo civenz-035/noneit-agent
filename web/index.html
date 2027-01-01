@@ -27,6 +27,8 @@
     <link rel="stylesheet" href="/ui/css/workspace_split.css" />
     <link rel="stylesheet" href="/ui/css/settings.css" />
     <link rel="stylesheet" href="/ui/css/settings_extra.css" />
+    <link rel="stylesheet" href="/ui/css/settings_plugins.css" />
+    <link rel="stylesheet" href="/ui/css/settings_usage.css" />
     <link rel="stylesheet" href="/ui/css/voice_settings.css" />
     <link rel="stylesheet" href="/ui/css/nodes_admin.css" />
     <link rel="stylesheet" href="/ui/css/providers_ui.css" />
@@ -598,17 +600,58 @@
             <section class="settings-pane" data-settings-pane="plugins" role="tabpanel" hidden>
               <div>
                 <h3 class="settings-section-title" data-i18n="ติดตั้ง Plugin">ติดตั้ง Plugin</h3>
-                <p class="settings-section-desc" data-i18n="จัดการ Python tool plugins และ MCP servers ที่ใช้เป็นเครื่องมือเพิ่มเติม">จัดการ Python tool plugins และ MCP servers ที่ใช้เป็นเครื่องมือเพิ่มเติม</p>
+                <p class="settings-section-desc" data-i18n="ติดตั้ง จัดการ และตรวจสอบ Python tool plugins รวมถึง MCP servers ที่ใช้เป็นเครื่องมือเพิ่มเติม">ติดตั้ง จัดการ และตรวจสอบ Python tool plugins รวมถึง MCP servers ที่ใช้เป็นเครื่องมือเพิ่มเติม</p>
               </div>
               <div class="settings-group">
                 <div class="settings-subhead">
                   <span class="settings-row-title" data-i18n="Python Tool Plugins">Python Tool Plugins</span>
-                  <button id="plugins-refresh-btn" class="chip-btn" type="button" data-i18n="รีเฟรช">รีเฟรช</button>
+                  <div class="plugin-toolbar">
+                    <button id="plugin-toggle-form" class="chip-btn btn-primary" type="button" data-i18n="+ ติดตั้ง Plugin">+ ติดตั้ง Plugin</button>
+                    <button id="plugins-refresh-btn" class="chip-btn" type="button" data-i18n="รีเฟรช">รีเฟรช</button>
+                  </div>
                 </div>
+                <p id="plugin-dir-label" class="plugin-dir-label"></p>
+                <form id="plugin-install-form" class="settings-form" hidden>
+                  <label class="settings-field">
+                    <span data-i18n="ชื่อ Plugin (a-z, 0-9, -, _)">ชื่อ Plugin (a-z, 0-9, -, _)</span>
+                    <input id="plugin-name" type="text" required maxlength="48" placeholder="my-tool" autocomplete="off" />
+                  </label>
+                  <label class="settings-field">
+                    <span data-i18n="เทมเพลตเริ่มต้น">เทมเพลตเริ่มต้น</span>
+                    <select id="plugin-template">
+                      <option value="echo">echo (ทดสอบตอบข้อความ)</option>
+                      <option value="http_json">http_json (ดึงข้อมูล JSON API)</option>
+                      <option value="blank">blank (โครงเปล่า)</option>
+                    </select>
+                  </label>
+                  <label class="settings-field plugin-field-wide">
+                    <span data-i18n="คำอธิบายเครื่องมือ (ถ้าใช้เทมเพลต)">คำอธิบายเครื่องมือ (ถ้าใช้เทมเพลต)</span>
+                    <input id="plugin-desc" type="text" placeholder="เช่น ดึงข้อมูลสภาพอากาศจาก API" autocomplete="off" />
+                  </label>
+                  <div class="plugin-presets">
+                    <button id="plugin-load-tpl-btn" class="chip-btn tiny-btn" type="button" data-i18n="โหลดตัวอย่างโค้ด">โหลดตัวอย่างโค้ด</button>
+                    <label class="chip-btn tiny-btn plugin-upload-label">
+                      <span data-i18n="อัปโหลดไฟล์ .py">อัปโหลดไฟล์ .py</span>
+                      <input id="plugin-file-input" type="file" accept=".py,text/x-python" hidden />
+                    </label>
+                    <label class="plugin-checkbox-row">
+                      <input id="plugin-overwrite" type="checkbox" />
+                      <span data-i18n="เขียนทับถ้ามีชื่อซ้ำ">เขียนทับถ้ามีชื่อซ้ำ</span>
+                    </label>
+                  </div>
+                  <label class="settings-field plugin-field-wide">
+                    <span data-i18n="โค้ด Python (เว้นว่างเพื่อสร้างจากเทมเพลต)">โค้ด Python (เว้นว่างเพื่อสร้างจากเทมเพลต)</span>
+                    <textarea id="plugin-code" class="plugin-code-area" spellcheck="false" placeholder="TOOLS = [...] หรือ def register_tools(registry): ..."></textarea>
+                  </label>
+                  <div class="settings-form-actions">
+                    <button id="plugin-cancel-btn" class="chip-btn ghost" type="button" data-i18n="ยกเลิก">ยกเลิก</button>
+                    <button id="plugin-save-btn" class="chip-btn btn-primary" type="submit" data-i18n="ตรวจสอบและติดตั้ง">ตรวจสอบและติดตั้ง</button>
+                  </div>
+                </form>
+                <p id="plugin-install-status" class="muted tiny" role="status"></p>
                 <div id="plugin-tools-list" class="settings-card-list">
                   <p class="empty" data-i18n="กำลังโหลด...">กำลังโหลด...</p>
                 </div>
-                <p class="dropdown-note" data-i18n="วางไฟล์ .py หรือโฟลเดอร์/plugin.py ไว้ในโฟลเดอร์ plugins_dir ของเซิร์ฟเวอร์">วางไฟล์ .py หรือโฟลเดอร์/plugin.py ไว้ในโฟลเดอร์ plugins_dir ของเซิร์ฟเวอร์</p>
               </div>
               <div class="settings-group">
                 <div class="settings-subhead">
@@ -619,6 +662,12 @@
                   <p class="empty" data-i18n="กำลังโหลด...">กำลังโหลด...</p>
                 </div>
                 <form id="mcp-form" class="settings-form" hidden>
+                  <div class="plugin-presets">
+                    <span class="tiny muted" data-i18n="ชุดแนะนำ:">ชุดแนะนำ:</span>
+                    <button class="chip-btn tiny-btn" type="button" data-mcp-preset="filesystem">filesystem</button>
+                    <button class="chip-btn tiny-btn" type="button" data-mcp-preset="fetch">fetch</button>
+                    <button class="chip-btn tiny-btn" type="button" data-mcp-preset="http">custom http</button>
+                  </div>
                   <label class="settings-field">
                     <span data-i18n="ชื่อ">ชื่อ</span>
                     <input id="mcp-name" type="text" required placeholder="filesystem" />
@@ -632,14 +681,22 @@
                     </select>
                   </label>
                   <label class="settings-field">
+                    <span data-i18n="ระดับความเสี่ยง">ระดับความเสี่ยง</span>
+                    <select id="mcp-risk">
+                      <option value="write">write (ขออนุมัติก่อนใช้)</option>
+                      <option value="read_only">read_only</option>
+                      <option value="dangerous">dangerous</option>
+                    </select>
+                  </label>
+                  <label class="settings-field">
                     <span data-i18n="คำสั่ง (stdio)">คำสั่ง (stdio)</span>
                     <input id="mcp-command" type="text" placeholder="npx" />
                   </label>
-                  <label class="settings-field">
+                  <label class="settings-field plugin-field-wide">
                     <span data-i18n="Args (คั่นด้วยช่องว่าง)">Args (คั่นด้วยช่องว่าง)</span>
-                    <input id="mcp-args" type="text" placeholder="-y @modelcontextprotocol/server-filesystem /workspace" />
+                    <input id="mcp-args" type="text" placeholder="-y @modelcontextprotocol/server-filesystem ." />
                   </label>
-                  <label class="settings-field">
+                  <label class="settings-field plugin-field-wide">
                     <span data-i18n="URL (http/sse)">URL (http/sse)</span>
                     <input id="mcp-url" type="text" placeholder="http://127.0.0.1:3001/mcp" />
                   </label>
@@ -691,13 +748,43 @@
             <section class="settings-pane" data-settings-pane="usage" role="tabpanel" hidden>
               <div>
                 <h3 class="settings-section-title" data-i18n="Usage">Usage</h3>
-                <p class="settings-section-desc" data-i18n="สรุปการใช้งานโทเค็น ค่าใช้จ่าย และงบประมาณรายวันของเอเจนต์">สรุปการใช้งานโทเค็น ค่าใช้จ่าย และงบประมาณรายวันของเอเจนต์</p>
+                <p class="settings-section-desc" data-i18n="สรุปการใช้งานโทเค็น ค่าใช้จ่าย งบประมาณรายวัน แนวโน้ม และแยกตามโมเดล">สรุปการใช้งานโทเค็น ค่าใช้จ่าย งบประมาณรายวัน แนวโน้ม และแยกตามโมเดล</p>
               </div>
+              <div class="usage-toolbar">
+                <div class="usage-range-group" role="group" aria-label="Time range">
+                  <button class="usage-range-btn" type="button" data-usage-days="7" aria-pressed="false">7 วัน</button>
+                  <button class="usage-range-btn is-active" type="button" data-usage-days="14" aria-pressed="true">14 วัน</button>
+                  <button class="usage-range-btn" type="button" data-usage-days="30" aria-pressed="false">30 วัน</button>
+                </div>
+                <div class="usage-toolbar-actions">
+                  <button id="usage-export-btn" class="chip-btn" type="button" data-i18n="ส่งออก CSV">ส่งออก CSV</button>
+                  <button id="usage-refresh-btn" class="chip-btn" type="button" data-i18n="รีเฟรช">รีเฟรช</button>
+                </div>
+              </div>
+              <p id="usage-price-notice" class="usage-notice" hidden>
+                ยังไม่ได้ตั้งค่าราคาโมเดล (<code>MODEL_PRICES_JSON</code>) — ระบบยังนับจำนวนโทเค็นได้ปกติ แต่ค่าใช้จ่ายจะแสดงเป็น $0.0000
+              </p>
               <div id="usage-cards" class="settings-stat-grid"></div>
               <div class="settings-group">
+                <span class="settings-row-title" data-i18n="งบประมาณรายวัน">งบประมาณรายวัน</span>
+                <div id="usage-budgets" class="usage-budgets"></div>
+              </div>
+              <div class="settings-group">
+                <span class="settings-row-title" data-i18n="แนวโน้มโทเค็นรายวัน">แนวโน้มโทเค็นรายวัน</span>
+                <div id="usage-chart" class="usage-chart">
+                  <p class="empty" data-i18n="กำลังโหลด...">กำลังโหลด...</p>
+                </div>
+              </div>
+              <div class="settings-group">
+                <span class="settings-row-title" data-i18n="แยกตามโมเดล">แยกตามโมเดล</span>
+                <div id="usage-models" class="usage-models">
+                  <p class="empty" data-i18n="กำลังโหลด...">กำลังโหลด...</p>
+                </div>
+              </div>
+              <div class="settings-group">
                 <div class="settings-subhead">
-                  <span class="settings-row-title" data-i18n="การใช้งานล่าสุด">การใช้งานล่าสุด</span>
-                  <button id="usage-refresh-btn" class="chip-btn" type="button" data-i18n="รีเฟรช">รีเฟรช</button>
+                  <span class="settings-row-title" data-i18n="ประวัติการใช้งานล่าสุด">ประวัติการใช้งานล่าสุด</span>
+                  <input id="usage-filter" class="usage-filter" type="search" placeholder="ค้นหาโมเดล / session..." autocomplete="off" />
                 </div>
                 <div id="usage-list" class="settings-card-list">
                   <p class="empty" data-i18n="กำลังโหลด...">กำลังโหลด...</p>
@@ -964,6 +1051,7 @@
                   <div id="node-test-result" class="nodes-test-result" role="status" hidden></div>
                   <div class="nodes-form-actions">
                     <button id="node-test-btn" class="chip-btn" type="button" data-i18n="ทดสอบการเชื่อมต่อ">ทดสอบการเชื่อมต่อ</button>
+                    <button id="node-form-delete-btn" class="chip-btn ghost is-danger" type="button" data-i18n="ลบ" hidden>ลบ</button>
                     <span class="nodes-form-spacer"></span>
                     <button id="node-cancel-btn" class="chip-btn ghost" type="button" data-i18n="ยกเลิก">ยกเลิก</button>
                     <button id="node-save-btn" class="chip-btn btn-primary" type="submit" data-i18n="บันทึก">บันทึก</button>
@@ -1323,6 +1411,8 @@
     <script src="/ui/js/settings_custom_nodes.js"></script>
     <script type="module" src="/ui/js/voice.js"></script>
     <script type="module" src="/ui/js/app.js"></script>
+    <script src="/ui/js/settings_plugins.js"></script>
+    <script src="/ui/js/settings_usage.js"></script>
     <script src="/ui/js/settings_extra.js"></script>
     <script src="/ui/js/providers_updates.js"></script>
     <script src="/ui/js/providers_setup_notice.js"></script>

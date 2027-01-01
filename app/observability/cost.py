@@ -5,7 +5,7 @@ models, e.g. {"deepseek.v3.1": {"input": 0.27, "output": 1.10}}. Unknown
 models are tracked in tokens but cost 0.0. Budgets of 0 mean "unlimited".
 """
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import logging
 import sqlite3
@@ -228,12 +228,114 @@ class CostLedger:
             rows = conn.execute(
                 """
                 SELECT trace_id, session_id, model, prompt_tokens, completion_tokens,
-                       total_tokens, cost_usd, created_at
+                       total_tokens, cost_usd, day, created_at
                 FROM costs ORDER BY id DESC LIMIT ?
                 """,
                 (max(1, min(200, int(limit))),),
             ).fetchall()
         return [dict(row) for row in rows]
+
+    def summary(self, days: int = 14) -> Dict[str, Any]:
+        """Aggregate usage metrics over the trailing N UTC days."""
+        span = max(1, min(90, int(days or 14)))
+        today = datetime.now(timezone.utc).date()
+        start_day = (today - timedelta(days=span - 1)).isoformat()
+        with self._connect() as conn:
+            totals_row = conn.execute(
+                """
+                SELECT COUNT(*) AS runs,
+                       COALESCE(SUM(prompt_tokens), 0) AS prompt_tokens,
+                       COALESCE(SUM(completion_tokens), 0) AS completion_tokens,
+                       COALESCE(SUM(total_tokens), 0) AS total_tokens,
+                       COALESCE(SUM(cost_usd), 0) AS cost_usd
+                FROM costs WHERE day >= ?
+                """,
+                (start_day,),
+            ).fetchone()
+            daily_rows = conn.execute(
+                """
+                SELECT day,
+                       COUNT(*) AS runs,
+                       COALESCE(SUM(prompt_tokens), 0) AS prompt_tokens,
+                       COALESCE(SUM(completion_tokens), 0) AS completion_tokens,
+                       COALESCE(SUM(total_tokens), 0) AS total_tokens,
+                       COALESCE(SUM(cost_usd), 0) AS cost_usd
+                FROM costs WHERE day >= ?
+                GROUP BY day ORDER BY day ASC
+                """,
+                (start_day,),
+            ).fetchall()
+            model_rows = conn.execute(
+                """
+                SELECT COALESCE(NULLIF(model, ''), 'unknown') AS model,
+                       COUNT(*) AS runs,
+                       COALESCE(SUM(prompt_tokens), 0) AS prompt_tokens,
+                       COALESCE(SUM(completion_tokens), 0) AS completion_tokens,
+                       COALESCE(SUM(total_tokens), 0) AS total_tokens,
+                       COALESCE(SUM(cost_usd), 0) AS cost_usd
+                FROM costs WHERE day >= ?
+                GROUP BY COALESCE(NULLIF(model, ''), 'unknown')
+                ORDER BY total_tokens DESC, runs DESC
+                """,
+                (start_day,),
+            ).fetchall()
+
+        by_day = {row["day"]: dict(row) for row in daily_rows}
+        daily: List[Dict[str, Any]] = []
+        for offset in range(span):
+            day_str = (today - timedelta(days=span - 1 - offset)).isoformat()
+            item = by_day.get(day_str)
+            if item:
+                daily.append(
+                    {
+                        "day": day_str,
+                        "runs": int(item["runs"]),
+                        "prompt_tokens": int(item["prompt_tokens"]),
+                        "completion_tokens": int(item["completion_tokens"]),
+                        "total_tokens": int(item["total_tokens"]),
+                        "cost_usd": round(float(item["cost_usd"]), 8),
+                    }
+                )
+            else:
+                daily.append(
+                    {
+                        "day": day_str,
+                        "runs": 0,
+                        "prompt_tokens": 0,
+                        "completion_tokens": 0,
+                        "total_tokens": 0,
+                        "cost_usd": 0.0,
+                    }
+                )
+
+        runs = int(totals_row["runs"])
+        total_tokens = int(totals_row["total_tokens"])
+        by_model = [
+            {
+                "model": row["model"],
+                "runs": int(row["runs"]),
+                "prompt_tokens": int(row["prompt_tokens"]),
+                "completion_tokens": int(row["completion_tokens"]),
+                "total_tokens": int(row["total_tokens"]),
+                "cost_usd": round(float(row["cost_usd"]), 8),
+            }
+            for row in model_rows
+        ]
+        return {
+            "summary": {
+                "days": span,
+                "start_day": start_day,
+                "end_day": today.isoformat(),
+                "runs": runs,
+                "prompt_tokens": int(totals_row["prompt_tokens"]),
+                "completion_tokens": int(totals_row["completion_tokens"]),
+                "total_tokens": total_tokens,
+                "cost_usd": round(float(totals_row["cost_usd"]), 8),
+                "avg_tokens_per_run": round(total_tokens / runs, 1) if runs else 0.0,
+            },
+            "daily": daily,
+            "by_model": by_model,
+        }
 
 
 def check_day_budget(

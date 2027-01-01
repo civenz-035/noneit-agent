@@ -1,5 +1,5 @@
 """Tools, models, prompts, skills, plugins, and MCP routes."""
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
@@ -11,8 +11,14 @@ from app.tools import (
     MCPClient,
     MCPConfigStore,
     MCPServerConfig,
-    PluginLoader,
-    create_default_registry,
+)
+from app.tools.plugin_installer import (
+    PLUGIN_TEMPLATES,
+    PluginInstallError,
+    delete_plugin,
+    install_plugin,
+    list_plugins_detailed,
+    render_template,
 )
 
 router = APIRouter()
@@ -94,12 +100,65 @@ async def update_agent_prompt(payload: PromptFileUpdate) -> Dict[str, Any]:
     return {"saved": saved, **files.status()}
 
 
+class PluginInstallRequest(BaseModel):
+    name: str = Field(..., description="Plugin identifier (a-z, 0-9, -, _)")
+    code: Optional[str] = Field(default=None, description="Raw Python plugin source code")
+    template: str = Field(default="echo", description="Starter template if code is omitted")
+    description: str = Field(default="", description="Tool description for generated template")
+    overwrite: bool = Field(default=False, description="Allow replacing an existing plugin")
+    validate_load: bool = Field(default=True, description="Test-load plugin before keeping it")
+
+
 @router.get("/tools/plugins", dependencies=[Depends(require_auth(Role.READER))])
 async def list_tool_plugins() -> Dict[str, Any]:
-    """List discovered Python tool plugins and any load errors."""
-    registry = create_default_registry()
-    report = PluginLoader().load_into(registry)
-    return report.model_dump()
+    """List discovered Python tool plugins with metadata and any load errors."""
+    return list_plugins_detailed()
+
+
+@router.get("/tools/plugins/template", dependencies=[Depends(require_auth(Role.READER))])
+async def get_plugin_template(
+    name: str = "my-tool",
+    template: str = "echo",
+    description: str = "",
+) -> Dict[str, Any]:
+    """Return rendered starter Python code for a new plugin."""
+    try:
+        code = render_template(name, template=template, description=description)
+    except PluginInstallError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {
+        "template": template,
+        "templates": sorted(PLUGIN_TEMPLATES.keys()),
+        "code": code,
+    }
+
+
+@router.post("/tools/plugins/install", dependencies=[Depends(require_auth(Role.ADMIN))])
+async def install_tool_plugin(payload: PluginInstallRequest) -> Dict[str, Any]:
+    """Install a Python tool plugin from code or template and verify it loads."""
+    try:
+        return install_plugin(
+            name=payload.name,
+            code=payload.code,
+            template=payload.template,
+            description=payload.description,
+            overwrite=payload.overwrite,
+            validate=payload.validate_load,
+        )
+    except PluginInstallError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.delete("/tools/plugins/{name}", dependencies=[Depends(require_auth(Role.ADMIN))])
+async def remove_tool_plugin(name: str) -> Dict[str, Any]:
+    """Remove an installed Python tool plugin by name."""
+    try:
+        deleted = delete_plugin(name)
+    except PluginInstallError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not deleted:
+        raise HTTPException(status_code=404, detail=f"Plugin '{name}' not found")
+    return {"deleted": True, "name": name}
 
 
 @router.get("/mcp/servers", dependencies=[Depends(require_auth(Role.READER))])

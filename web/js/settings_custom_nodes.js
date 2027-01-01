@@ -63,19 +63,27 @@
 
     if (node.editable || node.host) {
       const actions = el("div", "nodes-row-actions");
-      if (node.host && !node.is_self && window.PARNodeListManager && window.PARNodeListManager.copySshCommand) {
-        const copyBtn = el("button", "chip-btn ghost tiny-btn", t("คัดลอกคำสั่ง SSH"));
-        copyBtn.type = "button";
-        copyBtn.addEventListener("click", () => window.PARNodeListManager.copySshCommand(node));
-        actions.appendChild(copyBtn);
+      if (node.host && !node.is_self) {
+        const testBtn = el("button", "chip-btn ghost tiny-btn", t("ทดสอบ"));
+        testBtn.type = "button";
+        testBtn.addEventListener("click", () => quickTestNode(node, testBtn));
+        actions.appendChild(testBtn);
+        if (window.PARNodeListManager && window.PARNodeListManager.copySshCommand) {
+          const copyBtn = el("button", "chip-btn ghost tiny-btn", t("คัดลอกคำสั่ง SSH"));
+          copyBtn.type = "button";
+          copyBtn.addEventListener("click", () => window.PARNodeListManager.copySshCommand(node));
+          actions.appendChild(copyBtn);
+        }
       }
       if (node.editable) {
+        const dupBtn = el("button", "chip-btn ghost tiny-btn", t("ทำสำเนา"));
         const editBtn = el("button", "chip-btn tiny-btn", t("แก้ไข"));
         const delBtn = el("button", "chip-btn ghost tiny-btn is-danger", t("ลบ"));
-        editBtn.type = delBtn.type = "button";
+        dupBtn.type = editBtn.type = delBtn.type = "button";
+        dupBtn.addEventListener("click", () => duplicateNode(node));
         editBtn.addEventListener("click", () => openForm(node));
         delBtn.addEventListener("click", () => deleteNode(node));
-        actions.append(editBtn, delBtn);
+        actions.append(dupBtn, editBtn, delBtn);
       }
       if (actions.childNodes.length) row.appendChild(actions);
     }
@@ -139,6 +147,8 @@
     if (idInput) idInput.disabled = Boolean(node);
     const title = $("#node-form-title");
     if (title) title.textContent = node ? t("แก้ไขเซิร์ฟเวอร์: {id}", { id: node.id }) : t("เพิ่มเซิร์ฟเวอร์ใหม่");
+    const formDelBtn = $("#node-form-delete-btn");
+    if (formDelBtn) formDelBtn.hidden = !node;
     setFormError("");
     resetTestResult();
     form.hidden = false;
@@ -212,6 +222,52 @@
     } finally {
       state.saving = false;
       if (saveBtn) saveBtn.disabled = false;
+    }
+  }
+
+  function duplicateNode(node) {
+    openForm(null);
+    setValue("#node-id", `${node.id}-copy`.slice(0, 48));
+    for (const field of ["host", "user", "key", "platform", "role"]) {
+      setValue(`#node-${field}`, node && node[field] ? node[field] : "");
+    }
+    setValue("#node-port", node && node.port ? node.port : 22);
+    const idInput = $("#node-id");
+    if (idInput) {
+      idInput.disabled = false;
+      idInput.focus();
+      idInput.select();
+    }
+  }
+
+  async function quickTestNode(node, btn) {
+    if (btn) btn.disabled = true;
+    const t0 = performance.now();
+    setStatus(t("Testing connection...") + ` (${node.id})`);
+    try {
+      const res = await state.fetchJson("/api/agent/workspace/nodes/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          node_id: node.id,
+          host: node.host,
+          port: node.port || 22,
+          user: node.user || "",
+          key: node.key || "",
+          platform: node.platform || "",
+        }),
+      });
+      const data = await res.json();
+      const ms = Math.round(performance.now() - t0);
+      if (data.ok) {
+        setStatus(`✓ ${node.id} · ${data.platform || "ssh"} · ${ms} ms`);
+      } else {
+        setStatus(`✗ ${node.id} [${data.stage || "connect"}] ${data.detail || ""} (${ms} ms)`, true);
+      }
+    } catch (err) {
+      setStatus(`✗ ${node.id}: ${err.message}`, true);
+    } finally {
+      if (btn) btn.disabled = false;
     }
   }
 
@@ -353,6 +409,10 @@
     $("#nodes-refresh-btn")?.addEventListener("click", () => loadNodes());
     $("#node-form")?.addEventListener("submit", saveNode);
     $("#node-cancel-btn")?.addEventListener("click", closeForm);
+    $("#node-form-delete-btn")?.addEventListener("click", () => {
+      const target = state.nodes.find((n) => n.id === state.editingId);
+      if (target) deleteNode(target);
+    });
     $("#node-test-btn")?.addEventListener("click", testConnection);
     $("#nodes-pubkeys-toggle")?.addEventListener("click", togglePublicKeys);
     document.querySelector('[data-settings-tab="nodes"]')?.addEventListener("click", () => loadNodes());

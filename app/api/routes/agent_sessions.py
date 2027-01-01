@@ -229,13 +229,17 @@ async def get_trace(trace_id: str) -> Dict[str, Any]:
 
 
 @router.get("/agent/costs", dependencies=[Depends(require_auth(Role.READER))])
-async def agent_costs(limit: int = 20) -> Dict[str, Any]:
-    """Today's token/cost totals plus the most recent runs."""
+async def agent_costs(limit: int = 20, days: int = 14) -> Dict[str, Any]:
+    """Today's token/cost totals, multi-day breakdown, model stats, and recent runs."""
     settings = get_settings()
     ledger = CostLedger()
+    breakdown = ledger.summary(days=days)
     return {
         "today": ledger.day_totals(),
         "recent": ledger.recent(limit),
+        "summary": breakdown["summary"],
+        "daily": breakdown["daily"],
+        "by_model": breakdown["by_model"],
         "limits": {
             "max_run_tokens": settings.max_run_tokens,
             "max_day_tokens": settings.max_day_tokens,
