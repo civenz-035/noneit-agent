@@ -1,9 +1,9 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2026-12-31 09:27 · commit `b5dc5d6` (master)
-> **Dirty files:** 0 · **Last commit:** fix(workspace): unify shell, local editor, scaled desktop viewport, Windows ConPTY UTF-8, and single-row compact UI
-> **Tests:** 697 passed, 1 skipped
+> **Updated:** 2027-01-01 11:55 · commit `7943ebd` (master)
+> **Dirty files:** 0 · **Last commit:** fix(ui): add missing settings i18n keys and enforce 12px font floor
+> **Tests:** 702 passed, 1 skipped
 <!-- HANDOFF:FACTS:END -->
 
 ## Current Status
@@ -15,7 +15,8 @@
 - Browser/App Preview renders device presets at true device CSS dimensions (desktop `1280×800`) scaled down to fit narrow panes (`MIN_SCALE = 0.1`).
 - Windows terminal uses native ConPTY (`app/workspace/windows_conpty.py`, `app/workspace/windows_terminal.py`) with optional `pywinpty`/pipe fallbacks and incremental UTF-8 decoding across split multibyte chunks.
 - Single-row adaptive toolbars (`web/css/compact_single_row.css`, `web/js/compact_bars.js`): container-query compaction for Chat topbar, composer, Browser, and Terminal, compact device dropdown, and Chat squeeze down to `268px`.
-- Verification: `pytest` **697 passed / 1 skipped**; full ship gate passed; headless Chrome (`Playwright`) `1280×800` bounding-box audit passed across workspace widths `980/773/647/780px` (topbar/composer/Browser/Terminal single row, no horizontal overflow, `0` console errors, device dropdown functional).
+- Verification: `pytest` **702 passed / 1 skipped**; desktop **75 passed**; mobile **57 passed**; `ruff check par` and `version:check` (`0.7.1`) passed; full ship gate passed.
+- Settings upgrade verified on `master` (`515147e`, `7943ebd`): added Python plugin installer (`app/tools/plugin_installer.py`), usage/cost dashboard (`app/observability/cost.py`, `web/js/settings_usage.js`, `web/css/settings_usage.css`), plugin UI (`web/js/settings_plugins.js`, `web/css/settings_plugins.css`), custom node test/duplicate controls, missing `en.js` keys, and `>= 12px` CSS font floor.
 - `app/main.py` also exposes `GET /health` at the root alongside `/api/health`.
 - Deployment has not run. `PRIVATE_OPS.md` is absent, so production host/app path/health URL must be supplied before deployment.
 
@@ -34,6 +35,8 @@
 
 ## Changelog
 
+- 2027-01-01 `fix(ui): add missing settings i18n keys and enforce 12px font floor` (`7943ebd`) — added 20 missing English entries in `web/js/locales/en.js` and raised `<12px` font sizes in `settings_plugins.css`/`settings_usage.css` to `12px`; full ship gate passed (702 passed, 1 skipped; desktop 75 passed; mobile 57 passed).
+- 2027-01-01 `feat(settings): add plugin installer, usage stats, and node controls` (`515147e`) — 13 files: Python plugin installer, usage/cost breakdown, plugin/usage UI tabs, node test/duplicate controls, and `tests/test_settings_upgrade.py`.
 - 2026-12-31 `fix(workspace): unify shell, local editor, scaled desktop viewport, Windows ConPTY UTF-8, and single-row compact UI` — 34 files: unified Workspace Shell, local no-CDN editor with line gutter + selection-to-chat, scaled `1280×800` desktop preview, native Windows ConPTY + incremental UTF-8 terminal, single-row adaptive toolbars (`compact_single_row.css`, `compact_bars.js`) with `268px` Chat squeeze; headless Chrome `1280×800` bounding-box audit passed (0 console errors); full ship gate passed (697 passed, 1 skipped).
 - 2026-12-31 `chore(release): bump version to 0.7.1` — all eight manifests aligned; full ship gate passed (672 passed, 1 skipped).
 - 2026-12-31 `fix(editor): add local no-CDN syntax highlight and harden max-steps boot` (`a03f4ab`) — local highlighter, boot hardening, `test_editor_highlight.py`; full ship gate green (672 passed).
