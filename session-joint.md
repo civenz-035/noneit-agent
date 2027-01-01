@@ -1,8 +1,8 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2027-01-01 11:55 · commit `7943ebd` (master)
-> **Dirty files:** 0 · **Last commit:** fix(ui): add missing settings i18n keys and enforce 12px font floor
+> **Updated:** 2027-01-01 19:50 · commit `f0243a4` (master)
+> **Dirty files:** 0 · **Last commit:** docs(handoff): verify and ship 7943ebd
 > **Tests:** 702 passed, 1 skipped
 <!-- HANDOFF:FACTS:END -->
 
