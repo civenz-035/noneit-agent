@@ -1,8 +1,8 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2027-01-01 19:50 · commit `f0243a4` (master)
-> **Dirty files:** 0 · **Last commit:** docs(handoff): verify and ship 7943ebd
+> **Updated:** 2027-01-01 20:23 · commit `9713006` (master)
+> **Dirty files:** 0 · **Last commit:** docs(handoff): verify and ship f0243a4
 > **Tests:** 702 passed, 1 skipped
 <!-- HANDOFF:FACTS:END -->
 
@@ -18,17 +18,17 @@
 - Verification: `pytest` **702 passed / 1 skipped**; desktop **75 passed**; mobile **57 passed**; `ruff check par` and `version:check` (`0.7.1`) passed; full ship gate passed.
 - Settings upgrade verified on `master` (`515147e`, `7943ebd`): added Python plugin installer (`app/tools/plugin_installer.py`), usage/cost dashboard (`app/observability/cost.py`, `web/js/settings_usage.js`, `web/css/settings_usage.css`), plugin UI (`web/js/settings_plugins.js`, `web/css/settings_plugins.css`), custom node test/duplicate controls, missing `en.js` keys, and `>= 12px` CSS font floor.
 - `app/main.py` also exposes `GET /health` at the root alongside `/api/health`.
-- Deployment has not run. `PRIVATE_OPS.md` is absent, so production host/app path/health URL must be supplied before deployment.
+- Deployment target details live in local gitignored `PRIVATE_OPS.md` (SSH host alias, remote app path, health/UI URLs); deploy runs via `/verify-ship --deploy`.
 
 ## Do First
 
-1. Deploy `0.7.1` after the production SSH alias, app path, and health/UI URL are confirmed.
+1. Confirm production `/api/health` `git_sha` matches the pushed `master` after deploy.
 2. Decide whether to remove unreferenced `web/js/review.js` and `web/css/review.css` in a follow-up cleanup.
 3. Review two old local `pre-verify-ship-local` stashes before removing them.
 
 ## Issues / Limits
 
-- `PRIVATE_OPS.md` is missing; deployment target details are required before release deployment.
+- `PRIVATE_OPS.md` is local-only (gitignored); fresh clones must recreate it before `--deploy`.
 - The headless Chrome `1280×800` bounding-box audit was run manually outside CI; a quick visual pass is still worthwhile for browser chrome/device presets.
 - `RunGuard` state resets after an approval pause/resume (new `AgentLoop` instance).
 - All 34 changed/untracked files were privacy-scanned (no personal paths, hostnames, or private/Tailscale IPs) and every Python/JS/CSS module is strictly `< 600` lines except the `web/js/locales/en.js` allowlist.
