@@ -28,6 +28,7 @@
     <link rel="stylesheet" href="/ui/css/settings.css" />
     <link rel="stylesheet" href="/ui/css/settings_extra.css" />
     <link rel="stylesheet" href="/ui/css/settings_plugins.css" />
+    <link rel="stylesheet" href="/ui/css/settings_commands.css" />
     <link rel="stylesheet" href="/ui/css/settings_usage.css" />
     <link rel="stylesheet" href="/ui/css/voice_settings.css" />
     <link rel="stylesheet" href="/ui/css/nodes_admin.css" />
@@ -491,6 +492,9 @@
               <button class="settings-tab" type="button" role="tab" aria-selected="false" data-settings-tab="skills">
                 <span data-i18n="Skills">Skills</span>
               </button>
+              <button class="settings-tab" type="button" role="tab" aria-selected="false" data-settings-tab="commands">
+                <span data-i18n="Commands">Commands</span>
+              </button>
               <button class="settings-tab" type="button" role="tab" aria-selected="false" data-settings-tab="vault">
                 <span data-i18n="Vault">Vault</span>
               </button>
@@ -720,6 +724,18 @@
                   <button id="skills-refresh-btn" class="chip-btn" type="button" data-i18n="รีเฟรช">รีเฟรช</button>
                 </div>
                 <div id="skills-list" class="settings-card-list">
+                  <p class="empty" data-i18n="กำลังโหลด...">กำลังโหลด...</p>
+                </div>
+              </div>
+            </section>
+
+            <section class="settings-pane" data-settings-pane="commands" role="tabpanel" hidden>
+              <div>
+                <h3 class="settings-section-title" data-i18n="Commands">Commands</h3>
+                <p class="settings-section-desc" data-i18n="คำสั่ง custom slash commands ที่สามารถเรียกใช้จากแชท">คำสั่ง custom slash commands ที่สามารถเรียกใช้จากแชท</p>
+              </div>
+              <div class="settings-group">
+                <div id="commands-list" class="settings-card-list">
                   <p class="empty" data-i18n="กำลังโหลด...">กำลังโหลด...</p>
                 </div>
               </div>
@@ -1413,6 +1429,7 @@
     <script type="module" src="/ui/js/voice.js"></script>
     <script type="module" src="/ui/js/app.js"></script>
     <script src="/ui/js/settings_plugins.js"></script>
+    <script src="/ui/js/settings_commands.js"></script>
     <script src="/ui/js/settings_usage.js"></script>
     <script src="/ui/js/settings_extra.js"></script>
     <script src="/ui/js/providers_updates.js"></script>

@@ -348,6 +348,7 @@
           }),
         });
         setStatus(tr("บันทึกแล้ว", "Saved"), "ok");
+        document.dispatchEvent(new CustomEvent("par:commands-updated"));
         if (opts.onSaved) opts.onSaved(data.skill || data);
       } catch (error) {
         saveBtn.disabled = false;

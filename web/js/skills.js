@@ -259,6 +259,7 @@
       const detail = data.skill || data;
       if (detail && typeof detail.enabled === "boolean") skill.enabled = detail.enabled;
       setBanner(banner, tr("อัปเดตแล้ว", "Updated"), "ok");
+      document.dispatchEvent(new CustomEvent("par:commands-updated"));
     } catch (error) {
       skill.enabled = !next;
       toggle.setAttribute("aria-checked", skill.enabled ? "true" : "false");

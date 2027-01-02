@@ -349,6 +349,12 @@ function loadSkillsStudio() {
   document.body.appendChild(script);
 }
 
+function loadCommandsPanel() {
+  if (window.PARCommands && typeof window.PARCommands.load === "function") {
+    window.PARCommands.load();
+  }
+}
+
 export function selectSettingsTab(tabId, { showDetail = true } = {}) {
   for (const tab of document.querySelectorAll("[data-settings-tab]")) {
     const active = tab.dataset.settingsTab === tabId;
@@ -362,6 +368,10 @@ export function selectSettingsTab(tabId, { showDetail = true } = {}) {
   document.querySelector(".settings-modal-card")?.classList.toggle("is-detail", showDetail);
   if (tabId === "skills") {
     loadSkillsStudio();
+    return;
+  }
+  if (tabId === "commands") {
+    loadCommandsPanel();
     return;
   }
   document.dispatchEvent(new CustomEvent("par:settingstab", { detail: { tabId, tab: tabId } }));

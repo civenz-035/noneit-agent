@@ -104,7 +104,7 @@
   const slash = { items: [], index: 0, loaded: false };
 
   async function loadCommands() {
-    if (slash.loaded) return;
+    slash.loaded = false; // Allow reload
     slash.loaded = true;
     try {
       const response = await state.fetchJson("/api/commands");
@@ -119,6 +119,12 @@
       slash.items = [];
     }
   }
+
+  // Live reload when skills or commands are updated
+  document.addEventListener("par:commands-updated", () => {
+    slash.loaded = false;
+    loadCommands();
+  });
 
   function slashQuery() {
     const prompt = $("#prompt");
