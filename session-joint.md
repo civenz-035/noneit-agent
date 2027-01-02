@@ -1,9 +1,9 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2027-01-01 20:23 · commit `9713006` (master)
-> **Dirty files:** 0 · **Last commit:** docs(handoff): verify and ship f0243a4
-> **Tests:** 702 passed, 1 skipped
+> **Updated:** 2027-01-02 17:17 · commit `4094206` (master)
+> **Dirty files:** 0 · **Last commit:** feat(agent): register update_plan tool and add mid-run steer queue
+> **Tests:** 744 passed, 1 skipped
 <!-- HANDOFF:FACTS:END -->
 
 ## Current Status
@@ -23,17 +23,20 @@
 ## Do First
 
 1. Confirm production `/api/health` `git_sha` matches the pushed `master` after deploy.
-2. Decide whether to remove unreferenced `web/js/review.js` and `web/css/review.css` in a follow-up cleanup.
-3. Review two old local `pre-verify-ship-local` stashes before removing them.
+2. Review two old local `pre-verify-ship-local` stashes before removing them.
 
 ## Issues / Limits
 
 - `PRIVATE_OPS.md` is local-only (gitignored); fresh clones must recreate it before `--deploy`.
-- The headless Chrome `1280×800` bounding-box audit was run manually outside CI; a quick visual pass is still worthwhile for browser chrome/device presets.
-- `RunGuard` state resets after an approval pause/resume (new `AgentLoop` instance).
-- All 34 changed/untracked files were privacy-scanned (no personal paths, hostnames, or private/Tailscale IPs) and every Python/JS/CSS module is strictly `< 600` lines except the `web/js/locales/en.js` allowlist.
+- **Line-ceiling watchlist:** `app/core/agent.py` (598 lines) and `web/js/app.js` (594 lines) are near the `< 600` line ceiling; extract companion modules before adding new logic to either file.
+- All changed files remain strictly `< 600` lines except the `web/js/locales/en.js` allowlist.
 
 ## Changelog
+
+- 2027-01-02 `docs(handoff): complete browser visual QA for Agent Work UX and update session-joint` — live headless Chrome CDP visual QA across `1280×800`, `268px` squeeze, and `390×844` (0 console errors, `>= 12px` text floor, TH/EN live toggle verified); updated `web/css/agent_plan_ui.css` to use NoneIT Studio dark/light theme tokens (`--surface`, `--border`, `--accent`, `--warn`, `--ok`, `--danger`) and `@container (max-width: 340px)` wrapping so `#agent-plan-card` has zero overflow or clipping at narrow widths.
+- 2027-01-02 `feat(agent): register update_plan tool and add mid-run steer queue` (`4094206`) — Phase 2B: registered `update_plan` tool and added Mid-Run Steer queue API + busy-state send-as-steer wiring (`744 passed, 1 skipped`).
+- 2027-01-02 `fix(agent): repair test regressions and finalize Phase 1 & 2A audit` (`1f7a900`) — finalized Phase 1 & 2A audit and test regression fixes.
+- 2027-01-02 `feat(agent): persist RunGuard, add cost budget guard, live PlanTracker UI, and remove unused review assets` (`87580e9`) — Phase 1 (RunGuard pause/resume persistence, cost budget guard, removed unused `web/js/review.js` and `web/css/review.css`) & Phase 2A (`PlanTracker`, collapsible Live Plan UI).
 
 - 2027-01-01 `fix(ui): add missing settings i18n keys and enforce 12px font floor` (`7943ebd`) — added 20 missing English entries in `web/js/locales/en.js` and raised `<12px` font sizes in `settings_plugins.css`/`settings_usage.css` to `12px`; full ship gate passed (702 passed, 1 skipped; desktop 75 passed; mobile 57 passed).
 - 2027-01-01 `feat(settings): add plugin installer, usage stats, and node controls` (`515147e`) — 13 files: Python plugin installer, usage/cost breakdown, plugin/usage UI tabs, node test/duplicate controls, and `tests/test_settings_upgrade.py`.
