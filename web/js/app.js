@@ -130,26 +130,27 @@ async function submitPrompt(text) {
   if (!prompt) return;
 
   if (state.busy) {
-    // A new message during a run cancels it first (voice or typed).
-    if (!voice.canInterrupt()) {
-      setStatus(t("เซสชันนี้กำลังทำงานอยู่ — รอให้เสร็จก่อน"), "busy");
-      return;
-    }
-    await voice.cancelRun();
-    if (activeStream) {
+    // When busy, send as a steering instruction instead of canceling
+    if (state.runId) {
       try {
-        await activeStream;
+        const response = await api("/api/agent/runs/" + state.runId + "/steer", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: prompt }),
+        });
+        if (!response.ok) {
+          const data = await response.json().catch(() => ({}));
+          setStatus(t("แทรกคำสั่งไม่สำเร็จ: {message}", { message: data.detail || "Unknown error" }), "error");
+          return;
+        }
+        setStatus(t("แทรกคำสั่งแล้ว"), "note");
       } catch (error) {
-        // The cancelled run reports itself through its own error path.
+        setStatus(t("แทรกคำสั่งไม่สำเร็จ: {message}", { message: error.message }), "error");
       }
+    } else {
+      setStatus(t("เซสชันนี้กำลังทำงานอยู่ — รอให้เสร็จก่อน"), "busy");
     }
-    for (let i = 0; i < 40 && state.busy; i += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 25));
-    }
-    if (state.busy) {
-      setStatus(t("รอ run เดิมหยุดก่อน"), "error");
-      return;
-    }
+    return;
   }
 
   if (!state.sessionId) {

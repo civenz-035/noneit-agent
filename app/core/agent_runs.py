@@ -4,6 +4,7 @@ import time
 from typing import Any, AsyncIterator, Dict, List, Optional
 from uuid import uuid4
 
+from app.core.steer_queue import get_steer_queue
 from app.core.types import (
     AgentEvent,
     AgentResult,
@@ -19,6 +20,36 @@ from app.core.run_guards import is_failed_tool_result
 class AgentRunMixin:
     """Methods of AgentLoop that start or resume a run."""
 
+    async def _drain_steer_messages(
+        self, run_id: str, messages: List[Dict[str, Any]], step_num: int
+    ) -> bool:
+        """Drain any queued steer messages and inject them into messages.
+
+        Returns True if any messages were injected.
+        """
+        steer_queue = get_steer_queue()
+        steer_messages = await steer_queue.drain(run_id)
+        if not steer_messages:
+            return False
+
+        combined = "\n\n".join(
+            f"[Steering instruction {i+1}]: {text}"
+            for i, text in enumerate(steer_messages)
+        )
+        messages.append(
+            {
+                "role": "user",
+                "content": f"[Mid-run steering instruction]\n\n{combined}",
+            }
+        )
+        await self._emit(
+            "steer_applied",
+            step_number=step_num,
+            text=combined,
+            count=len(steer_messages),
+        )
+        return True
+
     async def _complete_step(
         self,
         messages: List[Dict[str, Any]],
@@ -28,6 +59,10 @@ class AgentRunMixin:
         step_num: int,
     ) -> "ProviderResponse":
         """Call the provider, forwarding text tokens when live events are enabled."""
+        # Drain any queued steering messages before the LLM call
+        if self.run_id:
+            await self._drain_steer_messages(self.run_id, messages, step_num)
+
         stream_method = getattr(self.provider, "complete_stream", None)
         if self.on_event is None or stream_method is None:
             return await with_retry(
@@ -92,6 +127,9 @@ class AgentRunMixin:
         run_guard_state: Optional[Dict[str, Any]] = None,
     ) -> AgentResult:
         """Trace and emit a run that ended on a stop condition."""
+        # Always clear any pending steer messages on run completion
+        await get_steer_queue().clear(run_id)
+
         # Auto-populate run_guard_state if not provided
         if run_guard_state is None and hasattr(self, 'run_guard'):
             run_guard_state = self.run_guard.to_state()
@@ -138,7 +176,8 @@ class AgentRunMixin:
         run_id: str,
         last_model: str,
         max_run_cost_usd: Optional[float],
-        cost_warn_ratio: float
+        cost_warn_ratio: float,
+        messages: Optional[List[Dict[str, Any]]] = None,
     ) -> Optional[AgentResult]:
         """
         Check run cost and emit warning if needed.

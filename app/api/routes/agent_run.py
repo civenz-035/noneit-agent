@@ -471,3 +471,34 @@ async def run_agent_stream(request: AgentRunRequest):
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+@router.post(
+    "/agent/runs/{run_id}/steer",
+    dependencies=[Depends(require_auth(Role.ADMIN))],
+)
+async def steer_run(run_id: str, payload: Dict[str, str]):
+    """Enqueue a mid-run steering instruction for the next step boundary."""
+    from app.core.steer_queue import get_steer_queue
+
+    text = payload.get("text", "").strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="Steering text cannot be empty.")
+
+    run_manager = get_run_manager()
+    active = run_manager.get(run_id)
+    if active is None or active.task.done():
+        raise HTTPException(
+            status_code=404,
+            detail=f"No active run with id '{run_id}'.",
+        )
+
+    steer_queue = get_steer_queue()
+    queued = await steer_queue.enqueue(run_id, text)
+    if not queued:
+        raise HTTPException(
+            status_code=409,
+            detail="Steer queue is full. Wait and try again.",
+        )
+
+    return {"queued": True, "run_id": run_id}

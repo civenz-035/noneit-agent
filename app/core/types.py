@@ -23,6 +23,7 @@ AgentEventType = Literal[
     "error",
     "plan_update",
     "cost_warning",
+    "steer_applied",
 ]
 
 

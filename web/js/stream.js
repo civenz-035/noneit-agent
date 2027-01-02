@@ -483,6 +483,16 @@ export function handleAgentEvent(bubble, eventName, payload) {
         t("⚠️ คำเตือนค่าใช้จ่าย: {message}", { message: data.message || "Cost threshold approaching" })
       );
       break;
+    case "steer_applied":
+      if (data.text) {
+        addLogEntry(
+          bubble,
+          "note",
+          t("🎯 แทรกคำสั่ง: {preview}", { preview: preview(data.text, 80) }),
+          data.text
+        );
+      }
+      break;
     default:
       break;
   }

@@ -73,6 +73,11 @@ def _translate_event(event: AgentEvent) -> Optional[tuple]:
             "max_run_cost": data.get("max_run_cost", 0.0),
             "step": step,
         }
+    if event.event == "steer_applied":
+        return "steer_applied", {
+            "text": data.get("text", ""),
+            "step": step,
+        }
     # ``awaiting_approval`` is deliberately not translated: the turn runners
     # publish the canonical ``approval_required`` event (with run_id) right
     # after the agent returns, so mapping it here would duplicate the card.

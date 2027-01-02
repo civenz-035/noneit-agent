@@ -14,6 +14,7 @@ from app.tools.builtin.file_tools import (
     WriteFileTool,
 )
 from app.tools.builtin.memory_tools import SaveMemoryTool, SearchMemoryTool
+from app.tools.builtin.plan_tool import UpdatePlanTool
 from app.tools.builtin.preview_tool import OpenPreviewTool
 from app.tools.builtin.remote_tools import (
     RemoteExecTool,
@@ -87,6 +88,7 @@ def create_default_registry(
     store = memory_store or SQLiteMemoryStore()
     registry.register(SaveMemoryTool(memory_store=store, session_id=session_id))
     registry.register(SearchMemoryTool(memory_store=store))
+    registry.register(UpdatePlanTool())
     registry.register(LoadSkillTool(skill_registry=skill_registry or SkillRegistry()))
     registry.register(WebSearchTool())
     registry.register(FetchPageTool())
@@ -120,6 +122,7 @@ __all__ = [
     "SaveMemoryTool",
     "SearchMemoryTool",
     "SearchTextTool",
+    "UpdatePlanTool",
     "WebSearchTool",
     "FetchPageTool",
     "WriteFileTool",

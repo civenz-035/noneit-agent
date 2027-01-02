@@ -346,6 +346,7 @@ class AgentLoop(AgentRunMixin):
                     p_tok, c_tok, t_tok, steps, step_traces,
                     trace_id, run_start, run_id, last_model,
                     self.run_guard.max_run_cost_usd, self.run_guard.cost_warn_ratio,
+                    messages=messages,
                 )
                 if cost_result is not None:
                     return cost_result
