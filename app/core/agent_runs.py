@@ -157,7 +157,7 @@ class AgentRunMixin:
                     "cost_warning",
                     step_number=step_num,
                     message=cost_message,
-                    accumulated_cost=self.run_guard._accumulated_cost_usd,
+                    accumulated_cost=self.run_guard.accumulated_cost_usd,
                     max_run_cost=self.run_guard.max_run_cost_usd,
                 )
             elif cost_reason == "budget_exceeded":
@@ -192,7 +192,7 @@ class AgentRunMixin:
                     run_start=run_start,
                     step_traces=step_traces,
                     steps=steps,
-                    messages=[],
+                    messages=messages,
                     run_id=run_id,
                     include_stop_reason=True,
                 )

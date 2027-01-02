@@ -163,6 +163,8 @@ async def run_approval_turn(
                 cancel_event=turn.cancel_event,
                 run_timeout_sec=pending.run_timeout_sec,
                 budget_guard=budget_guard,
+                max_run_cost_usd=get_settings().max_run_cost_usd,
+                cost_warn_ratio=0.8,
                 run_guard_state=pending.run_guard_state,
             )
             try:

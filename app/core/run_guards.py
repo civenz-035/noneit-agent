@@ -88,41 +88,48 @@ class RunGuard:
             )
         return None
 
+    @property
+    def accumulated_cost_usd(self) -> float:
+        """Current accumulated run cost in USD."""
+        return self._accumulated_cost_usd
+
     def accumulate_cost(self, cost_usd: float) -> Optional[Tuple[str, str]]:
         """Add cost and check budget thresholds; return warning/stop message when crossed."""
         self._accumulated_cost_usd += max(0.0, float(cost_usd or 0.0))
-        
+
+        # Check the hard cap first: a large single step must never emit only a warning.
+        if (
+            self.max_run_cost_usd
+            and self._accumulated_cost_usd >= self.max_run_cost_usd
+        ):
+            return (
+                "budget_exceeded",
+                f"Stopped: run cost budget exceeded "
+                f"(${self._accumulated_cost_usd:.4f} > ${self.max_run_cost_usd:.4f}).",
+            )
+
         # Check for soft threshold warning (only once)
         if (
-            self.max_run_cost_usd 
-            and not self._cost_warning_emitted 
+            self.max_run_cost_usd
+            and not self._cost_warning_emitted
             and self._accumulated_cost_usd >= self.max_run_cost_usd * self.cost_warn_ratio
         ):
             self._cost_warning_emitted = True
             return (
                 "cost_warning",
                 f"Warning: run cost is approaching budget limit "
-                f"(~${self._accumulated_cost_usd:.4f} / ${self.max_run_cost_usd:.4f})."
+                f"(~${self._accumulated_cost_usd:.4f} / ${self.max_run_cost_usd:.4f}).",
             )
-            
-        # Check for hard cap stop
-        if (
-            self.max_run_cost_usd 
-            and self._accumulated_cost_usd >= self.max_run_cost_usd
-        ):
-            return (
-                "budget_exceeded",
-                f"Stopped: run cost budget exceeded "
-                f"(${self._accumulated_cost_usd:.4f} > ${self.max_run_cost_usd:.4f})."
-            )
-            
+
         return None
 
     def to_state(self) -> Dict[str, Any]:
         """Serialize state to a JSON-safe dictionary for persistence."""
         return {
             "error_streak": self._error_streak,
-            "last_signature": self._last_signature,
+            "last_signature": list(self._last_signature)
+            if self._last_signature is not None
+            else None,
             "repeat_count": self._repeat_count,
             "accumulated_cost_usd": self._accumulated_cost_usd,
             "cost_warning_emitted": self._cost_warning_emitted,
@@ -137,8 +144,18 @@ class RunGuard:
 
     def restore_state(self, state_dict: Dict[str, Any]) -> None:
         """Restore state from a dictionary, with safe fallbacks for missing keys."""
-        self._error_streak = state_dict.get("error_streak", 0)
-        self._last_signature = state_dict.get("last_signature")
-        self._repeat_count = state_dict.get("repeat_count", 0)
-        self._accumulated_cost_usd = state_dict.get("accumulated_cost_usd", 0.0)
-        self._cost_warning_emitted = state_dict.get("cost_warning_emitted", False)
+        self._error_streak = max(0, int(state_dict.get("error_streak", 0) or 0))
+        raw_signature = state_dict.get("last_signature")
+        if isinstance(raw_signature, (list, tuple)):
+            self._last_signature = tuple(str(part) for part in raw_signature)
+        else:
+            self._last_signature = None
+        self._repeat_count = max(0, int(state_dict.get("repeat_count", 0) or 0))
+        try:
+            accumulated = float(state_dict.get("accumulated_cost_usd", 0.0) or 0.0)
+        except (TypeError, ValueError):
+            accumulated = 0.0
+        self._accumulated_cost_usd = max(0.0, accumulated)
+        self._cost_warning_emitted = bool(
+            state_dict.get("cost_warning_emitted", False)
+        )

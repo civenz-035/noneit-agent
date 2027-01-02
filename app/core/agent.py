@@ -4,6 +4,7 @@ import time
 from typing import Any, Awaitable, Callable, Dict, List, Optional
 from uuid import uuid4
 
+from app.config import get_settings
 from app.core.types import AgentEvent, AgentEventType, AgentResult, AgentStep, ToolExecutionRecord
 from app.core.agent_runs import AgentRunMixin
 from app.core.run_guards import RunGuard
@@ -18,6 +19,8 @@ from app.observability.cost import estimate_cost
 
 ToolExecutor = Callable[[ToolCall], Awaitable[str]]
 ToolRiskLookup = Callable[[str], RiskLevel]
+
+
 class AgentLoop(AgentRunMixin):
     """Bounded ReAct-style agent runtime loop with HITL security gate and observability."""
 
@@ -70,14 +73,20 @@ class AgentLoop(AgentRunMixin):
         self.cancel_event = cancel_event
         self.prompt_files = prompt_files
         self.budget_guard = budget_guard
+        if max_run_cost_usd is None:
+            max_run_cost_usd = get_settings().max_run_cost_usd or None
         if run_guard_state is not None:
             self.run_guard = RunGuard.from_state(
                 run_guard_state,
                 max_run_cost_usd=max_run_cost_usd,
-                cost_warn_ratio=cost_warn_ratio
+                cost_warn_ratio=cost_warn_ratio,
             )
         else:
-            self.run_guard = RunGuard(max_run_cost_usd=max_run_cost_usd, cost_warn_ratio=cost_warn_ratio)
+            self.run_guard = RunGuard(
+                max_run_cost_usd=max_run_cost_usd,
+                cost_warn_ratio=cost_warn_ratio,
+            )
+
     def _core_rules(self) -> str:
         """Merge the built-in prompt with the operator's SOUL.md and AGENTS.md."""
         try:
@@ -329,17 +338,16 @@ class AgentLoop(AgentRunMixin):
                         run_id=run_id,
                         include_stop_reason=True,
                     )
-                        
-                # Check per-run cost budget (new RunGuard feature)
+
+                # Check per-run cost budget (RunGuard soft warning + hard cap)
                 step_cost = estimate_cost(last_model, p_tok, c_tok)
                 cost_result = await self._check_run_cost_and_emit_warning(
-                    step_cost, step_num, assistant_msg, llm_latency_ms, 
+                    step_cost, step_num, assistant_msg, llm_latency_ms,
                     p_tok, c_tok, t_tok, steps, step_traces,
                     trace_id, run_start, run_id, last_model,
-                    self.run_guard.max_run_cost_usd, self.run_guard.cost_warn_ratio
+                    self.run_guard.max_run_cost_usd, self.run_guard.cost_warn_ratio,
                 )
                 if cost_result is not None:
-                    # Budget exceeded, stop the run
                     return cost_result
 
                 # Stop condition 1: No tool calls -> LLM produced the final answer
@@ -359,29 +367,19 @@ class AgentLoop(AgentRunMixin):
                             total_tokens=t_tok,
                         )
                     )
-                    usage = self._finalize_trace(
-                        trace_id, last_model, "final_answer", step_num, run_start, step_traces
-                    )
-                    result = AgentResult(
-                        answer=assistant_msg.content or "",
+                    return await self._finalize_stop(
+                        event_name="final_answer",
                         stop_reason="final_answer",
-                        total_steps=step_num,
-                        model=last_model,
-                        run_id=run_id,
+                        answer=assistant_msg.content or "",
                         trace_id=trace_id,
-                        usage=usage,
+                        model=last_model,
+                        total_steps=step_num,
+                        run_start=run_start,
+                        step_traces=step_traces,
                         steps=steps,
                         messages=messages,
-                    )
-                    await self._emit(
-                        "final_answer",
-                        step_number=step_num,
-                        answer=result.answer,
                         run_id=run_id,
-                        trace_id=trace_id,
-                        usage=usage,
                     )
-                    return result
 
                 # Stop condition 1b: malformed tool arguments. Asking a human to
                 # approve broken JSON is meaningless, so return the parse error as
@@ -499,6 +497,7 @@ class AgentLoop(AgentRunMixin):
                         pending_tool_calls=assistant_msg.tool_calls,
                         steps=steps,
                         messages=messages,
+                        run_guard_state=self.run_guard.to_state(),
                     )
                     await self._emit(
                         "awaiting_approval",

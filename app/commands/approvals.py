@@ -112,6 +112,7 @@ async def resolve_chat_approval(
                 session_id=session_id,
                 run_timeout_sec=pending.run_timeout_sec,
                 budget_guard=budget_guard,
+                run_guard_state=pending.run_guard_state,
             )
             result = await agent.resume(
                 messages=pending.messages,
@@ -155,6 +156,7 @@ async def resolve_chat_approval(
                 pending_tool_calls=result.pending_tool_calls,
                 steps=result.steps,
                 run_timeout_sec=pending.run_timeout_sec,
+                run_guard_state=result.run_guard_state,
                 # Note: budget_guard is NOT persisted - recreated on next resume
             )
         )

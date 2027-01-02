@@ -137,6 +137,7 @@ async def resolve_approval(run_id: str, decision: ApprovalDecisionRequest):
                 session_id=pending.session_id,
                 run_timeout_sec=pending.run_timeout_sec,
                 budget_guard=budget_guard,
+                run_guard_state=pending.run_guard_state,
             )
             result = await agent.resume(
                 messages=pending.messages,
@@ -168,6 +169,7 @@ async def resolve_approval(run_id: str, decision: ApprovalDecisionRequest):
                         steps=result.steps,
                         run_timeout_sec=pending.run_timeout_sec,
                         budget_guard=budget_guard,
+                        run_guard_state=result.run_guard_state,
                     )
                 )
                 return AgentRunResponse(
@@ -323,6 +325,7 @@ async def resolve_approval_stream(run_id: str, decision: ApprovalDecisionRequest
                 run_id=run_id,
                 run_timeout_sec=pending.run_timeout_sec,
                 budget_guard=budget_guard,
+                run_guard_state=pending.run_guard_state,
             )
 
             async def _runner():
@@ -375,6 +378,7 @@ async def resolve_approval_stream(run_id: str, decision: ApprovalDecisionRequest
                             steps=result.steps,
                             run_timeout_sec=pending.run_timeout_sec,
                             budget_guard=budget_guard,
+                            run_guard_state=result.run_guard_state,
                         )
                     )
                 else:

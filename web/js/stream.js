@@ -479,7 +479,7 @@ export function handleAgentEvent(bubble, eventName, payload) {
       // Also show a warning in the chat log
       addLogEntry(
         bubble,
-        "warn",
+        "wait",
         t("⚠️ คำเตือนค่าใช้จ่าย: {message}", { message: data.message || "Cost threshold approaching" })
       );
       break;

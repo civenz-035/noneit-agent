@@ -198,6 +198,7 @@ async def run_agent(request: AgentRunRequest):
                         messages=result.messages,
                         pending_tool_calls=result.pending_tool_calls,
                         steps=result.steps,
+                        run_guard_state=result.run_guard_state,
                     )
                 )
                 return AgentRunResponse(
@@ -444,6 +445,7 @@ async def run_agent_stream(request: AgentRunRequest):
                             messages=result.messages,
                             pending_tool_calls=result.pending_tool_calls,
                             steps=result.steps,
+                            run_guard_state=result.run_guard_state,
                         )
                     )
                 elif session_store and request.session_id:

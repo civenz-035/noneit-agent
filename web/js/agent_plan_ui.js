@@ -35,10 +35,29 @@ class PARAgentPlan {
     }
 
     bindEvents() {
-        // Listen for language change events
-        window.addEventListener('par:langchange', () => {
+        // i18n.js dispatches this event on document.
+        document.addEventListener('par:langchange', () => {
             this.render();
         });
+    }
+
+    text(thaiText, fallback) {
+        if (window.PARI18n && typeof window.PARI18n.t === 'function') {
+            return window.PARI18n.t(thaiText);
+        }
+        return fallback;
+    }
+
+    statusText(status) {
+        const labels = {
+            pending: ['รอดำเนินการ', 'Pending'],
+            in_progress: ['กำลังทำ', 'In progress'],
+            done: ['เสร็จสิ้น', 'Done'],
+            failed: ['ล้มเหลว', 'Failed'],
+            skipped: ['ข้ามขั้นตอน', 'Skipped']
+        };
+        const pair = labels[status] || [status, status];
+        return this.text(pair[0], pair[1]);
     }
 
     setPlan(planData) {
@@ -111,22 +130,22 @@ class PARAgentPlan {
 
         // Build header
         const progressText = `${completedSteps}/${totalSteps}`;
-        const headerText = activeStepTitle || window.i18n('plan_executing') || 'Executing plan...';
-        
+        const headerText = activeStepTitle || this.text('กำลังดำเนินการตามแผน...', 'Executing plan...');
+
         // Build cost warning indicator
         let costWarningHtml = '';
         if (this.costWarning) {
             costWarningHtml = `
                 <span class="agent-plan-cost-warning" title="${this.escapeHtml(this.costWarning.message || '')}">
-                    ⚠️ ${window.i18n('plan_cost_warning') || 'Cost warning'}
+                    ⚠️ ${this.escapeHtml(this.text('คำเตือนค่าใช้จ่าย', 'Cost warning'))}
                 </span>
             `;
         }
 
         // Build expand/collapse button
-        const expandText = this.isExpanded ? 
-            (window.i18n('plan_collapse') || 'Collapse') : 
-            (window.i18n('plan_expand') || 'Expand');
+        const expandText = this.isExpanded
+            ? this.text('ยุบรายการ', 'Collapse')
+            : this.text('ขยายรายการ', 'Expand');
 
         // Build header
         const headerHtml = `
@@ -144,16 +163,16 @@ class PARAgentPlan {
             stepsHtml = '<div class="agent-plan-steps">';
             this.plan.steps.forEach(step => {
                 const statusClass = `agent-plan-step-status-${step.status}`;
-                const statusText = window.i18n(`plan_status_${step.status}`) || step.status;
+                const statusText = this.statusText(step.status);
                 let noteHtml = '';
                 if (step.note) {
                     noteHtml = `<div class="agent-plan-step-note">${this.escapeHtml(step.note)}</div>`;
                 }
-                
+
                 stepsHtml += `
-                    <div class="agent-plan-step ${statusClass}" data-step-id="${this.escapeHtml(step.id)}">
+                    <div class="agent-plan-step" data-step-id="${this.escapeHtml(step.id)}">
                         <div class="agent-plan-step-title">${this.escapeHtml(step.title)}</div>
-                        <div class="agent-plan-step-status">${this.escapeHtml(statusText)}</div>
+                        <div class="agent-plan-step-status ${statusClass}">${this.escapeHtml(statusText)}</div>
                         ${noteHtml}
                     </div>
                 `;

@@ -52,14 +52,17 @@ def test_plan_css_minimum_font_size():
 
 
 def test_plan_js_window_object():
-    """Verify plan JS creates global window object."""
+    """Verify plan JS creates global object and uses the real i18n API."""
     js_file = WEB / "js" / "agent_plan_ui.js"
     assert js_file.exists(), "agent_plan_ui.js not found"
     
     content = js_file.read_text(encoding="utf-8")
     
-    # Should create global object
+    # Should create global object and call the real PARI18n API
     assert "window.PARAgentPlan" in content
+    assert "window.i18n(" not in content
+    assert "window.PARI18n" in content
+    assert "document.addEventListener('par:langchange'" in content
 
 
 def test_en_js_translations():

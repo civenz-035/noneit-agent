@@ -1,9 +1,19 @@
 """Tests for RunGuard state persistence and cost budget features."""
+import asyncio
+import json
+
 import pytest
 from typing import Any, Dict, List
+from app.config import get_settings
+from app.core.agent import AgentLoop
 from app.core.run_guards import RunGuard
 from app.core.types import AgentResult
-from app.providers.base import ToolCall
+from app.providers.base import (
+    BaseProvider,
+    ProviderMessage,
+    ProviderResponse,
+    ToolCall,
+)
 from app.security.approvals import PendingApproval
 
 
@@ -164,6 +174,116 @@ def test_run_guard_pause_resume_cost_carry():
     result = resumed_guard.accumulate_cost(1.0)  # Total: 4.5 (above 80% of 5.0 = 4.0)
     assert result is not None
     assert result[0] == "cost_warning"
+
+
+def test_restore_state_from_json_coerces_signature_and_types():
+    """JSON round-trip turns signature tuples into lists; restore must coerce back."""
+    guard = RunGuard(max_run_cost_usd=2.0)
+    guard._last_signature = ("read_file", '{"path": "a.txt"}')
+    guard._error_streak = 2
+    guard._repeat_count = 3
+
+    json_round_trip = json.loads(json.dumps(guard.to_state()))
+    restored = RunGuard.from_state(json_round_trip, max_run_cost_usd=2.0)
+
+    assert restored._last_signature == ("read_file", '{"path": "a.txt"}')
+    assert restored._error_streak == 2
+    assert restored._repeat_count == 3
+
+
+def test_accumulate_cost_hard_cap_wins_over_warning():
+    """A single step that jumps past both thresholds must stop, not just warn."""
+    guard = RunGuard(max_run_cost_usd=1.0, cost_warn_ratio=0.8)
+    result = guard.accumulate_cost(2.0)
+    assert result is not None
+    assert result[0] == "budget_exceeded"
+
+
+class _SingleReplyProvider(BaseProvider):
+    default_model = "priced-model"
+
+    def __init__(self, response: ProviderResponse):
+        self._response = response
+
+    async def complete(
+        self,
+        messages: List[Dict[str, Any]],
+        tools: List[Dict[str, Any]] = None,
+        model: str = None,
+        temperature: float = 0.7,
+        max_tokens: int = 4096,
+        **kwargs: Any,
+    ) -> ProviderResponse:
+        return self._response
+
+
+def test_agent_loop_emits_cost_warning_and_persists_guard_state(monkeypatch):
+    """Cost warning event must validate and final AgentResult must carry guard state."""
+    monkeypatch.setenv(
+        "MODEL_PRICES_JSON",
+        json.dumps({"priced-model": {"input": 1.0, "output": 1.0}}),
+    )
+    get_settings.cache_clear()
+    try:
+        response = ProviderResponse(
+            message=ProviderMessage(role="assistant", content="done"),
+            model="priced-model",
+            finish_reason="stop",
+            usage={
+                "prompt_tokens": 100,
+                "completion_tokens": 850_000,
+                "total_tokens": 850_100,
+            },
+        )
+        events = []
+
+        async def collect(event):
+            events.append(event)
+
+        agent = AgentLoop(
+            provider=_SingleReplyProvider(response),
+            max_steps=1,
+            max_run_cost_usd=1.0,
+            cost_warn_ratio=0.8,
+            on_event=collect,
+        )
+        result = asyncio.run(agent.run("hello"))
+
+        assert result.stop_reason == "final_answer"
+        assert any(event.event == "cost_warning" for event in events)
+        assert result.run_guard_state is not None
+        assert result.run_guard_state["accumulated_cost_usd"] >= 0.8
+        assert result.run_guard_state["cost_warning_emitted"] is True
+    finally:
+        get_settings.cache_clear()
+
+
+class _ApprovalPolicy:
+    def evaluate_call(self, name, risk, arguments):
+        return "require_approval"
+
+
+def test_awaiting_approval_result_persists_guard_state():
+    """Paused approval results must carry RunGuard state for resume."""
+    response = ProviderResponse(
+        message=ProviderMessage(
+            role="assistant",
+            content="",
+            tool_calls=[ToolCall(id="c1", name="write_file", arguments={"path": "a"})],
+        ),
+        model="test-model",
+        finish_reason="tool_calls",
+    )
+    agent = AgentLoop(
+        provider=_SingleReplyProvider(response),
+        max_steps=2,
+        security_policy=_ApprovalPolicy(),
+        tool_risk_lookup=lambda _name: None,
+    )
+    result = asyncio.run(agent.run("write a file"))
+    assert result.stop_reason == "awaiting_approval"
+    assert result.run_guard_state is not None
+    assert result.run_guard_state["error_streak"] == 0
 
 
 if __name__ == "__main__":

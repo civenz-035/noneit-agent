@@ -21,6 +21,8 @@ AgentEventType = Literal[
     "cancelled",
     "timeout",
     "error",
+    "plan_update",
+    "cost_warning",
 ]
 
 

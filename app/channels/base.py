@@ -351,6 +351,7 @@ class ChannelGateway:
                         messages=result.messages,
                         pending_tool_calls=result.pending_tool_calls,
                         steps=result.steps,
+                        run_guard_state=result.run_guard_state,
                     )
                 )
                 reply_text = f"ต้องขออนุมัติ: {pending_names}\nตอบ /approve หรือ /reject ({approval_id})"

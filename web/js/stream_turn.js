@@ -188,13 +188,15 @@ export function handleSharedEvent(envelope) {
     const bubble = activeSharedBubble(sessionId, false);
     if (bubble) handleAgentEvent(bubble, "error", payload);
     finishSharedTurn(envelope, false);
+    return;
   }
-  
+
   if (name === "plan_update") {
     const bubble = activeSharedBubble(sessionId, false);
     if (bubble) handleAgentEvent(bubble, "plan_update", payload);
+    return;
   }
-  
+
   if (name === "cost_warning") {
     const bubble = activeSharedBubble(sessionId, false);
     if (bubble) handleAgentEvent(bubble, "cost_warning", payload);

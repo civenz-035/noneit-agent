@@ -845,6 +845,15 @@ window.PAR_LOCALES.en = {
   "plan_status_done": "Done",
   "plan_status_failed": "Failed",
   "plan_status_skipped": "Skipped",
+  "กำลังดำเนินการตามแผน...": "Executing plan...",
+  "คำเตือนค่าใช้จ่าย": "Cost warning",
+  "ยุบรายการ": "Collapse",
+  "ขยายรายการ": "Expand",
+  "รอดำเนินการ": "Pending",
+  "กำลังทำ": "In progress",
+  "เสร็จสิ้น": "Done",
+  "ล้มเหลว": "Failed",
+  "ข้ามขั้นตอน": "Skipped",
   
   // ---------------------------------------------------------------- cost warnings
   "⚠️ คำเตือนค่าใช้จ่าย: {message}": "⚠️ Cost warning: {message}",
