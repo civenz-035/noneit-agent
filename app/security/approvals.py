@@ -36,6 +36,7 @@ class PendingApproval(BaseModel):
     worker: str = ""
     plan_approved: bool = False
     scope_granted: bool = False
+    run_guard_state: Optional[Dict[str, Any]] = None
     created_at: str = Field(
         default_factory=lambda: datetime.now(timezone.utc).isoformat()
     )

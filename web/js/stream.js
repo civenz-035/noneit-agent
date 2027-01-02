@@ -385,6 +385,10 @@ export function handleAgentEvent(bubble, eventName, payload) {
         "run",
         t("▶ เริ่มทำงาน ({model})", { model: data.model || "model" })
       );
+      // Reset plan when a new run starts
+      if (window.PARAgentPlan) {
+        window.PARAgentPlan.reset();
+      }
       break;
     case "step_started":
       bubble.showThinking();
@@ -462,6 +466,22 @@ export function handleAgentEvent(bubble, eventName, payload) {
       );
       voice.abort();
       bubble.finish();
+      break;
+    case "plan_update":
+      if (window.PARAgentPlan) {
+        window.PARAgentPlan.updatePlan(data);
+      }
+      break;
+    case "cost_warning":
+      if (window.PARAgentPlan) {
+        window.PARAgentPlan.setCostWarning(data);
+      }
+      // Also show a warning in the chat log
+      addLogEntry(
+        bubble,
+        "warn",
+        t("⚠️ คำเตือนค่าใช้จ่าย: {message}", { message: data.message || "Cost threshold approaching" })
+      );
       break;
     default:
       break;

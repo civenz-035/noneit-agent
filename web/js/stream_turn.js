@@ -189,6 +189,16 @@ export function handleSharedEvent(envelope) {
     if (bubble) handleAgentEvent(bubble, "error", payload);
     finishSharedTurn(envelope, false);
   }
+  
+  if (name === "plan_update") {
+    const bubble = activeSharedBubble(sessionId, false);
+    if (bubble) handleAgentEvent(bubble, "plan_update", payload);
+  }
+  
+  if (name === "cost_warning") {
+    const bubble = activeSharedBubble(sessionId, false);
+    if (bubble) handleAgentEvent(bubble, "cost_warning", payload);
+  }
 }
 
 export async function streamRun(body, bubble) {

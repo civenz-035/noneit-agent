@@ -163,6 +163,7 @@ async def run_approval_turn(
                 cancel_event=turn.cancel_event,
                 run_timeout_sec=pending.run_timeout_sec,
                 budget_guard=budget_guard,
+                run_guard_state=pending.run_guard_state,
             )
             try:
                 result = await agent.resume(
@@ -201,6 +202,7 @@ async def run_approval_turn(
                     worker=resumed_worker,
                     plan_approved=pending.plan_approved,
                     scope_granted=resumed_policy.scope_granted,
+                    run_guard_state=result.run_guard_state,
                     # Note: budget_guard is NOT persisted - recreated on next resume
                 )
                 approval_store.delete(approval_run_id)

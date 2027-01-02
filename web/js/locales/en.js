@@ -834,4 +834,18 @@ window.PAR_LOCALES.en = {
   "โหลดตัวอย่างโค้ด": "Load sample code",
   "ทดสอบ": "Test",
   "ทำสำเนา": "Duplicate",
+  
+  // ---------------------------------------------------------------- agent plan UI
+  "plan_executing": "Executing plan...",
+  "plan_cost_warning": "Cost warning",
+  "plan_collapse": "Collapse",
+  "plan_expand": "Expand",
+  "plan_status_pending": "Pending",
+  "plan_status_in_progress": "In progress",
+  "plan_status_done": "Done",
+  "plan_status_failed": "Failed",
+  "plan_status_skipped": "Skipped",
+  
+  // ---------------------------------------------------------------- cost warnings
+  "⚠️ คำเตือนค่าใช้จ่าย: {message}": "⚠️ Cost warning: {message}",
 };

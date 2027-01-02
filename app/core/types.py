@@ -71,6 +71,7 @@ class AgentResult(BaseModel):
         "cancelled",
         "timeout",
         "budget_exceeded",
+        "cost_warning",
     ]
     total_steps: int
     model: str
@@ -80,3 +81,4 @@ class AgentResult(BaseModel):
     pending_tool_calls: List[ToolCall] = Field(default_factory=list)
     steps: List[AgentStep] = Field(default_factory=list)
     messages: List[Dict[str, Any]] = Field(default_factory=list)
+    run_guard_state: Optional[Dict[str, Any]] = None

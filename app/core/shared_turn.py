@@ -33,7 +33,7 @@ from app.core.workers import (
 from app.memory import ContextManager, SQLiteMemoryStore
 from app.observability import RetryPolicy
 from app.providers.base import ToolCall
-from app.security import PendingApproval, SecurityPolicy
+from app.security import PendingApproval
 from app.skills import SkillRegistry
 from app.workspace import get_shared_ssh_pool
 
@@ -59,6 +59,18 @@ def _translate_event(event: AgentEvent) -> Optional[tuple]:
             "name": data.get("name"),
             "output": data.get("output", ""),
             "is_error": bool(data.get("is_error")),
+            "step": step,
+        }
+    if event.event == "plan_update":
+        return "plan_update", {
+            "steps": data.get("steps", []),
+            "step": step,
+        }
+    if event.event == "cost_warning":
+        return "cost_warning", {
+            "message": data.get("message", ""),
+            "accumulated_cost": data.get("accumulated_cost", 0.0),
+            "max_run_cost": data.get("max_run_cost", 0.0),
             "step": step,
         }
     # ``awaiting_approval`` is deliberately not translated: the turn runners
@@ -340,6 +352,8 @@ async def run_prompt_turn(turn: TurnState, request: Any) -> Optional[TurnOutcome
                 run_timeout_sec=request.run_timeout_sec,
                 cancel_event=turn.cancel_event,
                 budget_guard=budget,
+                max_run_cost_usd=get_settings().max_run_cost_usd,
+                cost_warn_ratio=0.8,
             )
             agent_text = user_content[0]["text"] if user_content else agent_text
             try:
@@ -378,6 +392,7 @@ async def run_prompt_turn(turn: TurnState, request: Any) -> Optional[TurnOutcome
                     worker=worker,
                     plan_approved=plan_approved,
                     scope_granted=policy.scope_granted,
+                    run_guard_state=result.run_guard_state,
                     # Note: budget_guard is NOT persisted - recreated on resume
                 )
                 facade.SQLiteApprovalStore().save(pending)

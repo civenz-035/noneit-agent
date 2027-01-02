@@ -1,6 +1,8 @@
 """Run entry points for AgentLoop: provider step, streaming, run and resume."""
 import asyncio
+import time
 from typing import Any, AsyncIterator, Dict, List, Optional
+from uuid import uuid4
 
 from app.core.types import (
     AgentEvent,
@@ -87,8 +89,13 @@ class AgentRunMixin:
         messages: List[Dict[str, Any]],
         run_id: str,
         include_stop_reason: bool = False,
+        run_guard_state: Optional[Dict[str, Any]] = None,
     ) -> AgentResult:
         """Trace and emit a run that ended on a stop condition."""
+        # Auto-populate run_guard_state if not provided
+        if run_guard_state is None and hasattr(self, 'run_guard'):
+            run_guard_state = self.run_guard.to_state()
+            
         usage = self._finalize_trace(
             trace_id, model, stop_reason, total_steps, run_start, step_traces
         )
@@ -102,6 +109,7 @@ class AgentRunMixin:
             usage=usage,
             steps=steps,
             messages=messages,
+            run_guard_state=run_guard_state,
         )
         payload: Dict[str, Any] = {
             "answer": answer,
@@ -113,6 +121,82 @@ class AgentRunMixin:
             payload["stop_reason"] = stop_reason
         await self._emit(event_name, step_number=total_steps, **payload)
         return result
+
+    async def _check_run_cost_and_emit_warning(
+        self,
+        step_cost: float,
+        step_num: int,
+        assistant_msg: Any,
+        llm_latency_ms: float,
+        p_tok: int,
+        c_tok: int,
+        t_tok: int,
+        steps: List[AgentStep],
+        step_traces: List[StepTrace],
+        trace_id: str,
+        run_start: float,
+        run_id: str,
+        last_model: str,
+        max_run_cost_usd: Optional[float],
+        cost_warn_ratio: float
+    ) -> Optional[AgentResult]:
+        """
+        Check run cost and emit warning if needed.
+        Returns AgentResult if run should stop due to budget exceeded, None otherwise.
+        """
+        if max_run_cost_usd is None:
+            return None
+            
+        # Accumulate cost
+        decision = self.run_guard.accumulate_cost(step_cost)
+        if decision is not None:
+            cost_reason, cost_message = decision
+            if cost_reason == "cost_warning":
+                # Emit warning event but continue
+                await self._emit(
+                    "cost_warning",
+                    step_number=step_num,
+                    message=cost_message,
+                    accumulated_cost=self.run_guard._accumulated_cost_usd,
+                    max_run_cost=self.run_guard.max_run_cost_usd,
+                )
+            elif cost_reason == "budget_exceeded":
+                # Stop the run
+                steps.append(
+                    AgentStep(
+                        step_number=step_num,
+                        assistant_content=assistant_msg.content,
+                    )
+                )
+                step_traces.append(
+                    StepTrace(
+                        step_number=step_num,
+                        llm_latency_ms=llm_latency_ms,
+                        prompt_tokens=p_tok,
+                        completion_tokens=c_tok,
+                        total_tokens=t_tok,
+                    )
+                )
+                answer = (
+                    f"{assistant_msg.content}\n\n{cost_message}"
+                    if assistant_msg.content
+                    else cost_message
+                )
+                return await self._finalize_stop(
+                    event_name="final_answer",
+                    stop_reason="budget_exceeded",
+                    answer=answer,
+                    trace_id=trace_id,
+                    model=last_model,
+                    total_steps=step_num,
+                    run_start=run_start,
+                    step_traces=step_traces,
+                    steps=steps,
+                    messages=[],
+                    run_id=run_id,
+                    include_stop_reason=True,
+                )
+        return None
 
     async def _guard_stop_result(
         self,
@@ -149,6 +233,7 @@ class AgentRunMixin:
             messages=messages,
             run_id=run_id,
             include_stop_reason=True,
+            run_guard_state=self.run_guard.to_state(),
         )
 
     async def run_stream(
@@ -272,6 +357,32 @@ class AgentRunMixin:
                 tool_calls=pending_tool_calls,
                 messages=working_messages,
             )
+            # Observe the resumed tool batch immediately for error/repeat counting
+            all_failed = bool(step_record.tool_results) and all(
+                is_failed_tool_result(record) for record in step_record.tool_results
+            )
+            decision = self.run_guard.observe(pending_tool_calls, all_failed=all_failed)
+            if decision is not None:
+                stop_reason, answer = decision
+                # Create a minimal step trace for this immediate stop
+                step_trace = StepTrace(
+                    step_number=current_step,
+                )
+                return await self._finalize_stop(
+                    event_name="final_answer",
+                    stop_reason=stop_reason,
+                    answer=answer,
+                    trace_id=uuid4().hex,  # Generate a new trace_id for this immediate stop
+                    model=model or getattr(self.provider, 'default_model', 'unknown'),
+                    total_steps=current_step,
+                    run_start=time.perf_counter(),
+                    step_traces=[step_trace],
+                    steps=working_steps,
+                    messages=working_messages,
+                    run_id=self.run_id or uuid4().hex,
+                    include_stop_reason=True,
+                    run_guard_state=self.run_guard.to_state(),
+                )
         else:
             rejection_text = (
                 f"Action rejected by user: {reason or 'User denied permission.'}"
@@ -299,6 +410,30 @@ class AgentRunMixin:
                 tool_calls=pending_tool_calls,
                 tool_results=records,
             )
+            # Observe the resumed tool batch immediately for error/repeat counting
+            # Rejected tools are considered failed
+            decision = self.run_guard.observe(pending_tool_calls, all_failed=True)
+            if decision is not None:
+                stop_reason, answer = decision
+                # Create a minimal step trace for this immediate stop
+                step_trace = StepTrace(
+                    step_number=current_step,
+                )
+                return await self._finalize_stop(
+                    event_name="final_answer",
+                    stop_reason=stop_reason,
+                    answer=answer,
+                    trace_id=uuid4().hex,  # Generate a new trace_id for this immediate stop
+                    model=model or getattr(self.provider, 'default_model', 'unknown'),
+                    total_steps=current_step,
+                    run_start=time.perf_counter(),
+                    step_traces=[step_trace],
+                    steps=working_steps,
+                    messages=working_messages,
+                    run_id=self.run_id or uuid4().hex,
+                    include_stop_reason=True,
+                    run_guard_state=self.run_guard.to_state(),
+                )
 
         working_steps.append(step_record)
 

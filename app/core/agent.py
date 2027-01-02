@@ -14,11 +14,10 @@ from app.observability.retry import RetryPolicy
 from app.observability.tracer import RunTrace, SQLiteTraceStore, StepTrace
 from app.providers.base import BaseProvider, ToolCall
 from app.security.policy import RiskLevel, SecurityPolicy
+from app.observability.cost import estimate_cost
 
 ToolExecutor = Callable[[ToolCall], Awaitable[str]]
 ToolRiskLookup = Callable[[str], RiskLevel]
-
-
 class AgentLoop(AgentRunMixin):
     """Bounded ReAct-style agent runtime loop with HITL security gate and observability."""
 
@@ -44,6 +43,9 @@ class AgentLoop(AgentRunMixin):
         cancel_event: Optional[asyncio.Event] = None,
         prompt_files: Optional[PromptFiles] = None,
         budget_guard: Optional[Any] = None,
+        max_run_cost_usd: Optional[float] = None,
+        cost_warn_ratio: float = 0.8,
+        run_guard_state: Optional[Dict[str, Any]] = None,
     ):
         if max_steps < 1:
             raise ValueError("max_steps must be >= 1")
@@ -68,8 +70,14 @@ class AgentLoop(AgentRunMixin):
         self.cancel_event = cancel_event
         self.prompt_files = prompt_files
         self.budget_guard = budget_guard
-        self.run_guard = RunGuard()
-
+        if run_guard_state is not None:
+            self.run_guard = RunGuard.from_state(
+                run_guard_state,
+                max_run_cost_usd=max_run_cost_usd,
+                cost_warn_ratio=cost_warn_ratio
+            )
+        else:
+            self.run_guard = RunGuard(max_run_cost_usd=max_run_cost_usd, cost_warn_ratio=cost_warn_ratio)
     def _core_rules(self) -> str:
         """Merge the built-in prompt with the operator's SOUL.md and AGENTS.md."""
         try:
@@ -321,6 +329,18 @@ class AgentLoop(AgentRunMixin):
                         run_id=run_id,
                         include_stop_reason=True,
                     )
+                        
+                # Check per-run cost budget (new RunGuard feature)
+                step_cost = estimate_cost(last_model, p_tok, c_tok)
+                cost_result = await self._check_run_cost_and_emit_warning(
+                    step_cost, step_num, assistant_msg, llm_latency_ms, 
+                    p_tok, c_tok, t_tok, steps, step_traces,
+                    trace_id, run_start, run_id, last_model,
+                    self.run_guard.max_run_cost_usd, self.run_guard.cost_warn_ratio
+                )
+                if cost_result is not None:
+                    # Budget exceeded, stop the run
+                    return cost_result
 
                 # Stop condition 1: No tool calls -> LLM produced the final answer
                 if not assistant_msg.tool_calls:
