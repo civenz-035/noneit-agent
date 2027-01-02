@@ -15,6 +15,7 @@ from app.config import get_settings
 from app.core.agent import AgentLoop
 from app.core.attachments import AttachmentError, resolve_attachments
 from app.core.session_coordinator import TurnOutcome, TurnState
+from app.core.task_output_store import task_output_store
 from app.core.types import AgentEvent
 from app.core.work_modes import (
     ModePolicy,
@@ -81,6 +82,60 @@ def _translate_event(event: AgentEvent) -> Optional[tuple]:
     # ``awaiting_approval`` is deliberately not translated: the turn runners
     # publish the canonical ``approval_required`` event (with run_id) right
     # after the agent returns, so mapping it here would duplicate the card.
+    return None
+
+
+def _record_task_event(
+    session_id: str, event_type: str, payload: Dict[str, Any]
+) -> Optional[Dict[str, Any]]:
+    """Record tool/command execution into TaskOutputStore and return SSE summary.
+
+    This helper records tool starts and completions into the task output store.
+    It returns a lightweight summary dict for SSE emission without full output.
+    Errors during recording are caught and logged to never break the agent turn.
+    """
+    try:
+        if event_type == "tool_start":
+            name = payload.get("name", "unknown")
+            tool_call_id = payload.get("tool_call_id", "")
+            arguments = payload.get("arguments", "")
+            title = name
+            command = arguments if isinstance(arguments, str) else str(arguments)
+            task = task_output_store.start_task(session_id, title, command)
+            return {
+                "task_id": task["task_id"],
+                "session_id": session_id,
+                "title": title,
+                "command": command,
+                "status": "running",
+                "exit_code": None,
+                "started_at": task["started_at"],
+                "ended_at": None,
+                "output_bytes": 0,
+                "output_lines": 0,
+            }
+        elif event_type == "tool_end":
+            tool_call_id = payload.get("tool_call_id", "")
+            output = payload.get("output", "")
+            is_error = payload.get("is_error", False)
+            status = "failed" if is_error else "completed"
+            exit_code = 1 if is_error else 0
+            task = task_output_store.finish_task(tool_call_id, output, status, exit_code)
+            if task:
+                return {
+                    "task_id": task["task_id"],
+                    "session_id": session_id,
+                    "title": task["title"],
+                    "command": task["command"],
+                    "status": task["status"],
+                    "exit_code": task["exit_code"],
+                    "started_at": task["started_at"],
+                    "ended_at": task["ended_at"],
+                    "output_bytes": task["output_bytes"],
+                    "output_lines": task["output_lines"],
+                }
+    except Exception:
+        logger.exception("Failed to record task event")
     return None
 
 
@@ -262,6 +317,10 @@ async def run_prompt_turn(turn: TurnState, request: Any) -> Optional[TurnOutcome
         translated = _translate_event(ev)
         if translated is not None:
             turn.emit(translated[0], translated[1])
+            # Record task output and emit SSE update
+            task_summary = _record_task_event(session_id, translated[0], translated[1])
+            if task_summary is not None:
+                turn.emit("task_output_update", task_summary)
 
     async def _on_subagent_event(label: str, ev: AgentEvent) -> None:
         translated = _translate_event(ev)
