@@ -907,4 +907,22 @@ window.PAR_LOCALES.en = {
   "ส่ง": "Send",
   "L{start}-{end}": "L{start}-{end}",
   "Task": "Task",
+
+  // ---------------------------------------------------- preview comments
+  "เปิดโหมดชี้คอมเมนต์": "Enable element picker",
+  "เปิดโหมดชี้คอมเมนต์ — คลิกที่ element เพื่อคอมเมนต์": "Picker on — click an element to comment",
+  "ชี้คอมเมนต์หน้า Preview": "Comment on Preview",
+  "ถามหรือคอมเมนต์เกี่ยวกับ element นี้...": "Ask or comment about this element...",
+  "เก็บเป็นฉบับร่าง": "Save draft",
+  "เก็บฉบับร่างแล้ว ({n})": "Draft saved ({n})",
+  "ฉบับร่าง": "Drafts",
+  "1 ฉบับร่าง": "1 draft",
+  "{n} ฉบับร่าง": "{n} drafts",
+  "ไม่มีฉบับร่าง": "No drafts",
+  "ล้างทั้งหมด": "Clear all",
+  "ส่งทั้งหมด": "Send all",
+  "ส่งคอมเมนต์แล้ว": "Comment sent",
+  "ส่งไม่สำเร็จ: {message}": "Send failed: {message}",
+  "ไม่พบช่องพิมพ์": "Composer not found",
+  "ต้องใช้พรีวิวแบบ same-origin (URL ภายใน) เท่านั้น": "Same-origin preview required (internal URL)",
 };

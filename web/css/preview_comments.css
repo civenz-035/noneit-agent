@@ -1,0 +1,345 @@
+/* Phase M2A: Visual Element Commenting on Preview — Styles.
+ * Uses NoneIT Studio theme tokens only.
+ */
+
+/* ---------------------------------------------------------- picker toggle */
+
+#preview-comment-toggle {
+  font-size: 16px;
+  line-height: 1;
+  min-width: 28px;
+  text-align: center;
+}
+
+#preview-comment-toggle.is-active {
+  background: var(--accent, #00b4d8);
+  color: var(--accent-ink, #012a36);
+  border-radius: 4px;
+}
+
+/* --------------------------------------------------------- drafts badge */
+
+#preview-drafts-badge {
+  font-size: 12px;
+  font-weight: 500;
+  margin-left: 4px;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+#preview-drafts-badge:hover {
+  opacity: 0.9;
+}
+
+/* -------------------------------------------------------- hover overlay */
+
+#preview-hover-overlay {
+  position: fixed;
+  pointer-events: none;
+  z-index: 9998;
+  border: 2px solid var(--accent, #00b4d8);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent, #00b4d8) 8%, transparent);
+  transition: left 0.06s ease-out, top 0.06s ease-out, width 0.06s ease-out, height 0.06s ease-out;
+}
+
+#preview-hover-overlay[hidden] {
+  display: block;
+  visibility: hidden;
+}
+
+#preview-hover-label {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  max-width: 280px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-family: ui-monospace, "Cascadia Code", "SF Mono", Menlo, monospace;
+  color: var(--accent-ink, #012a36);
+  background: var(--accent, #00b4d8);
+  border-radius: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#preview-hover-label::after {
+  content: "";
+  position: absolute;
+  bottom: -4px;
+  left: 12px;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-top: 4px solid var(--accent, #00b4d8);
+}
+
+/* ------------------------------------------------------ comment popover */
+
+.preview-comment-popover {
+  position: fixed;
+  z-index: 9999;
+  width: min(360px, calc(100vw - 24px));
+  max-width: 360px;
+  padding: 12px;
+  background: var(--surface, #0a0a0a);
+  border: 1px solid var(--border, #222);
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  color: var(--text, #e5e5e5);
+  font-size: 13px;
+}
+
+.preview-comment-popover[hidden] {
+  display: block;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.preview-comment-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.preview-comment-title {
+  flex: 1;
+  font-size: 12px;
+  font-family: ui-monospace, "Cascadia Code", "SF Mono", Menlo, monospace;
+  color: var(--muted, #888);
+  word-break: break-word;
+}
+
+.preview-comment-close {
+  flex-shrink: 0;
+  padding: 2px 6px;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--muted, #888);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.preview-comment-close:hover {
+  color: var(--text, #e5e5e5);
+}
+
+.preview-comment-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+
+.preview-comment-viewport {
+  padding: 2px 6px;
+  color: var(--accent-ink, #012a36);
+  background: var(--accent, #00b4d8);
+  border-radius: 3px;
+}
+
+.preview-comment-snippet {
+  color: var(--muted, #888);
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview-comment-input {
+  width: 100%;
+  min-height: 64px;
+  padding: 8px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text, #e5e5e5);
+  background: var(--surface-2, #151515);
+  border: 1px solid var(--border, #222);
+  border-radius: 4px;
+  resize: vertical;
+}
+
+.preview-comment-input::placeholder {
+  color: var(--muted, #888);
+}
+
+.preview-comment-input:focus {
+  outline: none;
+  border-color: var(--accent, #00b4d8);
+  box-shadow: 0 0 0 2px rgba(0, 180, 216, 0.25);
+}
+
+.preview-comment-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* ------------------------------------------------------- drafts popover */
+
+.preview-drafts-popover {
+  position: fixed;
+  z-index: 9999;
+  width: min(320px, calc(100vw - 24px));
+  max-width: 320px;
+  max-height: 360px;
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  background: var(--surface, #0a0a0a);
+  border: 1px solid var(--border, #222);
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  color: var(--text, #e5e5e5);
+  font-size: 13px;
+}
+
+.preview-drafts-popover[hidden] {
+  display: block;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.preview-drafts-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border, #222);
+}
+
+#preview-drafts-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.preview-drafts-close {
+  padding: 2px 6px;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--muted, #888);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.preview-drafts-close:hover {
+  color: var(--text, #e5e5e5);
+}
+
+.preview-drafts-list {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+  margin: -2px;
+  padding: 2px;
+}
+
+.preview-drafts-empty {
+  padding: 12px;
+  text-align: center;
+  color: var(--muted, #888);
+}
+
+.preview-draft-item {
+  padding: 8px;
+  margin-bottom: 6px;
+  background: var(--surface-2, #151515);
+  border-radius: 4px;
+}
+
+.preview-draft-meta {
+  font-size: 12px;
+  font-family: ui-monospace, "Cascadia Code", "SF Mono", Menlo, monospace;
+  color: var(--muted, #888);
+  margin-bottom: 4px;
+}
+
+.preview-draft-preview {
+  font-size: 12px;
+  color: var(--text, #e5e5e5);
+  margin-bottom: 6px;
+}
+
+.preview-draft-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.preview-draft-btn {
+  padding: 2px 8px;
+  font-size: 12px;
+}
+
+.preview-drafts-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border, #222);
+}
+
+/* --------------------------------------------------------- picker state */
+
+.preview-picker-active {
+  cursor: crosshair;
+}
+
+.preview-picker-active .preview-app-frame iframe,
+.preview-picker-active #preview-content iframe {
+  cursor: crosshair;
+}
+
+/* --------------------------------------------------------- responsive */
+
+@media (max-width: 480px) {
+  .preview-comment-popover,
+  .preview-drafts-popover {
+    width: calc(100vw - 24px);
+    max-width: none;
+    left: 12px !important;
+    right: 12px !important;
+  }
+
+  .preview-comment-popover {
+    bottom: 12px;
+    top: auto !important;
+  }
+
+  .preview-drafts-popover {
+    bottom: 60px;
+    top: auto !important;
+  }
+
+  .preview-comment-actions {
+    flex-wrap: wrap;
+  }
+
+  .preview-comment-actions .chip-btn {
+    flex: 1;
+    min-width: 0;
+    text-align: center;
+  }
+}
+
+/* ----------------------------------------------------------- dark/light */
+
+[data-theme="light"] .preview-comment-popover,
+[data-theme="light"] .preview-drafts-popover {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.06);
+}
+
+[data-theme="light"] #preview-hover-overlay {
+  background: color-mix(in srgb, var(--accent, #0096c7) 12%, transparent);
+}
+
+[data-theme="light"] #preview-hover-label {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
