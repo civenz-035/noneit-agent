@@ -5,13 +5,14 @@ from fastapi import APIRouter, Depends
 
 from app.commands.registry import BUILTIN_DESCRIPTIONS, CommandRegistry
 from app.security import Role, require_auth
+from app.skills import SkillRegistry
 
 router = APIRouter()
 
 
 @router.get("/commands", dependencies=[Depends(require_auth(Role.READER))])
 async def list_commands() -> Dict[str, Any]:
-    """List builtin system commands and markdown workflow commands."""
+    """List builtin system commands, markdown workflows, and active skills."""
     registry = CommandRegistry()
     registry.ensure_defaults()
     prompt_cmds = registry.load_prompt_commands()
@@ -35,8 +36,24 @@ async def list_commands() -> Dict[str, Any]:
         {"name": name, "description": desc}
         for name, desc in BUILTIN_DESCRIPTIONS.items()
     ]
+
+    # Include active skills as slash-invocable commands
+    skill_registry = SkillRegistry()
+    skills_list: List[Dict[str, Any]] = []
+    for skill in skill_registry.list_skills():
+        skills_list.append(
+            {
+                "name": skill.id,
+                "description": skill.description,
+                "aliases": skill.triggers,
+                "path": skill.path,
+                "type": "skill",
+            }
+        )
+
     return {
         "commands_dir": str(registry.commands_dir),
         "builtin": builtins,
         "workflows": sorted(workflows, key=lambda item: item["name"]),
+        "skills": sorted(skills_list, key=lambda item: item["name"]),
     }

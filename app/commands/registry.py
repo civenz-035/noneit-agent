@@ -283,4 +283,19 @@ class CommandRegistry:
                 stop_reason="expanded",
             )
 
+        # Dispatch to skill via load_skill tool pattern
+        from app.skills import SkillRegistry
+
+        skill_registry = SkillRegistry()
+        skill = skill_registry.get_skill(name)
+        if skill is not None:
+            expanded = f"# Skill: {skill.name}\n{skill.description}\n\n{skill.body}"
+            if args:
+                expanded += f"\n\nUser context: {args}"
+            return CommandResult(
+                handled=False,
+                expanded_prompt=expanded,
+                stop_reason="expanded",
+            )
+
         return None

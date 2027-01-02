@@ -8,10 +8,12 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import (
     agent,
+    agent_tools,
     auth,
     channels,
     chat,
     commands,
+    custom_commands,
     health,
     scheduler,
     settings as settings_routes,
@@ -112,6 +114,8 @@ app.include_router(workspace_search.router, prefix="/api")
 app.include_router(workspace_terminal.router, prefix="/api")
 app.include_router(channels.router, prefix="/api")
 app.include_router(commands.router, prefix="/api")
+app.include_router(custom_commands.router, prefix="/api")
+app.include_router(agent_tools.router, prefix="/api")
 app.include_router(settings_routes.router, prefix="/api")
 app.include_router(settings_providers.router, prefix="/api")
 app.include_router(settings_agent.router, prefix="/api")

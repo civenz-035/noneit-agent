@@ -109,7 +109,11 @@
     try {
       const response = await state.fetchJson("/api/commands");
       const data = await response.json();
-      const merged = [].concat(data.builtin || [], data.workflows || []);
+      const merged = [].concat(
+        data.builtin || [],
+        data.workflows || [],
+        data.skills || []
+      );
       slash.items = merged.filter((item) => item && item.name);
     } catch (error) {
       slash.items = [];
