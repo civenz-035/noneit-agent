@@ -1,21 +1,21 @@
 # Session Joint — Handoff for the Next Agent
 
 <!-- HANDOFF:FACTS:START -->
-> **Updated:** 2027-01-02 17:37 · commit `f124415` (master, release `0.8.0`)
-> **Dirty files:** 0 · **Last commit:** chore(release): bump version to 0.8.0
-> **Tests:** 744 passed, 1 skipped
+> **Updated:** 2027-01-02 20:28 · commit `bfcf6e9` (master, release `0.8.1`)
+> **Dirty files:** 0 · **Last commit:** chore(release): bump version to 0.8.1 and verify Skills & Commands UI
+> **Tests:** 768 passed, 1 skipped
 <!-- HANDOFF:FACTS:END -->
 
 ## Current Status
 
-**Release `0.8.0` ready on `master`** (upgraded from `0.7.1`, base `f124415`):
+**Release `0.8.1` ready on `master`** (upgraded from `0.8.0`, base `bfcf6e9`):
 
 - Unified Workspace Shell: docked panes at `>= 900px`, full-viewport overlay below `900px`, single `PARWorkspace` controller with cross-session state reset.
 - Local no-CDN editor (`web/js/editor_highlight.js`, line gutter, selection-to-chat) plus open-file rename/delete path sync.
 - Browser/App Preview renders device presets at true device CSS dimensions (desktop `1280×800`) scaled down to fit narrow panes (`MIN_SCALE = 0.1`).
 - Windows terminal uses native ConPTY (`app/workspace/windows_conpty.py`, `app/workspace/windows_terminal.py`) with optional `pywinpty`/pipe fallbacks and incremental UTF-8 decoding across split multibyte chunks.
 - Single-row adaptive toolbars (`web/css/compact_single_row.css`, `web/js/compact_bars.js`): container-query compaction for Chat topbar, composer, Browser, and Terminal, compact device dropdown, and Chat squeeze down to `268px`.
-- Verification: `pytest` **744 passed / 1 skipped**; `version:check` (`0.8.0`) passed; full ship gate passed.
+- Verification: `pytest` **768 passed / 1 skipped**; `version:check` (`0.8.1`) passed; full ship gate passed.
 - Settings upgrade verified on `master` (`515147e`, `7943ebd`): added Python plugin installer (`app/tools/plugin_installer.py`), usage/cost dashboard (`app/observability/cost.py`, `web/js/settings_usage.js`, `web/css/settings_usage.css`), plugin UI (`web/js/settings_plugins.js`, `web/css/settings_plugins.css`), custom node test/duplicate controls, missing `en.js` keys, and `>= 12px` CSS font floor.
 - `app/main.py` also exposes `GET /health` at the root alongside `/api/health`.
 - Deployment target details live in local gitignored `PRIVATE_OPS.md` (SSH host alias, remote app path, health/UI URLs); deploy runs via `/verify-ship --deploy`.
@@ -33,7 +33,10 @@
 
 ## Changelog
 
-- 2027-01-02 `chore(release): bump version to 0.8.0` — aligned all 8 manifests (`VERSION`, `package.json`, `desktop/package.json`, `mobile/package.json`, `mobile/app.json`, `pyproject.toml`, `par/__init__.py`, `tools/ui-comments/package.json`) to `0.8.0`; full ship gate passed.
+- 2027-01-02 `chore(release): bump version to 0.8.1 and verify Skills & Commands UI` — aligned all 8 manifests to `0.8.1`; live headless Chrome CDP Visual QA on `Settings -> Skills & Commands` at `1280×800` and `390×844` (0 console errors, `>= 12px` floor, zero overflow, TH/EN live toggle, live create → `/` slash autocomplete → delete verified); fixed stuck `Loading...` placeholder in `web/js/settings_commands.js` and primary button contrast (`var(--accent-ink)`) in `web/css/settings_commands.css`.
+- 2027-01-02 `feat(ui): upgrade Settings to Skills & Commands with auto-import and live slash sync` (`bfcf6e9`) — Phase B: added Commands tab, `settings_commands.js`/`.css`, auto-detect file import modal, and live `par:commands-updated` `/` autocomplete sync.
+- 2027-01-02 `feat(commands): wire live skills to slash commands and add custom command registry with auto-import` (`78e04e0`) — Phase A: backend hot-reload for live skills + custom slash command registry and auto-import API.
+- 2027-01-02 `chore(release): bump version to 0.8.0` (`114ac34`) — aligned all 8 manifests (`VERSION`, `package.json`, `desktop/package.json`, `mobile/package.json`, `mobile/app.json`, `pyproject.toml`, `par/__init__.py`, `tools/ui-comments/package.json`) to `0.8.0`; full ship gate passed and deployed.
 - 2027-01-02 `docs(handoff): complete browser visual QA for Agent Work UX and update session-joint` (`f124415`) — live headless Chrome CDP visual QA across `1280×800`, `268px` squeeze, and `390×844` (0 console errors, `>= 12px` text floor, TH/EN live toggle verified); updated `web/css/agent_plan_ui.css` to use NoneIT Studio dark/light theme tokens (`--surface`, `--border`, `--accent`, `--warn`, `--ok`, `--danger`) and `@container (max-width: 340px)` wrapping so `#agent-plan-card` has zero overflow or clipping at narrow widths.
 - 2027-01-02 `feat(agent): register update_plan tool and add mid-run steer queue` (`4094206`) — Phase 2B: registered `update_plan` tool and added Mid-Run Steer queue API + busy-state send-as-steer wiring (`744 passed, 1 skipped`).
 - 2027-01-02 `fix(agent): repair test regressions and finalize Phase 1 & 2A audit` (`1f7a900`) — finalized Phase 1 & 2A audit and test regression fixes.

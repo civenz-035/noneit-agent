@@ -2,7 +2,7 @@
   "expo": {
     "name": "NoneIT Agent",
     "slug": "noneit-agent-mobile",
-    "version": "0.8.0",
+    "version": "0.8.1",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "noneit",

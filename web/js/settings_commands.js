@@ -73,6 +73,17 @@
   function mountPanel() {
     const pane = document.querySelector('[data-settings-pane="commands"]');
     if (!pane) return null;
+    const placeholder = pane.querySelector("#commands-list");
+    if (placeholder) {
+      const group = placeholder.closest(".settings-group");
+      if (group) {
+        group.hidden = true;
+        group.style.display = "none";
+      } else {
+        placeholder.hidden = true;
+        placeholder.style.display = "none";
+      }
+    }
     let root = pane.querySelector(".commands-studio");
     if (!root) {
       root = node("div", "commands-studio");

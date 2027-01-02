@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "par-cli"
-version = "0.8.0"
+version = "0.8.1"
 description = "Portable Tailscale CLI for NoneIT Agent Runtime"
 requires-python = ">=3.9"
 dependencies = [

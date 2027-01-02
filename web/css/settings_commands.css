@@ -32,14 +32,15 @@
 }
 
 .commands-btn.is-primary {
-  background: var(--accent, #4a9eff);
-  border-color: var(--accent, #4a9eff);
-  color: #fff;
+  background: var(--accent, #9cd1ca);
+  border-color: var(--accent, #9cd1ca);
+  color: var(--accent-ink, #0e4843);
+  font-weight: 600;
 }
 
 .commands-btn.is-primary:hover {
-  background: var(--accent, #4a9eff);
-  filter: brightness(1.1);
+  background: var(--accent-hover, var(--accent, #b8eee7));
+  border-color: var(--accent-hover, var(--accent, #b8eee7));
 }
 
 .commands-btn.is-danger {
