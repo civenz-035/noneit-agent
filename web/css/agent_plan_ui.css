@@ -221,5 +221,5 @@
 .agent-plan-step-title,
 .agent-plan-step-status,
 .agent-plan-step-note {
-  font-size: 12px;
+  font-size: 12px !important;
 }
