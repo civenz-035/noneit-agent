@@ -44,6 +44,7 @@
     <link rel="stylesheet" href="/ui/css/editor_highlight.css" />
     <link rel="stylesheet" href="/ui/css/compact_single_row.css?v=3" />
     <link rel="stylesheet" href="/ui/css/agent_plan_ui.css" />
+    <link rel="stylesheet" href="/ui/css/task_output_ui.css" />
     <script src="/ui/js/locales/en.js"></script>
     <script src="/ui/js/i18n.js?v=2"></script>
     <script src="/ui/js/theme.js"></script>
@@ -1364,6 +1365,38 @@
           </div>
         </div>
 
+        <div class="workspace-tab-panel" id="workspace-panel-tasks" data-tab-panel="tasks" role="tabpanel" hidden>
+          <div id="task-container" class="task-container">
+            <div id="task-output-container" class="task-output-container">
+              <div id="task-output-header" class="task-output-header">
+                <div class="task-header-main">
+                  <h3 id="task-output-title">เลือก task เพื่อดูผลลัพธ์</h3>
+                  <span id="task-output-status" class="task-status-badge"></span>
+                  <span id="task-output-meta" class="task-output-meta"></span>
+                </div>
+                <div class="task-header-actions">
+                  <button id="task-copy-btn" class="chip-btn ghost tiny" type="button">คัดลอก</button>
+                </div>
+              </div>
+              <div id="task-output-command" class="task-output-command"></div>
+              <div id="task-output-lines" class="task-output-lines">
+                <div class="task-output-empty">ยังไม่มี task ในเซสชันนี้</div>
+              </div>
+            </div>
+            <aside id="task-sidebar" class="task-sidebar">
+              <header class="task-sidebar-head">
+                <h4>รายการ task</h4>
+              </header>
+              <div id="task-sidebar-list" class="task-sidebar-list"></div>
+            </aside>
+          </div>
+          <div id="task-popover" class="task-popover" hidden>
+            <button type="button" class="task-popover-btn" data-action="quote">อ้างอิง</button>
+            <button type="button" class="task-popover-btn" data-action="comment">คอมเมนต์</button>
+          </div>
+          <div id="task-status-message" class="task-status-message" hidden></div>
+        </div>
+
         <div class="workspace-tab-panel" id="workspace-panel-terminal" data-tab-panel="terminal" role="tabpanel" hidden>
           <div class="terminal-shell">
             <div class="terminal-toolbar">
@@ -1438,5 +1471,6 @@
     <script src="/ui/js/providers_standard.js"></script>
     <script src="/ui/js/providers_ui.js"></script>
     <script src="/ui/js/agent_plan_ui.js"></script>
+    <script src="/ui/js/task_output_ui.js"></script>
   </body>
 </html>

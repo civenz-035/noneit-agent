@@ -201,6 +201,12 @@ export function handleSharedEvent(envelope) {
     const bubble = activeSharedBubble(sessionId, false);
     if (bubble) handleAgentEvent(bubble, "cost_warning", payload);
   }
+
+  if (name === "task_output_update") {
+    document.dispatchEvent(
+      new CustomEvent("par:task-output-update", { detail: envelope.data || {} })
+    );
+  }
 }
 
 export async function streamRun(body, bubble) {

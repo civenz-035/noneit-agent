@@ -26,6 +26,7 @@
     terminal: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/>'),
     files: svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
     approvals: svg('<path d="M20 6 9 17l-5-5"/>'),
+    tasks: svg('<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>'),
     collapse: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>'),
   };
   const TABS = {
@@ -34,6 +35,7 @@
     approvals: { icon: "approvals", label: "รออนุมัติ", kind: "drawer" },
     browser: { icon: "browser", label: "เบราว์เซอร์", kind: "panel" },
     terminal: { icon: "terminal", label: "เทอร์มินัล", kind: "panel" },
+    tasks: { icon: "tasks", label: "Tasks", kind: "panel" },
   };
   const MENU_ITEMS = [
     { id: "browser", label: "Browser", sub: "เปิดเว็บในเบราว์เซอร์ของ workspace", shortcut: "CTRL ALT B" },
@@ -439,6 +441,9 @@
       mounted.add(id);
       fireHook(id, "onMount");
       dispatchTabEvent(id, "mount");
+      if (id === "tasks" && window.PARTaskOutputUI && window.PARApp?.state) {
+        window.PARTaskOutputUI.init(window.PARApp.state.sessionId);
+      }
     }
     fireHook(id, "onActivate");
     dispatchTabEvent(id, "activate");

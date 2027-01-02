@@ -883,4 +883,28 @@ window.PAR_LOCALES.en = {
   
   // ---------------------------------------------------------------- cost warnings
   "⚠️ คำเตือนค่าใช้จ่าย: {message}": "⚠️ Cost warning: {message}",
+
+  // ---------------------------------------------------------------- task output UI
+  "Tasks": "Tasks",
+  "รายการ task": "Task list",
+  "ยังไม่มี task": "No tasks yet",
+  "ยังไม่มี task ในเซสชันนี้": "No tasks in this session",
+  "เลือก task เพื่อดูผลลัพธ์": "Select a task to view output",
+  "ยังไม่มีผลลัพธ์": "No output yet",
+  "โหลด task ไม่ได้": "Could not load task",
+  "กำลังทำงาน": "Running",
+  "เสร็จสิ้น": "Done",
+  "ล้มเหลว": "Failed",
+  "รอดำเนินการ": "Pending",
+  "อ้างอิง": "Quote",
+  "คอมเมนต์": "Comment",
+  "คัดลอก": "Copy",
+  "คัดลอกแล้ว ✓": "Copied ✓",
+  "คัดลอกไม่ได้": "Copy failed",
+  "{count} บรรทัด": "{count} lines",
+  "exit: {code}": "exit: {code}",
+  "ถามหรือคอมเมนต์เกี่ยวกับบรรทัดเหล่านี้...": "Ask or comment on these lines...",
+  "ส่ง": "Send",
+  "L{start}-{end}": "L{start}-{end}",
+  "Task": "Task",
 };

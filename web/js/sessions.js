@@ -201,6 +201,9 @@ export async function openSession(sessionId, silent = false) {
     if (window.PARWorkspacePicker) {
       window.PARWorkspacePicker.syncSession(sessionId, data.workspace);
     }
+    document.dispatchEvent(
+      new CustomEvent("par:session-change", { detail: { sessionId } })
+    );
     await loadSessions();
     if (window.innerWidth < 900) closeSidebar();
     return true;
@@ -249,6 +252,9 @@ export function newSession() {
   if (window.PARWorkspacePicker) {
     window.PARWorkspacePicker.syncSession(null, null);
   }
+  document.dispatchEvent(
+    new CustomEvent("par:session-change", { detail: { sessionId: null } })
+  );
   $("#session-title").textContent = t("แชทใหม่");
   $("#session-id-label").textContent = t("ยังไม่ได้ระบุ session");
   $("#chat").replaceChildren(actions.buildWelcome());
