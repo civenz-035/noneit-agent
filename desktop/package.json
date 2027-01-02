@@ -1,7 +1,7 @@
 {
   "name": "noneit-agent-desktop",
   "productName": "NoneIT Agent",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "private": true,
   "description": "Desktop shell for the NoneIT Agent runtime.",
   "main": "src/main.js",
